@@ -3,10 +3,12 @@ import { translations, type TranslationSchema } from "./i18n";
 const keys = {
   common: ["close", "languageTitle", "open", "refresh", "retry", "stop"] satisfies readonly (keyof TranslationSchema["common"])[],
   viewer: [
-    "activeStreamsSection", "btnSettings", "connectedHostLabel", "currentlyStreaming", "displaysSectionTitle",
-    "emptyDisplays", "errGeneric", "errHostTimeout", "navCatalog", "openingScreen", "primaryDisplay", "searchingDisplays",
-    "secondaryDisplay", "settingsTitle", "standbyBadge", "streamStopFailed",
+    "activeStreamsSection", "btnConnectAction", "btnSettings", "connectedHostLabel", "connectingToHost", "currentlyStreaming",
+    "deviceLabel", "displaysSectionTitle", "emptyDisplays", "errConnectFailed", "errGeneric", "errHostTimeout", "errUnauthorized",
+    "navCatalog", "openingScreen", "pairingBusy", "pairingRequiredDesc", "pairingRequiredTitle", "primaryDisplay", "qrApprovalWaitDesc",
+    "searchingDisplays", "secondaryDisplay", "settingsTitle", "standbyBadge", "streamStopFailed",
   ] satisfies readonly (keyof TranslationSchema["viewer"])[],
+  guest: ["catalogOnlyNotice", "grantPendingDesc", "grantPendingTitle", "hostKeyResetNotice"] satisfies readonly (keyof TranslationSchema["guest"])[],
 };
 
 export function renderNshCopy(): string {

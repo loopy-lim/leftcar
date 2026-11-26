@@ -72,6 +72,13 @@ export function parseCatalog(value: unknown): CatalogSnapshot {
   return catalog;
 }
 
+export function parseDisplayList(value: unknown): DisplayInfo[] {
+  const answer = fields(value, "catalog");
+  const displays = list(answer.displays, "catalog.displays", display);
+  requireUnique(displays.map((entry) => entry.index), "catalog.displays");
+  return displays;
+}
+
 function hostAddress(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }

@@ -10,6 +10,7 @@
 //!   leftcar-cli pair pending           뷰어의 페어링 승인 대기 목록
 //!   leftcar-cli pair approve <id>      대기 요청 승인
 //!   leftcar-cli devices                페어링된 기기 목록
+//!   leftcar-cli devices grant [id|이름]  기기에 모든 화면 접근 허용
 //!   leftcar-cli wan on                 외부 접속(UPnP WAN) 켜기
 //!   leftcar-cli session stop <id>      스트림 세션 강제 종료
 //!
@@ -96,6 +97,7 @@ commands:
   pair reject <offerId>           대기 요청 거부
   pair cancel <offerId>           진행 중 페어링 세션 취소
   devices                         페어링된 기기 목록
+  devices grant [deviceId|이름]    기기에 모든 화면 접근 허용(생략 시 승인 대기 기기 1대)
   devices revoke <deviceId>       기기 한 대의 페어링 폐기
   devices revoke-all              페어링된 기기 전부 폐기
   wan                             외부 접속(UPnP WAN) 상태
@@ -119,6 +121,7 @@ enum Command {
     Devices,
     DevicesRevoke(String),
     DevicesRevokeAll,
+    DevicesGrant(Option<String>),
     WanGet,
     WanOn,
     WanOff,
@@ -173,6 +176,7 @@ fn parse_cli<I: Iterator<Item = String>>(mut args: I) -> Result<Cli, String> {
         },
         Some("devices") => match words.next() {
             None => Command::Devices,
+            Some("grant") => Command::DevicesGrant(words.next().map(str::to_string)),
             Some("revoke") => Command::DevicesRevoke(take_id(words.next(), "deviceId")?),
             Some("revoke-all") => Command::DevicesRevokeAll,
             Some(other) => return Err(format!("unknown devices subcommand: {other}")),
@@ -390,6 +394,105 @@ fn run(
                     field(device, "paired_at", "pairedAt").as_str().unwrap_or("?"),
                 );
             }
+            Ok(())
+        }
+        Command::DevicesGrant(selector) => {
+            let devices = client.call0("list_paired_devices")?;
+            let list = devices.as_array().cloned().unwrap_or_default();
+            if list.is_empty() {
+                return Err("페어링된 기기가 없습니다 — 뷰어에서 먼저 페어링하세요".into());
+            }
+            let target = match selector {
+                Some(selector) => list
+                    .iter()
+                    .find(|device| {
+                        field(device, "device_id", "deviceId").as_str() == Some(selector.as_str())
+                            || device["name"].as_str() == Some(selector.as_str())
+                    })
+                    .cloned()
+                    .ok_or_else(|| {
+                        format!("해당 기기를 찾을 수 없습니다: {selector} — `devices`로 목록을 확인하세요")
+                    })?,
+                None => {
+                    let pending: Vec<_> = list
+                        .iter()
+                        .filter(|device| {
+                            let grants = &device["source_grants"];
+                            grants["reviewRequired"].as_bool().unwrap_or(false)
+                                || grants["sourceIds"]
+                                    .as_array()
+                                    .is_none_or(std::vec::Vec::is_empty)
+                        })
+                        .collect();
+                    if pending.len() != 1 {
+                        let names: Vec<String> = pending
+                            .iter()
+                            .map(|device| {
+                                format!(
+                                    "  {}  {}",
+                                    field(device, "device_id", "deviceId")
+                                        .as_str()
+                                        .unwrap_or("?"),
+                                    device["name"].as_str().unwrap_or("(이름 없음)")
+                                )
+                            })
+                            .collect();
+                        return Err(format!(
+                            "화면 승인이 필요한 기기가 {}대입니다 — deviceId 또는 이름을 지정하세요:\n{}",
+                            pending.len(),
+                            names.join("\n")
+                        ));
+                    }
+                    pending[0].clone()
+                }
+            };
+            let sources = client.call0("list_host_sources")?;
+            let source_ids: Vec<String> = sources
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|source| {
+                    field(source, "source_id", "sourceId")
+                        .as_str()
+                        .map(str::to_string)
+                })
+                .collect();
+            if source_ids.is_empty() {
+                return Err(
+                    "호스트에 사용 가능한 화면이 없습니다 — 화면 기록 권한(또는 세션)을 확인하세요".into(),
+                );
+            }
+            let device_id = field(&target, "device_id", "deviceId")
+                .as_str()
+                .unwrap_or("?")
+                .to_string();
+            let name = target["name"].as_str().unwrap_or("(이름 없음)").to_string();
+            let credential_id = target["source_grants"]["credentialId"]
+                .as_str()
+                .ok_or("기기 자격 증명을 읽을 수 없습니다 — 호스트를 다시 시작해 보세요")?
+                .to_string();
+            if cli.json {
+                let grants = client.call(
+                    "set_source_grants",
+                    serde_json::json!({
+                        "deviceId": device_id,
+                        "sourceIds": source_ids,
+                        "credentialId": credential_id,
+                    }),
+                )?;
+                println!("{grants}");
+                return Ok(());
+            }
+            client.call(
+                "set_source_grants",
+                serde_json::json!({
+                    "deviceId": device_id,
+                    "sourceIds": source_ids,
+                    "credentialId": credential_id,
+                }),
+            )?;
+            println!("화면 접근을 허용했습니다: {name} (화면 {}개)", source_ids.len());
             Ok(())
         }
         Command::DevicesRevoke(id) => {
@@ -610,6 +713,11 @@ mod tests {
         assert_eq!(
             parse_cli(args(&["devices", "revoke-all"])).unwrap().command,
             Command::DevicesRevokeAll
+        );
+        assert_eq!(parse_cli(args(&["devices", "grant"])).unwrap().command, Command::DevicesGrant(None));
+        assert_eq!(
+            parse_cli(args(&["devices", "grant", "태블릿"])).unwrap().command,
+            Command::DevicesGrant(Some("태블릿".into()))
         );
     }
 

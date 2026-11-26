@@ -382,6 +382,12 @@ export const translations = {
       fileHostGateHint: "컴퓨터에서 파일 공유를 켜면 파일을 주고받을 수 있습니다.",
       fileSavedAt: "저장 위치: {path}",
     },
+    guest: {
+      catalogOnlyNotice: "이 미리보기 빌드는 화면 목록까지만 지원합니다.",
+      hostKeyResetNotice: "컴퓨터의 보안 키가 달라 연결 기억을 지웠습니다. 새 연결 코드로 다시 연결해 주세요.",
+      grantPendingTitle: "화면 접근 대기 중",
+      grantPendingDesc: "호스트 기기 목록에서 이 기기의 화면 접근을 허용해 주세요. 허용하면 목록이 자동으로 나타납니다.",
+    },
     host: {
       fileShareRejected: "아래 파일은 공유하지 못했습니다. 다른 파일을 선택하거나 원인을 확인해 주세요.",
       checkingHost: "컴퓨터 상태 확인 중…",
@@ -1081,6 +1087,12 @@ export const translations = {
       fileCancelled: "File transfer cancelled.",
       fileHostGateHint: "Turn on file sharing on the computer to send and receive files.",
       fileSavedAt: "Saved to: {path}",
+    },
+    guest: {
+      catalogOnlyNotice: "This preview build lists screens only.",
+      hostKeyResetNotice: "The computer's security key changed, so the saved connection was cleared. Pair again with a new code.",
+      grantPendingTitle: "Waiting for screen access",
+      grantPendingDesc: "Allow screen access for this device in the host's device list. The screens appear here automatically once allowed.",
     },
     host: {
       fileShareRejected: "These files could not be shared. Choose another file or check the reason below.",
