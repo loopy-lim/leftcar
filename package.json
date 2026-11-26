@@ -11,9 +11,9 @@
   "scripts": {
     "dev:host:macos": "zsh tools/dev-host-macos.zsh",
     "check:react-runtime": "bun tools/check-react-runtime-versions.mjs",
-    "check:ui-theme": "bun tools/generate-ui-theme.ts --check",
+    "check:ui-theme": "bun tools/generate-ui-theme.ts --check && bun tools/vendor-secure-channel.ts --check",
     "package:viewer-nsh": "tools/package-viewer-nsh.sh",
-    "typecheck": "bun run check:ui-theme && bun run check:react-runtime && tsc -b && bun run --cwd apps/viewer-expo typecheck && bun run --cwd apps/host-desktop typecheck",
+    "typecheck": "bun run check:ui-theme && bun run check:react-runtime && tsc -b && bun run --cwd apps/viewer-expo typecheck && bun run --cwd apps/host-desktop typecheck && bun run --cwd apps/relay-cloudflare typecheck",
     "test": "vitest run",
     "test:contract": "vitest run -c vitest.contract.config.mts",
     "test:architecture": "bun tools/architecture-check/ts.ts",

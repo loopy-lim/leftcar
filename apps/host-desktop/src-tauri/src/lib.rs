@@ -29,6 +29,7 @@ mod media_sender;
 pub mod pairing;
 pub mod panel;
 pub mod panel_client;
+pub mod relay;
 pub mod settings;
 pub mod source_grants;
 mod state_profile;

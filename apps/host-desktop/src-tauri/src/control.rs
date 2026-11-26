@@ -630,6 +630,11 @@ impl ControlServer {
         &self.backend
     }
 
+    /// 릴레이 사이드카가 챌린지 서명에 쓰는 장기 정체 키(호스트 룸 식별의 뿌리).
+    pub fn identity(&self) -> &std::sync::Arc<secure_channel::HostIdentity> {
+        &self.identity
+    }
+
     pub fn set_control_port(&self, port: u16) {
         self.control_port.store(port, Ordering::Release);
     }

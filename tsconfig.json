@@ -17,5 +17,8 @@
     "apps/*/src/**/*.ts",
     "apps/*/src/**/*.tsx",
     "tools/**/*.ts"
+  ],
+  "exclude": [
+    "apps/relay-cloudflare"
   ]
 }

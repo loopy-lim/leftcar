@@ -34,7 +34,7 @@ fn main() {
         eprintln!("leftcar-hostd: {message}\n{}", USAGE);
         std::process::exit(2);
     });
-    let (panel_token_file, panel_port_file) = resolve_args(args).unwrap_or_else(|message| {
+    let (panel_token_file, panel_port_file, relay_url) = resolve_args(args).unwrap_or_else(|message| {
         eprintln!("leftcar-hostd: {message}\n{}", USAGE);
         std::process::exit(2);
     });
@@ -81,14 +81,20 @@ fn main() {
         control_port: services.control_port,
         runtime: panel_runtime.handle().clone(),
     });
+    if let Some(base_url) = relay_url {
+        let identity = services.server.identity().clone();
+        let control_port = services.control_port;
+        panel_runtime.spawn(leftcar_host_desktop::relay::run(base_url, identity, control_port));
+    }
     panel::serve(listener, token, handles);
 }
 
-const USAGE: &str = "usage: leftcar-hostd [--panel-token-file <path>] [--panel-port-file <path>]";
+const USAGE: &str = "usage: leftcar-hostd [--panel-token-file <path>] [--panel-port-file <path>] [--relay <url>]\n\n  --relay  기본 URL(wss://leftcar.ll3.kr)로 릴레이 연결을 띄운다.\n          LEFTCAR_RELAY_URL 환경변수로도 지정할 수 있다.";
 
 struct HostdArgs {
     panel_token_file: Option<std::path::PathBuf>,
     panel_port_file: Option<std::path::PathBuf>,
+    relay: Option<String>,
 }
 
 /// 파싱 결과를 실제 기록 경로로 확정한다. 명시적 경로가 우선이고, 없으면
@@ -97,20 +103,21 @@ struct HostdArgs {
 /// 등) 기록을 생략한다 — 선택 요소다.
 fn resolve_args(
     parsed: HostdArgs,
-) -> Result<(std::path::PathBuf, Option<std::path::PathBuf>), String> {
+) -> Result<(std::path::PathBuf, Option<std::path::PathBuf>, Option<String>), String> {
     let token_file = match parsed.panel_token_file {
         Some(path) => path,
         None => panel::default_token_path()
             .ok_or_else(|| "--panel-token-file omitted and XDG_RUNTIME_DIR is not set".to_string())?,
     };
     let port_file = parsed.panel_port_file.or_else(panel::default_port_path);
-    Ok((token_file, port_file))
+    Ok((token_file, port_file, parsed.relay))
 }
 
 fn parse_args<I: Iterator<Item = String>>(mut args: I) -> Result<HostdArgs, String> {
     let mut parsed = HostdArgs {
         panel_token_file: None,
         panel_port_file: None,
+        relay: std::env::var("LEFTCAR_RELAY_URL").ok(),
     };
     while let Some(flag) = args.next() {
         let (flag, inline_value) = match flag.split_once('=') {
@@ -129,6 +136,9 @@ fn parse_args<I: Iterator<Item = String>>(mut args: I) -> Result<HostdArgs, Stri
             }
             "--panel-port-file" => {
                 parsed.panel_port_file = Some(take_value("--panel-port-file")?.into());
+            }
+            "--relay" => {
+                parsed.relay = Some(take_value("--relay")?);
             }
             other => return Err(format!("unknown argument: {other}")),
         }
