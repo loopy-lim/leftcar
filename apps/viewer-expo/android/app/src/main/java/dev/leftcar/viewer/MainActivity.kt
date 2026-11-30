@@ -2,7 +2,10 @@ package dev.leftcar.viewer
 
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.content.Intent
+import android.view.ViewGroup
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -14,12 +17,19 @@ import expo.modules.ReactActivityDelegateWrapper
 
 class MainActivity : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
-    // Set the theme to AppTheme BEFORE onCreate to support
-    // coloring the background, status bar, and navigation bar.
-    // This is required for expo-splash-screen.
-    setTheme(R.style.AppTheme);
+    val splash = installSplashScreen()
+    val deadline = SystemClock.uptimeMillis() + MAX_SPLASH_HOLD_MS
     super.onCreate(null)
+    splash.setKeepOnScreenCondition {
+      val content = findViewById<ViewGroup>(android.R.id.content)
+      val root = content?.getChildAt(0) as? ViewGroup
+      SystemClock.uptimeMillis() < deadline && (root == null || root.childCount == 0)
+    }
     UsbAccessoryModule.handleIntent(intent)
+  }
+
+  private companion object {
+    const val MAX_SPLASH_HOLD_MS = 3_000L
   }
 
   override fun onNewIntent(intent: Intent) {

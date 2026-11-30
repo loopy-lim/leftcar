@@ -34,10 +34,11 @@ fn main() {
         eprintln!("leftcar-hostd: {message}\n{}", USAGE);
         std::process::exit(2);
     });
-    let (panel_token_file, panel_port_file, relay_url) = resolve_args(args).unwrap_or_else(|message| {
-        eprintln!("leftcar-hostd: {message}\n{}", USAGE);
-        std::process::exit(2);
-    });
+    let (panel_token_file, panel_port_file, relay_url) =
+        resolve_args(args).unwrap_or_else(|message| {
+            eprintln!("leftcar-hostd: {message}\n{}", USAGE);
+            std::process::exit(2);
+        });
     let services = bootstrap::start_host_services().unwrap_or_else(|message| {
         eprintln!("leftcar-hostd startup failed: {message}");
         std::process::exit(1);
@@ -53,8 +54,7 @@ fn main() {
         .expect("virtual display recovery thread");
 
     let token = panel::generate_token();
-    panel::write_token_file(&panel_token_file, &token)
-        .unwrap_or_else(|message| fatal(message));
+    panel::write_token_file(&panel_token_file, &token).unwrap_or_else(|message| fatal(message));
     let (listener, panel_port) =
         panel::bind_panel_listener().unwrap_or_else(|message| fatal(message));
     if let Some(port_file) = &panel_port_file {
@@ -84,7 +84,11 @@ fn main() {
     if let Some(base_url) = relay_url {
         let identity = services.server.identity().clone();
         let control_port = services.control_port;
-        panel_runtime.spawn(leftcar_host_desktop::relay::run(base_url, identity, control_port));
+        panel_runtime.spawn(leftcar_host_desktop::relay::run(
+            base_url,
+            identity,
+            control_port,
+        ));
     }
     panel::serve(listener, token, handles);
 }
@@ -103,11 +107,19 @@ struct HostdArgs {
 /// 등) 기록을 생략한다 — 선택 요소다.
 fn resolve_args(
     parsed: HostdArgs,
-) -> Result<(std::path::PathBuf, Option<std::path::PathBuf>, Option<String>), String> {
+) -> Result<
+    (
+        std::path::PathBuf,
+        Option<std::path::PathBuf>,
+        Option<String>,
+    ),
+    String,
+> {
     let token_file = match parsed.panel_token_file {
         Some(path) => path,
-        None => panel::default_token_path()
-            .ok_or_else(|| "--panel-token-file omitted and XDG_RUNTIME_DIR is not set".to_string())?,
+        None => panel::default_token_path().ok_or_else(|| {
+            "--panel-token-file omitted and XDG_RUNTIME_DIR is not set".to_string()
+        })?,
     };
     let port_file = parsed.panel_port_file.or_else(panel::default_port_path);
     Ok((token_file, port_file, parsed.relay))
@@ -223,9 +235,13 @@ mod tests {
 
     #[test]
     fn explicit_paths_win_over_defaults() {
-        let parsed =
-            parse_args(args(&["--panel-token-file", "/tmp/t", "--panel-port-file=/tmp/p"])).unwrap();
-        let (token, port) = resolve_args(parsed).unwrap();
+        let parsed = parse_args(args(&[
+            "--panel-token-file",
+            "/tmp/t",
+            "--panel-port-file=/tmp/p",
+        ]))
+        .unwrap();
+        let (token, port, _) = resolve_args(parsed).unwrap();
         assert_eq!(token, std::path::PathBuf::from("/tmp/t"));
         assert_eq!(port.as_deref(), Some(std::path::Path::new("/tmp/p")));
     }
@@ -233,6 +249,23 @@ mod tests {
     #[test]
     fn unknown_flag_is_rejected() {
         assert!(parse_args(args(&["--nope"])).is_err());
+    }
+
+    #[test]
+    fn relay_does_not_accept_account_enrollment() {
+        let url = "wss://relay.example";
+        assert_eq!(
+            parse_args(args(&["--relay", url]))
+                .unwrap()
+                .relay
+                .as_deref(),
+            Some(url)
+        );
+        for removed in ["--relay-account", "--relay-token"] {
+            let result = parse_args(args(&["--relay", url, removed, "unused"]));
+            assert_eq!(result.err(), Some(format!("unknown argument: {removed}")));
+            assert!(!USAGE.contains(removed));
+        }
     }
 
     #[test]
@@ -244,15 +277,17 @@ mod tests {
         // 우선순위 그대로).
         match std::env::var("XDG_RUNTIME_DIR") {
             Ok(base) => {
-                let (token, _) = resolve_args(parsed).unwrap();
+                let (token, _, _) = resolve_args(parsed).unwrap();
                 assert_eq!(
                     token,
-                    std::path::Path::new(&base).join("leftcar").join("panel-token")
+                    std::path::Path::new(&base)
+                        .join("leftcar")
+                        .join("panel-token")
                 );
             }
             Err(_) => match panel::default_token_path() {
                 Some(expected) => {
-                    let (token, _) = resolve_args(parsed)
+                    let (token, _, _) = resolve_args(parsed)
                         .expect("폴백 디렉터리가 있으면 생략 플래그도 허용돼야 한다");
                     assert_eq!(token, expected);
                 }

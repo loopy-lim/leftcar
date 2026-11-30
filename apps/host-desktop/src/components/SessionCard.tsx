@@ -33,9 +33,9 @@ function SessionIdentity({
   t,
 }: Pick<SessionCardProps, "session" | "t">) {
   return (
-    <div className="min-w-0 flex-1 space-y-1">
+    <div className="min-w-0 space-y-1">
       <div className="flex flex-wrap items-baseline gap-2">
-        <h3 className="text-title text-ink break-words font-semibold">
+        <h3 className="text-title text-ink font-semibold [overflow-wrap:anywhere]">
           {session.sourceName}
         </h3>
         <Text variant="code" tone="muted">
@@ -103,7 +103,7 @@ function SessionActions({
         </Text>
       )}
       <Button
-        variant={session.inputEnabled ? "primary" : "secondary"}
+        variant={inputRequested && !session.inputEnabled ? "primary" : "secondary"}
         size="compact"
         busy={inputBusy}
         disabled={
@@ -121,7 +121,7 @@ function SessionActions({
         {inputLabel}
       </Button>
       <Button
-        variant="secondary"
+        variant="danger"
         size="compact"
         disabled={busy}
         onClick={() => onForceStop(session)}
@@ -191,7 +191,7 @@ export function SessionCard({
       className="space-y-3 border-t border-outline py-4 first:border-0"
       aria-label={session.sourceName}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="grid grid-cols-1 items-start gap-3 min-[760px]:grid-cols-[minmax(0,1fr)_auto]">
         <SessionIdentity session={session} t={t} />
         <SessionActions
           session={session}

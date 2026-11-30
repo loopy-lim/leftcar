@@ -1,13 +1,12 @@
 import { InputSharingEntry } from "../src/components/InputSharingEntry";
 import { useCallback, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { AppState, ScrollView, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import {
   beginHostSelection,
   captureRequestContext,
   connectHostWithFallback,
   controlClient,
-  controlHost,
   controlTarget,
   disconnectHost,
   isHostSelectionCurrent,
@@ -36,13 +35,14 @@ import {
 } from "../src/recent-hosts";
 import { useAppLanguage } from "../src/i18n";
 import { useConnectionLost } from "../src/use-connection-lost";
+import { readLocalIpv4Addresses } from "../src/local-ips";
 import { thermalState } from "../src/thermal-state";
-import { ConnectedHeroCard } from "../src/components/ConnectedHeroCard";
-import { StandbyHeroCard } from "../src/components/StandbyHeroCard";
-import { SetupGuideCard } from "../src/components/SetupGuideCard";
+import { FOREGROUND_IDLE_STATUS_POLL_MS } from "../src/status-polling";
+import { HomeComputers } from "../src/components/HomeComputers";
+import { formatHostEndpoint, type HostEndpoint } from "../src/pairing";
 import { SafeArea, Action, Label, Notice } from "../src/ui/primitives";
-
-let hubAutoAdvancedOnce = false;
+import { cn } from "@leftcar/ui-tokens";
+import { useIsWideLayout } from "../src/use-wide-layout";
 
 function openCatalog() {
   router.push("/catalog");
@@ -58,20 +58,20 @@ function openPairing() {
 
 export default function Hub() {
   const { t, language, toggleLanguage } = useAppLanguage();
+  const wide = useIsWideLayout();
 
-  const [hostAddr, setHostAddr] = useState<string>("");
-  const [isConnected, setIsConnected] = useState<boolean>(false);
-  const [lastHost, setLastHost] = useState<RecentHostItem | null>(null);
+  const [selected, setSelected] = useState<HostEndpoint | null>(null);
+  const [saved, setSaved] = useState<RecentHostItem[]>();
   const [autoConnecting, setAutoConnecting] = useState<boolean>(false);
+  const [verifying, setVerifying] = useState(false);
+  const [openingSavedHost, setOpeningSavedHost] = useState(false);
+  const openingOwner = useRef<AbortSignal | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const focusController = useRef<AbortController | null>(null);
   const [focusSignal, setFocusSignal] = useState<AbortSignal | undefined>();
 
   const checkConnection = useCallback(() => {
-    const client = controlClient();
-    const addr = controlHost();
-    setIsConnected(!!client);
-    setHostAddr(addr);
+    setSelected(controlClient() ? controlTarget() : null);
   }, []);
 
   const attemptAutoReconnect = useCallback(
@@ -104,8 +104,10 @@ export default function Hub() {
           await reconnectHost(retained, signal);
         } else {
           const selection = beginHostSelection();
+          const viewerIps = await readLocalIpv4Addresses();
+          if (signal.aborted || !isHostSelectionCurrent(selection)) return;
           await connectHostWithFallback(
-            resolveConnectCandidates(target, []),
+            resolveConnectCandidates(target, viewerIps),
             target.port,
             { selection, signal },
           );
@@ -141,10 +143,6 @@ export default function Hub() {
         );
         completed = true;
         checkConnection();
-        if (!hubAutoAdvancedOnce) {
-          hubAutoAdvancedOnce = true;
-          router.push("/catalog");
-        }
       } catch (cause) {
         if (!signal.aborted) setConnectionError(formatErrorMessage(cause));
         if (context && disconnectHost(context)) checkConnection();
@@ -156,6 +154,21 @@ export default function Hub() {
     },
     [checkConnection],
   );
+
+  const beginSavedHostOpen = useCallback((signal: AbortSignal) => {
+    if (signal.aborted || focusController.current?.signal !== signal || openingOwner.current === signal) return false;
+    openingOwner.current = signal;
+    setOpeningSavedHost(true);
+    return true;
+  }, []);
+
+  const finishSavedHostOpen = useCallback((signal: AbortSignal) => {
+    if (openingOwner.current !== signal) return;
+    openingOwner.current = null;
+    if (signal.aborted) return;
+    setOpeningSavedHost(false);
+    checkConnection();
+  }, [checkConnection]);
 
   const handleDisconnect = useCallback(() => {
     markUserDisconnected();
@@ -169,41 +182,69 @@ export default function Hub() {
       focusController.current = controller;
       setFocusSignal(controller.signal);
       setAutoConnecting(false);
+      setVerifying(false);
+      setOpeningSavedHost(false);
       setConnectionError(null);
       checkConnection();
       // Thermal 최신 스냅숏 예열(ADR-0006) — 실패는 조용히 완화 미적용.
       void thermalState.refresh();
-      void getRecentHosts().then((hosts) => {
-        if (controller.signal.aborted) return;
-        const target = hosts[0] ?? null;
-        setLastHost(target);
-        if (!controlClient()) void attemptAutoReconnect(target);
-      });
-      const client = controlClient();
-      if (client) {
+      let pendingProbe: SessionRequestContext | null = null;
+      const refreshConnection = async (mode: "focus" | "resume" | "idle") => {
         const context = captureRequestContext();
-        context?.client.request<CatalogView>("getCatalog").catch((e) => {
+        if (!context || !controlClient()) {
+          if (mode === "idle") return;
+          const items = await getRecentHosts();
           if (controller.signal.aborted) return;
-          if (isUnauthorizedError(e)) {
-            void handleUnauthorized({
-              context,
-              signal: controller.signal,
-              beforeNavigate: checkConnection,
-              navigate: { endpoint: controlHost() },
-            }).catch((cause) => {
-              if (
-                !controller.signal.aborted &&
-                isRequestContextCurrent(context)
-              ) {
+          setSaved(items);
+          if (!controlClient()) void attemptAutoReconnect(items[0] ?? null);
+          return;
+        }
+        if (pendingProbe === context) return;
+        pendingProbe = context;
+        if (mode === "focus") setVerifying(true);
+        try {
+          await context.client.request(mode === "idle" ? "getStatus" : "getCatalog");
+        } catch (error) {
+          if (controller.signal.aborted || !isRequestContextCurrent(context)) return;
+          if (isUnauthorizedError(error)) {
+            try {
+              await handleUnauthorized({
+                context,
+                signal: controller.signal,
+                beforeNavigate: checkConnection,
+                markStale: mode === "idle",
+                navigate: mode === "idle" ? undefined : { endpoint: formatHostEndpoint(context.target.host, context.target.port) },
+              });
+            } catch (cause) {
+              if (!controller.signal.aborted && isRequestContextCurrent(context)) {
                 setConnectionError(formatErrorMessage(cause));
               }
-            });
+            }
           } else if (disconnectHost(context)) {
             checkConnection();
           }
+        } finally {
+          if (pendingProbe === context) {
+            pendingProbe = null;
+            if (!controller.signal.aborted) setVerifying(false);
+          }
+        }
+      };
+      if (controlClient()) {
+        void getRecentHosts().then((items) => {
+          if (!controller.signal.aborted) setSaved(items);
         });
       }
+      void refreshConnection("focus");
+      const appState = AppState.addEventListener("change", (state) => {
+        if (state === "active") void refreshConnection("resume");
+      });
+      const timer = setInterval(() => {
+        if (AppState.currentState === "active") void refreshConnection("idle");
+      }, FOREGROUND_IDLE_STATUS_POLL_MS);
       return () => {
+        clearInterval(timer);
+        appState.remove();
         focusController.current?.abort();
         focusController.current = null;
         controller.abort();
@@ -214,7 +255,6 @@ export default function Hub() {
   useConnectionLost(
     useCallback(
       (target: RecentHostItem | null) => {
-        setLastHost(target);
         if (!controlClient()) void attemptAutoReconnect(target);
       },
       [attemptAutoReconnect],
@@ -239,9 +279,12 @@ export default function Hub() {
     >
       <ScrollView
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-2xl gap-6 px-5 pb-8 pt-4"
+        contentContainerClassName={cn(
+          "mx-auto w-full gap-5 px-4 pb-8 pt-4",
+          wide ? "max-w-4xl" : "max-w-2xl",
+        )}
       >
-        <View className="flex-row items-center justify-between gap-3">
+        <View className="w-full flex-row flex-wrap items-center justify-between gap-x-3 border-b border-outline pb-2">
           <Label variant="title">Leftcar</Label>
           <Action
             variant="ghost"
@@ -251,35 +294,23 @@ export default function Hub() {
             label={language === "ko" ? "EN" : "한국어"}
           />
         </View>
-        {isConnected ? (
-          <ConnectedHeroCard
-            hostAddr={hostAddr}
-            hostName={
-              lastHost && lastHost.host === controlTarget()?.host
-                ? lastHost.name
-                : undefined
-            }
-            t={t}
-            onOpenCatalog={openCatalog}
-            onOpenHostPicker={openHostPicker}
-            onDisconnect={handleDisconnect}
-          />
-        ) : (
-          <>
-            <StandbyHeroCard
-              connectionSignal={focusSignal}
-              lastHost={lastHost}
-              autoConnecting={autoConnecting}
-              t={t}
-              onCheckConnection={checkConnection}
-              onOpenHostPicker={openHostPicker}
-              onOpenPairing={openPairing}
-              onCancelReconnect={cancelReconnect}
-            />
-            {!lastHost && <SetupGuideCard t={t} />}
-          </>
-        )}
-        <InputSharingEntry connected={isConnected} t={t} />
+        <HomeComputers
+          saved={saved}
+          selected={autoConnecting ? null : selected}
+          checking={autoConnecting || verifying || openingSavedHost}
+          autoConnecting={autoConnecting}
+          signal={focusSignal}
+          t={t}
+          onBeginSavedHostOpen={beginSavedHostOpen}
+          onFinishSavedHostOpen={finishSavedHostOpen}
+          onError={setConnectionError}
+          onAdd={openPairing}
+          onFind={openHostPicker}
+          onOpen={openCatalog}
+          onDisconnect={handleDisconnect}
+          onCancel={cancelReconnect}
+        />
+        {!selected && <InputSharingEntry connected={false} t={t} />}
         {connectionError ? (
           <Notice tone="error">
             <Label variant="body">{connectionError}</Label>

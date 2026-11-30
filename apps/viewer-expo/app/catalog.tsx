@@ -51,6 +51,7 @@ import { diagnosticsRecorder } from "../src/diagnostics-recorder";
 import { thermalState } from "../src/thermal-state";
 import { useAppTheme } from "../src/theme";
 import { useAppLanguage } from "../src/i18n";
+import { useIsWideLayout } from "../src/use-wide-layout";
 import { SafeArea, Action, Label, Notice, Surface } from "../src/ui/primitives";
 
 type CatalogModel = ReturnType<typeof useCatalogModel>;
@@ -76,16 +77,17 @@ function Sheet({
 }) {
   const insets = useSafeAreaInsets();
   const { t } = useAppLanguage();
+  const wide = useIsWideLayout();
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="fade"
       transparent
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="relative flex-1 justify-end bg-scrim"
+        className={cn("relative flex-1 bg-scrim", wide ? "justify-center px-4" : "justify-end")}
       >
         <Pressable
           className="absolute inset-0"
@@ -96,9 +98,12 @@ function Sheet({
         />
         <Surface
           variant="card"
-          className="relative z-10 mx-auto max-h-[88%] w-full max-w-3xl rounded-t-xl bg-canvas"
+          className={cn(
+            "relative z-10 mx-auto max-h-[88%] w-full max-w-2xl bg-canvas",
+            wide ? "rounded-xl" : "rounded-t-xl rounded-b-none",
+          )}
           accessibilityViewIsModal
-          style={{ paddingBottom: Math.max(16, insets.bottom) }}
+          style={!wide ? { paddingBottom: Math.max(16, insets.bottom) } : undefined}
         >
           <View className="flex-row items-center justify-between gap-3">
             <Label variant="title" className="flex-1">
@@ -113,7 +118,7 @@ function Sheet({
             />
           </View>
           <ScrollView
-            contentContainerClassName="gap-5 pb-4"
+            contentContainerClassName="gap-5"
             keyboardShouldPersistTaps="handled"
           >
             {children}
@@ -651,11 +656,7 @@ function DisplayRow({
   model: CatalogModel;
 }) {
   const { t } = useAppLanguage();
-  const active = model.streams.find((stream) =>
-    display.sourceId && stream.sourceId
-      ? display.sourceId === stream.sourceId
-      : display.index === stream.sourceIndex,
-  );
+  const wide = useIsWideLayout();
   const switching = model.switchingSession !== null;
   const launching = model.launchingIndex === display.index;
   const profile =
@@ -672,38 +673,26 @@ function DisplayRow({
     },
   );
   return (
-    <Surface variant="card" className="gap-3">
-      <View className="flex-row items-center gap-3">
+    <Surface variant="card" className={cn("gap-3", wide && "flex-row items-center justify-between")}>
+      <View className={cn("min-w-0 flex-row items-center gap-3", wide && "flex-1")}>
         <DisplayMiniature display={display} />
         <View className="min-w-0 flex-1 gap-1">
-          <Label variant="title">{display.name}</Label>
-          <Label variant="code" tone="muted">
-            {size.width} × {size.height} · {profile.fps} FPS
-          </Label>
+          <Label variant="title" numberOfLines={2}>{display.name}</Label>
           <Label variant="caption" tone="muted">
-            #{display.index}{" "}
-            {display.index === 0
-              ? t.viewer.primaryDisplay
-              : t.viewer.secondaryDisplay}
+            {size.width} × {size.height} · {profile.fps} FPS
+            {display.index === 0 ? ` · ${t.viewer.primaryDisplay}` : ""}
           </Label>
         </View>
       </View>
-      {active ? (
-        <Label tone="muted">{t.viewer.currentlyStreaming}</Label>
-      ) : (
-        <Action
-          variant={
-            display.index === 0 && model.streams.length === 0
-              ? "primary"
-              : "secondary"
-          }
-          busy={launching}
-          disabled={model.launchingIndex !== null || switching}
-          accessibilityLabel={`${t.common.open}: ${display.name}`}
-          label={launching ? t.viewer.openingScreen : t.common.open}
-          onPress={() => void model.openDisplay(display)}
-        />
-      )}
+      <Action
+        variant={display === model.displays[0] && model.streams.length === 0 ? "primary" : "secondary"}
+        className={wide ? "min-w-24 shrink-0" : undefined}
+        busy={launching}
+        disabled={!model.connected || model.launchingIndex !== null || switching}
+        accessibilityLabel={`${t.common.open}: ${display.name}`}
+        label={t.common.open}
+        onPress={() => void model.openDisplay(display)}
+      />
     </Surface>
   );
 }
@@ -720,6 +709,11 @@ function ActiveStreamCard({
   const { t } = useAppLanguage();
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState(false);
+  const [focusError, setFocusError] = useState(false);
+  const focus = async () => {
+    setFocusError(false);
+    if (!(await model.focusStream(stream))) setFocusError(true);
+  };
   const stop = async () => {
     if (stopping) return;
     setStopping(true);
@@ -741,18 +735,27 @@ function ActiveStreamCard({
       <View className="flex-row flex-wrap gap-2">
         <Action
           variant="secondary"
-          className="grow"
+          size="compact"
+          disabled={stopping}
+          onPress={() => void focus()}
+          label={t.viewer.focusScreen}
+          accessibilityLabel={`${t.viewer.focusScreen}: ${stream.sourceName}`}
+        />
+        <Action
+          variant="ghost"
+          size="compact"
           onPress={onResolution}
           label={t.viewer.changeResolution}
         />
         <Action
           variant="danger"
-          className="grow"
+          size="compact"
           busy={stopping}
           onPress={() => void stop()}
           label={t.common.stop}
         />
       </View>
+      {focusError && <Notice tone="error"><Label>{t.viewer.focusScreenFailed}</Label></Notice>}
       {stopError ? (
         <Notice tone="error">
           <Label>{t.viewer.streamStopFailed}</Label>
@@ -852,24 +855,22 @@ function CatalogSettingsNotice({
 
 function CatalogErrorNotice({ model }: { model: CatalogModel }) {
   const { t } = useAppLanguage();
-  if (!model.visibleError) return null;
+  const reconnecting = !!model.host && !model.connected && (model.loading || model.refreshing);
+  const message = model.connected ? model.visibleError : t.viewer.connectionLostError;
+  if (!message || reconnecting) return null;
   return (
     <Notice tone="error">
-      <Label>{model.visibleError}</Label>
-      {model.host ? (
+      <View className="gap-2">
+        <Label>{message}</Label>
         <Action
           variant="secondary"
+          size="compact"
+          className="self-start"
           busy={model.refreshing}
-          onPress={model.handleRefresh}
-          label={t.common.retry}
+          onPress={model.host ? model.handleRefresh : () => router.replace("/host")}
+          label={model.host ? t.common.retry : t.viewer.btnFindHost}
         />
-      ) : (
-        <Action
-          variant="secondary"
-          onPress={() => router.replace("/host")}
-          label={t.viewer.btnFindHost}
-        />
-      )}
+      </View>
     </Notice>
   );
 }
@@ -884,55 +885,34 @@ function CatalogHeader({
   const { t } = useAppLanguage();
   return (
     <>
-      <View className="gap-3">
-        <View className="flex-row items-center justify-between gap-2">
-          <View className="min-w-0 flex-1 gap-0.5">
-            <View className="flex-row items-center gap-2">
-              <View
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  model.host ? "bg-live" : "bg-strong",
-                )}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              />
-              <Label variant="caption" tone="muted">
-                {model.host
-                  ? t.viewer.connectedHostLabel.replace(/:\s*$/, "")
-                  : t.viewer.standbyBadge}
-              </Label>
-            </View>
-            <Label variant="code" selectable>
-              {model.host || "—"}
-            </Label>
-          </View>
+      <View className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-outline pb-3">
+        <View className="min-w-36 flex-1 gap-0.5">
+          <Label variant="caption" tone="muted" accessibilityLiveRegion="polite">
+            {model.connected
+              ? t.viewer.connectedBadge
+              : model.host && (model.loading || model.refreshing)
+                ? t.viewer.connectingToHost
+                : t.viewer.standbyBadge}
+          </Label>
+          {model.host && <Label variant="code" numberOfLines={1} selectable>{model.host}</Label>}
+        </View>
+        <View className="flex-row flex-wrap items-center gap-1">
           <Action
             variant="ghost"
             size="compact"
-            className="shrink-0"
             onPress={() => router.push("/host")}
             label={t.viewer.btnChangeHost}
           />
-        </View>
-        <View className="flex-row flex-wrap gap-2">
           <Action
-            variant="secondary"
-            className="grow"
+            variant="ghost"
+            size="compact"
             onPress={openSettings}
             label={t.viewer.btnSettings}
           />
-          {model.host && (
-            <Action
-              variant="secondary"
-              className="grow"
-              onPress={() => router.push("/input-sharing")}
-              label={t.km.title}
-            />
-          )}
         </View>
       </View>
-      <CatalogSettingsNotice model={model} openSettings={openSettings} />
       <CatalogErrorNotice model={model} />
+      <CatalogSettingsNotice model={model} openSettings={openSettings} />
     </>
   );
 }
@@ -946,7 +926,8 @@ function DisplayListHeader({ model }: { model: CatalogModel }) {
       <Action
         variant="ghost"
         size="compact"
-        busy={model.loading || model.refreshing}
+        accessibilityState={{ busy: model.loading || model.refreshing }}
+        disabled={!model.host || model.loading || model.refreshing}
         onPress={model.handleRefresh}
         label={t.common.refresh}
       />
@@ -955,7 +936,7 @@ function DisplayListHeader({ model }: { model: CatalogModel }) {
 }
 function DisplayListEmpty({ model }: { model: CatalogModel }) {
   const { t } = useAppLanguage();
-  if (!model.loading && model.visibleError) return null;
+  if (model.displays.length || !model.connected || (!model.loading && model.visibleError)) return null;
   return (
     <Surface variant="card" className="gap-3 py-6">
       {model.loading ? (
@@ -982,10 +963,12 @@ function CatalogListHeader({
   model,
   openSettings,
   onResolution,
+  hasAvailableDisplays,
 }: {
   model: CatalogModel;
   openSettings: () => void;
   onResolution: (session: number) => void;
+  hasAvailableDisplays: boolean;
 }) {
   const { t } = useAppLanguage();
   return (
@@ -1004,7 +987,7 @@ function CatalogListHeader({
           ))}
         </View>
       ) : null}
-      <DisplayListHeader model={model} />
+      {model.host && (hasAvailableDisplays || !model.displays.length) && <DisplayListHeader model={model} />}
     </View>
   );
 }
@@ -1020,11 +1003,12 @@ function CatalogListFooter({
     <View className="gap-5">
       <ExtensionSection model={model} />
       <UsbTransportStatus />
-      <Action
-        variant="secondary"
-        onPress={openFiles}
-        label={t.viewer.sectionFileTransfer}
-      />
+      {model.connected && (
+        <View className="flex-row flex-wrap gap-2 border-t border-outline pt-2">
+          <Action variant="ghost" size="compact" onPress={openFiles} label={t.viewer.sectionFileTransfer} />
+          <Action variant="ghost" size="compact" onPress={() => router.push("/input-sharing")} label={t.km.title} />
+        </View>
+      )}
     </View>
   );
 }
@@ -1057,6 +1041,16 @@ export default function Catalog() {
   const { colors } = useAppTheme();
   const model = useCatalogModel();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const pullRefresh = async () => {
+    if (pullRefreshing || !model.host) return;
+    setPullRefreshing(true);
+    try {
+      await model.handleRefresh();
+    } finally {
+      setPullRefreshing(false);
+    }
+  };
   const [filesOpen, setFilesOpen] = useState(false);
   const [resolutionSession, setResolutionSession] = useState<number | null>(
     null,
@@ -1067,6 +1061,9 @@ export default function Catalog() {
   }, []);
   const stream =
     model.streams.find((item) => item.session === resolutionSession) ?? null;
+  const availableDisplays = model.displays.filter((display) => !model.streams.some((active) =>
+    display.sourceId && active.sourceId ? display.sourceId === active.sourceId : display.index === active.sourceIndex,
+  ));
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const renderDisplay = useCallback(
@@ -1079,9 +1076,9 @@ export default function Catalog() {
     <SafeArea className="flex-1 bg-canvas" edges={["left", "right", "bottom"]}>
       <FlatList
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-3xl gap-5 px-4 pb-8 pt-4"
+        contentContainerClassName="mx-auto w-full max-w-4xl gap-4 px-4 pb-8 pt-4"
         keyboardShouldPersistTaps="handled"
-        data={model.displays}
+        data={availableDisplays}
         keyExtractor={(display) => String(display.sourceId || display.index)}
         renderItem={renderDisplay}
         ListHeaderComponent={
@@ -1089,6 +1086,7 @@ export default function Catalog() {
             model={model}
             openSettings={openSettings}
             onResolution={setResolutionSession}
+            hasAvailableDisplays={availableDisplays.length > 0}
           />
         }
         ListEmptyComponent={<DisplayListEmpty model={model} />}
@@ -1100,8 +1098,8 @@ export default function Catalog() {
         }
         refreshControl={
           <RefreshControl
-            refreshing={model.refreshing}
-            onRefresh={model.handleRefresh}
+            refreshing={pullRefreshing}
+            onRefresh={pullRefresh}
             tintColor={colors.textPrimary}
           />
         }

@@ -94,6 +94,78 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       assert.equal(await page.evaluate(() => viewerIo.controlCalls.filter(call => call.command === 'sendFileBegin').length), 0);
       assert.equal(await sheet.getByRole('button', { name: getTranslation('en').viewer.fileSend, exact: true }).isDisabled(), false);
     });
+    await test('actual Host shows a discovered recent endpoint once and keeps alternate methods aligned', { viewport: { width: 1024, height: 600 } }, async page => {
+      const t = getTranslation('en');
+      await page.addInitScript(() => {
+        window.__viewerNsdEnabled = true;
+        window.__viewerStoredValues = {
+          'leftcar.language': 'en',
+          'leftcar.recent_hosts': JSON.stringify([{ host: '192.168.0.42', port: 7777, name: 'Desk', lastConnected: Date.now() }]),
+        };
+      });
+      await open(page, 'host.html');
+      const desk = page.getByRole('button', { name: `${t.common.connect}: Desk, 192.168.0.42:7777`, exact: true });
+      const qr = page.getByRole('button', { name: t.viewer.btnQrConnect, exact: true });
+      await desk.waitFor();
+      const before = await qr.boundingBox();
+      await page.evaluate(() => {
+        for (const found of viewerIo.nativeListeners.get('leftcar:host-found')) {
+          found({ host: '192.168.0.42', port: 7777, name: 'Desk' });
+          found({ host: '192.168.0.43', port: 7777, name: 'Other desk' });
+        }
+      });
+      await page.getByText(new RegExp(t.viewer.discoveredNow)).waitFor();
+      assert.equal(await desk.count(), 1);
+      assert.equal(await page.getByRole('button', { name: /Other desk/ }).count(), 1);
+      const after = await qr.boundingBox();
+      assert.deepEqual(after, before);
+      await page.setViewportSize({ width: 360, height: 640 });
+      await bounds(page);
+    });
+    await test('actual Catalog opens two displays and stops one without removing the other', {}, async page => {
+      await page.addInitScript(() => {
+        window.__viewerStoredValues = { 'leftcar.language': 'en' };
+        window.__viewerCatalogDisplays = ['Primary display', 'Second display'].map((name, index) => ({
+          sourceId: `macos:display:${index}`, index, name, width: 1920, height: 1080,
+        }));
+      });
+      await open(page, 'viewer-screens.html');
+      for (const [index, name] of ['Primary display', 'Second display'].entries()) {
+        await page.getByRole('button', { name: `Open: ${name}`, exact: true }).click();
+        await page.waitForFunction(i => viewerIo.preparations.length === i + 1, index);
+        await page.evaluate(i => viewerIo.preparations[i].resolve(), index);
+        await page.waitForFunction(i => viewerIo.opened.length === i + 1, index);
+        await page.evaluate(i => viewerIo.opened[i].resolve(`stream-${i}`), index);
+      }
+      const stop = page.getByRole('button', { name: 'Stop', exact: true });
+      await stop.nth(1).waitFor();
+      await page.getByRole('button', { name: 'View again: Second display', exact: true }).click();
+      await page.waitForFunction(() => viewerIo.focusedStreams.length === 1);
+      assert.deepEqual(await page.evaluate(() => viewerIo.focusedStreams[0]),
+        await page.evaluate(() => ({ id: `src-${viewerIo.opened[1].port}`, generation: '2' })));
+      assert.equal(await page.evaluate(() => viewerIo.opened.length), 2);
+      await stop.first().click();
+      await page.waitForFunction(() => viewerIo.closes.length === 1);
+      await page.evaluate(() => viewerIo.closes[0].resolve());
+      await page.getByRole('button', { name: 'Open: Primary display', exact: true }).waitFor();
+      assert.equal(await stop.count(), 1);
+      assert.equal(await page.getByRole('button', { name: 'Open: Second display', exact: true }).count(), 0);
+    });
+    await test('actual Catalog drops the connected label and open action when control closes', {}, async page => {
+      const t = getTranslation('en');
+      await page.addInitScript(() => { window.__viewerStoredValues = { 'leftcar.language': 'en' }; });
+      await open(page, 'viewer-screens.html');
+      const openScreen = page.getByRole('button', { name: /^Open:/ });
+      await openScreen.waitFor();
+      await page.evaluate(() => session.controlClient().close());
+      await page.getByText(t.viewer.connectionLostError, { exact: true }).waitFor();
+      assert.equal(await page.getByText(t.viewer.connectedBadge, { exact: true }).count(), 0);
+      assert.equal(await openScreen.isDisabled(), true);
+      await page.getByRole('button', { name: t.common.retry, exact: true }).click();
+      await page.getByText(t.viewer.connectedBadge, { exact: true }).waitFor();
+      assert.equal(await openScreen.isEnabled(), true);
+      assert.equal(await page.getByText(t.viewer.connectionLostError, { exact: true }).count(), 0);
+    });
     await test('actual Host discovery failure provides retry and cleans up', {}, async page => {
       await page.addInitScript(() => { window.__viewerNsdEnabled = true; window.__viewerStoredValues = { 'leftcar.language': 'en' }; });
       await open(page, 'host.html');

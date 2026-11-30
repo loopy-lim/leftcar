@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StreamCloseLeaseTest {
+    @Test fun `focus finds only the exact live window and does not admit closing streams`() {
+        val leases = mutableMapOf("screen-a" to StreamCloseLease("1"), "screen-b" to StreamCloseLease("2"))
+        val registry = StreamActivityRegistry<Any>(leases) {}
+        val first = Any()
+        val second = Any()
+        registry.register("screen-a", "1", first)
+        registry.register("screen-b", "2", second)
+        assertSame(first, registry.focusable("screen-a", "1"))
+        assertSame(second, registry.focusable("screen-b", "2"))
+        assertNull(registry.focusable("screen-b", "1"))
+        registry.close("screen-a", "1") { }
+        assertNull(registry.focusable("screen-a", "1"))
+        assertSame(second, registry.focusable("screen-b", "2"))
+    }
+
     @Test fun `old close cannot finish a replacement and timeout can retry without acknowledgment`() {
         val lease = StreamCloseLease("new")
         val results = mutableListOf<Boolean>()

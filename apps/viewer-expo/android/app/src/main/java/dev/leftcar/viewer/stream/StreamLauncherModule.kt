@@ -2,6 +2,7 @@ package dev.leftcar.viewer.stream
 
 import android.content.Intent
 import android.content.Context
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
@@ -495,6 +496,27 @@ class StreamLauncherModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun focusStream(instanceId: String, generation: String, promise: Promise) {
+        reactApplicationContext.runOnUiQueueThread {
+            try {
+                val activity = activityRegistry.focusable(instanceId, generation)
+                    ?.takeUnless { it.isFinishing || it.isDestroyed }
+                    ?: error("Stream window is no longer current")
+                val manager = reactApplicationContext.getSystemService(ActivityManager::class.java)
+                val task = manager.appTasks.firstOrNull {
+                    val info = it.taskInfo
+                    val taskId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
+                    taskId == activity.taskId
+                } ?: error("Stream task is not available")
+                task.moveToFront()
+                promise.resolve(null)
+            } catch (cause: Exception) {
+                promise.reject("ERR_STREAM_FOCUS", cause)
+            }
+        }
+    }
+
+    @ReactMethod
     fun closeStream(instanceId: String, generation: String, promise: Promise) {
         reactApplicationContext.runOnUiQueueThread {
             activityRegistry.close(instanceId, generation) { released ->
@@ -894,6 +916,12 @@ internal class StreamActivityRegistry<A : Any>(
         val lease = leases[instanceId] ?: return null
         if (lease.released) return null
         return owners[instanceId]?.lastOrNull { it.lease === lease }?.activity?.get()
+    }
+
+    fun focusable(instanceId: String, generation: String): A? {
+        val lease = leases[instanceId] ?: return null
+        if (lease.generation != generation || lease.requested || lease.released) return null
+        return current(instanceId)
     }
 
     internal fun retainedGenerationCount(instanceId: String): Int = owners[instanceId]?.size ?: 0

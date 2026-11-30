@@ -10,6 +10,7 @@ export type ThemeMode = "system" | "light" | "dark";
 export interface DashboardHeaderProps {
   isStreaming: boolean;
   sessionCount: number;
+  viewerConnected: boolean | null;
   themeMode: ThemeMode;
   themeLabel: string;
   language: SupportedLanguage;
@@ -23,6 +24,7 @@ export interface DashboardHeaderProps {
 export function DashboardHeader({
   isStreaming,
   sessionCount,
+  viewerConnected,
   themeMode,
   themeLabel,
   language,
@@ -36,74 +38,78 @@ export function DashboardHeader({
   const ThemeIcon = { light: Sun, dark: Moon, system: Laptop }[themeMode];
   const statusText = isStreaming
     ? interpolate(t.host.statusStreaming, { count: sessionCount })
-    : t.host.statusIdle;
+    : viewerConnected === null
+      ? t.host.statusChecking
+      : viewerConnected ? t.host.statusViewerConnected : t.host.statusIdle;
   return (
-    <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-outline bg-surface px-4 py-2">
-      <div className="flex min-w-0 items-center gap-3">
-        <h1 className="text-title text-ink shrink-0 font-semibold">Leftcar</h1>
-        <div className="flex min-w-0 items-center gap-1.5" role="status">
-          <span
-            aria-hidden="true"
-            className={cn(
-              "h-2 w-2 shrink-0 rounded-full",
-              isStreaming ? "bg-live" : "bg-strong",
-            )}
-          />
-          <Text variant="caption" tone="muted" className="truncate">
-            {statusText}
-          </Text>
+    <header className="shrink-0 border-b border-outline bg-surface">
+      <div className="dashboard-rail flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-x-3 gap-y-0.5 min-[650px]:flex-row min-[650px]:items-center">
+          <h1 className="text-title text-ink shrink-0 font-semibold">Leftcar</h1>
+          <div className="flex min-w-0 items-center gap-1.5" role="status">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "h-2 w-2 shrink-0 rounded-full",
+                isStreaming || viewerConnected ? "bg-live" : "bg-strong",
+              )}
+            />
+            <Text variant="caption" tone="muted">
+              {statusText}
+            </Text>
+          </div>
         </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        {isStreaming && onOpenPairing && (
+        <div className="flex shrink-0 items-center gap-1">
+          {onOpenPairing && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onOpenPairing}
+              title={`${t.host.btnManageDevices} (${t.host.shortcutPair})`}
+              aria-label={t.host.btnManageDevices}
+            >
+              <QrCode size={16} />
+            </Button>
+          )}
           <Button
-            variant="secondary"
-            size="compact"
-            onClick={onOpenPairing}
-            title={`${t.host.btnManageDevices} (${t.host.shortcutPair})`}
+            variant="ghost"
+            onClick={onToggleLanguage}
+            title={t.common.toggleLanguage}
+            aria-label={t.common.toggleLanguage}
           >
-            <QrCode size={16} />
-            {t.host.btnManageDevices}
+            <Globe size={16} />
+            <Text variant="caption" className="hidden font-semibold min-[540px]:inline">
+              {language === "ko" ? "EN" : "한국어"}
+            </Text>
           </Button>
-        )}
-        <Button
-          variant="ghost"
-          onClick={onToggleLanguage}
-          title={t.common.toggleLanguage}
-          aria-label={t.common.toggleLanguage}
-        >
-          <Globe size={16} />
-          <Text variant="caption" className="font-semibold">
-            {language === "ko" ? "EN" : "한국어"}
-          </Text>
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onTheme}
-          title={`${t.common.theme}: ${themeLabel}`}
-          aria-label={`${t.common.theme}: ${themeLabel}`}
-        >
-          <ThemeIcon size={16} />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onHelp}
-          title={`${t.host.btnHelp} (${t.host.shortcutHelp})`}
-          aria-label={t.host.btnHelp}
-        >
-          <HelpCircle size={16} />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onOpenSettings}
-          title={`${t.host.settingsTitle} (${t.host.shortcutSettings})`}
-          aria-label={t.host.settingsTitle}
-        >
-          <Settings size={16} />
-        </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onTheme}
+            title={`${t.common.theme}: ${themeLabel}`}
+            aria-label={`${t.common.theme}: ${themeLabel}`}
+          >
+            <ThemeIcon size={16} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onHelp}
+            title={`${t.host.btnHelp} (${t.host.shortcutHelp})`}
+            aria-label={t.host.btnHelp}
+          >
+            <HelpCircle size={16} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onOpenSettings}
+            title={`${t.host.settingsTitle} (${t.host.shortcutSettings})`}
+            aria-label={t.host.settingsTitle}
+          >
+            <Settings size={16} />
+          </Button>
+        </div>
       </div>
     </header>
   );

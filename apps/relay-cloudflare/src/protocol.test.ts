@@ -57,10 +57,16 @@ describe("relay control messages", () => {
     expect(parseRelayControl('{"type":"challenge","nonce":"short"}')).toBeNull();
   });
 
+  const signature = "1a".repeat(64);
+
   it("parses hello with signature and clamps the name", () => {
-    const signature = "1a".repeat(64);
     const message = parseRelayControl(`{"type":"hello","name":"MacBook","signature":"${signature}"}`);
     expect(message).toEqual({ type: "hello", name: "MacBook", signature });
+  });
+
+  it("ignores retired enrollment fields without rejecting a signed hello", () => {
+    const message = parseRelayControl(`{"type":"hello","name":"n","signature":"${signature}","account":"legacy-host","enroll":"AB2DEFGH"}`);
+    expect(message).toEqual({ type: "hello", name: "n", signature });
   });
 
   it("rejects hello without a 64-byte signature", () => {

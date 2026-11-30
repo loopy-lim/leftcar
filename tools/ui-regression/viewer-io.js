@@ -16,6 +16,7 @@ export const io = {
   failStorageWrites: new Set(),
   storageWrites: [],
   generation: new Map(),
+  focusedStreams: [],
   clipboard: globalThis.__viewerClipboard ?? "",
   clipboardReads: [],
   deferClipboard: false,
@@ -48,6 +49,9 @@ export const NativeModules = {
     async cancelPreparedStream() {},
     async getStreamGeneration(id) {
       return io.generation.get(id) ?? "";
+    },
+    async focusStream(id, generation) {
+      io.focusedStreams.push({ id, generation });
     },
     closeStream(id, generation) {
       return new Promise((resolve, reject) =>

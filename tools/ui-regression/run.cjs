@@ -173,6 +173,7 @@ const assert = require("node:assert/strict");
           1,
         );
         await page.keyboard.press("Escape");
+        await page.evaluate(() => window.settle("list_paired_device_state", { revision: 0, devices: [] }));
         await page
           .getByRole("button", { name: /Generate Pairing Code/ })
           .first()
@@ -189,11 +190,11 @@ const assert = require("node:assert/strict");
       const catalogPage = await browser.newPage();
       try {
         await catalogPage.addInitScript(() => {
-          window.__viewerStorageReadFailures = ["leftcar.viewerPreferences", "leftcar.clipboardShare", "leftcar.udpStability"];
+          window.__viewerStorageReadFailures = ["leftcar.viewerPreferences", "leftcar.clipboardShare", "leftcar.udpStability.v2"];
           window.__viewerStoredValues = {
             "leftcar.viewerPreferences": JSON.stringify({ profileId: "balanced", localAudio: false, localCursor: false, showFps: true }),
             "leftcar.clipboardShare": "1",
-            "leftcar.udpStability": JSON.stringify({ profile: "stable" }),
+            "leftcar.udpStability.v2": JSON.stringify({ profile: "stable" }),
           };
         });
         await catalogPage.goto(`file://${process.env.UI_TEST_DIR || "/tmp/leftcar-task4-ui"}/catalog.html`);
@@ -217,7 +218,7 @@ const assert = require("node:assert/strict");
         assert.equal(await catalogPage.evaluate(() => window.model.profileId), "balanced");
         assert.equal(await catalogPage.evaluate(() => window.model.showFps), true);
         assert.equal(await catalogPage.evaluate(() => window.model.clipboardShare), true);
-        assert.equal(await catalogPage.evaluate(() => JSON.parse(window.viewerIo.storage.get("leftcar.udpStability")).profile), "stable");
+        assert.equal(await catalogPage.evaluate(() => JSON.parse(window.viewerIo.storage.get("leftcar.udpStability.v2")).profile), "stable");
         assert.deepEqual(await catalogPage.evaluate(() => window.viewerIo.storageWrites), []);
         await catalogPage.evaluate(() => {
           window.viewerIo.failStorageWrites.add("leftcar.viewerPreferences");

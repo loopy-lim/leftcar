@@ -2,6 +2,7 @@ import "../global.css";
 import { useEffect } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { Platform } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAppTheme, typography } from "../src/theme";
 import { LanguageProvider, useAppLanguage } from "../src/i18n";
@@ -39,6 +40,7 @@ function NavigationStack() {
             fontSize: typography.fontSize.base,
           },
           headerShadowVisible: false,
+          animation: Platform.OS === "android" ? "fade" : "default",
           contentStyle: {
             backgroundColor: colors.bgCanvas,
           },
@@ -49,6 +51,10 @@ function NavigationStack() {
           options={{
             headerShown: false,
           }}
+        />
+        <Stack.Screen
+          name="account"
+          options={{ title: t.viewer.remoteHelpTitle, headerBackTitle: t.common.back }}
         />
         <Stack.Screen
           name="host"

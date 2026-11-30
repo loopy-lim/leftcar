@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { NativeModules, View } from "react-native";
+import { NativeModules } from "react-native";
 import { router } from "expo-router";
 import type { StreamLauncher } from "../launch-stream";
 import {
@@ -26,7 +26,7 @@ import {
   type RecentHostItem,
 } from "../recent-hosts";
 import { useAppLanguage } from "../i18n";
-import { Action, Label, Notice } from "../ui/primitives";
+import { Action } from "../ui/primitives";
 
 const streamLauncher = NativeModules.StreamLauncher as
   StreamLauncher | undefined;
@@ -43,22 +43,28 @@ async function localViewerAddresses(): Promise<string[]> {
 export interface RecentHostQuickConnectProps {
   signal: AbortSignal | undefined;
   item: RecentHostItem;
-  onFinished: () => void;
+  primary: boolean;
+  disabled: boolean;
+  onBegin: (signal: AbortSignal) => boolean;
+  onFinished: (signal: AbortSignal) => void;
+  onError: (message: string | null) => void;
 }
 
 export function RecentHostQuickConnect({
   signal,
   item,
+  primary,
+  disabled,
+  onBegin,
   onFinished,
+  onError,
 }: RecentHostQuickConnectProps) {
   const { t } = useAppLanguage();
   const [connecting, setConnecting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   const handleConnect = useCallback(async () => {
-    if (connecting || !signal || signal.aborted) return;
+    if (connecting || disabled || !signal || !onBegin(signal)) return;
     setConnecting(true);
-    setError(null);
+    onError(null);
     const selection = beginHostSelection();
     let context: SessionRequestContext | null = null;
     let completed = false;
@@ -103,36 +109,25 @@ export function RecentHostQuickConnect({
     } catch (e) {
       if (signal.aborted || !isHostSelectionCurrent(selection)) return;
       if (context) disconnectHost(context);
-      setError(formatErrorMessage(e));
+      onError(formatErrorMessage(e));
     } finally {
       signal.removeEventListener("abort", cancel);
       if (signal.aborted && context && !completed) disconnectHost(context);
-      if (!signal.aborted) {
-        setConnecting(false);
-        onFinished();
-      }
+      if (!signal.aborted) setConnecting(false);
+      onFinished(signal);
     }
-  }, [connecting, item, onFinished, signal]);
+  }, [connecting, disabled, item, onBegin, onError, onFinished, signal]);
 
   return (
-    <View className="gap-3">
-      <Action
-        onPress={() => void handleConnect()}
-        busy={connecting}
-        label={connecting ? t.viewer.connectingToHost : t.viewer.btnOpenScreen}
-        accessibilityLabel={`${t.viewer.btnOpenScreen}: ${item.name || item.host}`}
-      />
-      {error ? (
-        <Notice tone="error">
-          <Label>{error}</Label>
-          <Action
-            variant="secondary"
-            onPress={() => void handleConnect()}
-            label={t.common.retry}
-          />
-        </Notice>
-      ) : null}
-    </View>
+    <Action
+      variant={primary ? "primary" : "secondary"}
+      size="compact"
+      onPress={() => void handleConnect()}
+      disabled={disabled || connecting}
+      accessibilityState={{ busy: connecting }}
+      label={t.viewer.btnOpenScreen}
+      accessibilityLabel={`${t.viewer.btnOpenScreen}: ${item.name || item.host}`}
+    />
   );
 }
 export default RecentHostQuickConnect;

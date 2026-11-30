@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { SupportedLanguage, TranslationSchema } from "@leftcar/ui-tokens";
 import { trayStatus, type HostSnapshotView } from "../hostState";
 import type { SessionRow } from "../sessionTypes";
+import type { PairedDeviceState } from "../paired-device-state";
 import {
   createTerminationNotice,
   isTerminalSession,
@@ -63,6 +64,7 @@ export function useHostStatus(
 ) {
   const [banner, setBanner] = useState("Leftcar");
   const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [devices, setDevices] = useState<PairedDeviceState["devices"] | null>(null);
   const [inputRequests, setInputRequests] = useState<InputRequestRow[]>([]);
   const [terminationNotice, setTerminationNotice] =
     useState<TerminationNotice | null>(null);
@@ -83,6 +85,12 @@ export function useHostStatus(
 
   const refresh = useCallback(async () => {
     const revision = ++refreshRevision.current;
+    void invoke<PairedDeviceState>("list_paired_device_state")
+      .then(({ devices }) => {
+        if (mounted.current && revision === refreshRevision.current)
+          setDevices(devices);
+      })
+      .catch(() => undefined);
     try {
       const [
         status,
@@ -198,6 +206,7 @@ export function useHostStatus(
   return {
     banner,
     sessions,
+    devices,
     inputRequests,
     terminationNotice,
     dismissTerminationNotice,

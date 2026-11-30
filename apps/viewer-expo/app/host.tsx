@@ -47,7 +47,8 @@ import {
   shouldShowDiscoveryHint,
 } from "../src/discovery-hint";
 import { useAppLanguage } from "../src/i18n";
-import { interpolate } from "@leftcar/ui-tokens";
+import { cn, interpolate } from "@leftcar/ui-tokens";
+import { useIsWideLayout } from "../src/use-wide-layout";
 import {
   SafeArea,
   Action,
@@ -290,7 +291,7 @@ function useHostModel() {
         connectionAction.current === action &&
         !action.controller.signal.aborted &&
         isHostSelectionCurrent(selection);
-      setConnectingTarget(target);
+      setConnectingTarget(formatHostEndpoint(target, port));
       setError(null);
       try {
         if (!isTrustedHost(target)) throw new Error(t.viewer.trustedHostError);
@@ -396,11 +397,14 @@ function useHostModel() {
     if (action?.context && !action.completed) disconnectHost(action.context);
     setConnectingTarget(null);
   };
-  const discoveredKeys = new Set(hosts.map((h) => `${h.host}:${h.port}`));
+  const discoveredKeys = new Set(hosts.map((h) => formatHostEndpoint(h.host, h.port)));
+  const recentKeys = new Set(recentHosts.map((h) => formatHostEndpoint(h.host, h.port)));
+  const nearbyHosts = hosts.filter((h) => !recentKeys.has(formatHostEndpoint(h.host, h.port)));
   return {
     t,
     language,
     hosts,
+    nearbyHosts,
     recentHosts,
     busy,
     connectingTarget,
@@ -430,11 +434,9 @@ type HostModel = ReturnType<typeof useHostModel>;
 
 function HostRow({
   item,
-  recent,
   model,
 }: {
   item: FoundHost | RecentHostItem;
-  recent: boolean;
   model: HostModel;
 }) {
   const {
@@ -447,47 +449,44 @@ function HostRow({
     handleRemoveRecentHost,
     discoveredKeys,
   } = model;
+  const endpoint = formatHostEndpoint(item.host, item.port);
+  const recent = "lastConnected" in item ? item : null;
   return (
-    <Surface
-      variant="inset"
-      key={`${item.host}:${item.port}`}
-      className="gap-2"
-    >
-      <View className="flex-row items-center gap-2">
+    <View className="flex-row flex-wrap items-center gap-2 border-t border-outline py-2.5">
+      <View className="min-w-32 flex-1 gap-0.5">
+        <Label variant="title" numberOfLines={2}>{item.name || t.common.myComputer}</Label>
+        <Label variant="code" tone="muted" numberOfLines={1} selectable>{endpoint}</Label>
+        {recent && (
+          <Label variant="caption" tone="muted">
+            {interpolate(t.viewer.lastConnected, {
+              time: formatRelativeTime(recent.lastConnected, language),
+            })}
+            {discoveredKeys.has(endpoint) ? ` · ${t.viewer.discoveredNow}` : ""}
+          </Label>
+        )}
+      </View>
+      <View className="flex-row items-center gap-1">
         <Action
           variant="secondary"
-          className="flex-1"
-          label={item.name || t.common.myComputer}
-          accessibilityLabel={`${t.common.connect}: ${item.name || item.host}, ${formatHostEndpoint(item.host, item.port)}`}
-          busy={connectingTarget === item.host}
+          size="compact"
+          label={t.common.connect}
+          accessibilityLabel={`${t.common.connect}: ${item.name || item.host}, ${endpoint}`}
+          busy={connectingTarget === endpoint}
           disabled={busy}
           onPress={() => void doConnect(item.host, item.port)}
         />
-        {recent ? (
+        {recent && (
           <Action
             variant="ghost"
             size="icon"
             label="×"
             disabled={deleting || busy}
             accessibilityLabel={`${t.viewer.deleteHost}: ${item.name || item.host}`}
-            onPress={() => void handleRemoveRecentHost(item as RecentHostItem)}
+            onPress={() => void handleRemoveRecentHost(recent)}
           />
-        ) : null}
+        )}
       </View>
-      <Label variant="code" tone="muted" selectable>
-        {formatHostEndpoint(item.host, item.port)}
-      </Label>
-      {recent && "lastConnected" in item ? (
-        <Label variant="caption" tone="muted">
-          {interpolate(t.viewer.lastConnected, {
-            time: formatRelativeTime(item.lastConnected, language),
-          })}
-          {discoveredKeys.has(`${item.host}:${item.port}`)
-            ? ` · ${t.viewer.discoveredNow}`
-            : ""}
-        </Label>
-      ) : null}
-    </Surface>
+    </View>
   );
 }
 
@@ -496,8 +495,7 @@ function DiscoverySection({ model }: { model: HostModel }) {
     t,
     discoveryError,
     hosts,
-    discoverySettled,
-    showDiscoveryHint,
+    nearbyHosts,
     retryDiscovery,
   } = model;
   if (discoveryError || !nsd)
@@ -520,50 +518,48 @@ function DiscoverySection({ model }: { model: HostModel }) {
         </Notice>
       </Surface>
     );
+  if (hosts.length && !nearbyHosts.length) return null;
   return (
-    <Surface className="gap-3">
+    <Surface className="gap-2">
       <Label variant="title">{t.viewer.searchTitle}</Label>
-      {hosts.length ? (
-        hosts.map((item) => (
-          <HostRow
-            key={`${item.host}:${item.port}`}
-            item={item}
-            recent={false}
-            model={model}
-          />
-        ))
-      ) : (
-        <View className="gap-3 py-4">
-          {!discoverySettled ? (
-            <ActivityIndicator accessibilityLabel={t.viewer.searching} />
-          ) : null}
-          <Label accessibilityLiveRegion="polite">
-            {showDiscoveryHint ? t.viewer.discoveryEmpty : t.viewer.searching}
-          </Label>
-          <Label tone="muted">
-            {showDiscoveryHint
-              ? t.viewer.connectHintBody
-              : t.viewer.emptyHostsDesc}
-          </Label>
-          {showDiscoveryHint ? (
-            <Action
-              variant="secondary"
-              onPress={retryDiscovery}
-              label={t.common.refresh}
-            />
-          ) : null}
+      {nearbyHosts.length ? (
+        <View>
+          {nearbyHosts.map((item) => (
+            <HostRow key={formatHostEndpoint(item.host, item.port)} item={item} model={model} />
+          ))}
         </View>
-      )}
+      ) : <DiscoveryEmpty model={model} />}
     </Surface>
   );
 }
+
+function DiscoveryEmpty({ model }: { model: HostModel }) {
+  const { t, discoverySettled, showDiscoveryHint, retryDiscovery } = model;
+  return (
+    <View className="gap-2 border-t border-outline py-3">
+      <View className="flex-row items-center gap-2">
+        {!discoverySettled && <ActivityIndicator />}
+        <Label accessibilityLiveRegion="polite">
+          {showDiscoveryHint ? t.viewer.discoveryEmpty : t.viewer.searching}
+        </Label>
+      </View>
+      <Label tone="muted">
+        {showDiscoveryHint ? t.viewer.connectHintBody : t.viewer.emptyHostsDesc}
+      </Label>
+      {showDiscoveryHint && (
+        <Action variant="ghost" size="compact" className="self-start" onPress={retryDiscovery} label={t.common.refresh} />
+      )}
+    </View>
+  );
+}
+
 function RecentSection({ model }: { model: HostModel }) {
   const { t, recentHosts, deleting, handleClearAllRecent } = model;
   if (!recentHosts.length) return null;
   return (
-    <Surface className="gap-3">
-      <View className="flex-row items-center justify-between gap-2">
-        <Label variant="title" className="flex-1">
+    <Surface className="gap-2">
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <Label variant="title" className="min-w-32 flex-1">
           {t.viewer.recentHostsTitle}
         </Label>
         <Action
@@ -574,14 +570,11 @@ function RecentSection({ model }: { model: HostModel }) {
           label={t.viewer.clearRecentHosts}
         />
       </View>
-      {recentHosts.map((item) => (
-        <HostRow
-          key={`${item.host}:${item.port}`}
-          item={item}
-          recent
-          model={model}
-        />
-      ))}
+      <View>
+        {recentHosts.map((item) => (
+          <HostRow key={formatHostEndpoint(item.host, item.port)} item={item} model={model} />
+        ))}
+      </View>
     </Surface>
   );
 }
@@ -597,6 +590,7 @@ function ManualSection({ model }: { model: HostModel }) {
       />
       <Action
         variant="ghost"
+        className="self-start"
         accessibilityState={{ expanded: manualOpen }}
         onPress={() => setManualOpen(!manualOpen)}
         label={t.viewer.manualTitle}
@@ -653,6 +647,7 @@ function ConnectionHelp({ model }: { model: HostModel }) {
     <Surface className="gap-3">
       <Action
         variant="ghost"
+        className="self-start"
         accessibilityState={{ expanded: showTroubleshoot }}
         onPress={() => setShowTroubleshoot(!showTroubleshoot)}
         label={t.viewer.troubleshootTitle}
@@ -692,11 +687,12 @@ export default function Host() {
   const model = useHostModel();
   const { t } = model;
   const currentHost = controlHost();
+  const wide = useIsWideLayout();
   return (
     <SafeArea className="flex-1 bg-canvas" edges={["left", "right", "bottom"]}>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-3xl gap-5 px-4 pb-8 pt-4"
+        contentContainerClassName="mx-auto w-full max-w-4xl gap-5 px-4 pb-8 pt-4"
         keyboardShouldPersistTaps="handled"
       >
         {model.busy ? (
@@ -724,25 +720,29 @@ export default function Host() {
             />
           </Notice>
         ) : null}
-        <DiscoverySection model={model} />
-        <RecentSection model={model} />
-        <ManualSection model={model} />
-        <ConnectionHelp model={model} />
-        {model.hasStoredToken ? (
-          <Surface className="gap-2">
-            <Label variant="title">{t.viewer.rememberTitle}</Label>
-            {currentHost ? (
-              <Label variant="code" tone="muted" selectable>
-                {currentHost}
-              </Label>
-            ) : null}
-            <Action
-              variant="ghost"
-              onPress={model.handleClearToken}
-              label={t.viewer.btnClearToken}
-            />
-          </Surface>
-        ) : null}
+        <View className={cn("gap-6", wide && "flex-row items-start")}>
+          <View className={cn("min-w-0 gap-6", wide && "flex-1")}>
+            <RecentSection model={model} />
+            <DiscoverySection model={model} />
+          </View>
+          <View className={cn("min-w-0 gap-4", wide && "w-72 shrink-0 border-l border-outline pl-5")}>
+            <ManualSection model={model} />
+            <ConnectionHelp model={model} />
+            <Action variant="ghost" size="compact" className="self-start" onPress={() => router.push("/account")} label={t.viewer.remoteHelpTitle} />
+            {model.hasStoredToken && (
+              <Surface className="gap-1 border-t border-outline pt-3">
+                <Label variant="caption" tone="muted">{t.viewer.rememberTitle}</Label>
+                {currentHost && <Label variant="code" tone="muted" selectable>{currentHost}</Label>}
+                <Action
+                  variant="ghost"
+                  className="self-start"
+                  onPress={model.handleClearToken}
+                  label={t.viewer.btnClearToken}
+                />
+              </Surface>
+            )}
+          </View>
+        </View>
       </ScrollView>
     </SafeArea>
   );

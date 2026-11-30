@@ -10,7 +10,7 @@ export function useCameraPermissions() {
   const read = useCallback(() => new Promise((resolve, reject) => io.requests.push({ resolve(value) { setPermission(value); resolve(value); }, reject })), []);
   return [permission, read, read];
 }
-export const AppState = { addEventListener(_event, listener) { io.listeners.add(listener); return { remove() { io.listeners.delete(listener); } }; } };
+export const AppState = { currentState: 'active', addEventListener(_event, listener) { io.listeners.add(listener); return { remove() { io.listeners.delete(listener); } }; } };
 export const openSettings = () => new Promise((resolve, reject) => io.settings.push({ resolve, reject }));
 export const useLocalSearchParams = () => globalThis.__viewerSearchParams ?? {};
 export function useFocusEffect(effect) {

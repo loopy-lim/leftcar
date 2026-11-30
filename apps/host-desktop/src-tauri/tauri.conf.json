@@ -16,8 +16,8 @@
         "title": "Leftcar Host",
         "width": 780,
         "height": 540,
-        "minWidth": 640,
-        "minHeight": 440,
+        "minWidth": 360,
+        "minHeight": 360,
         "resizable": true,
         "visible": true
       }

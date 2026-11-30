@@ -2,6 +2,12 @@
 @import "./theme.css";
 @source "../../../packages/ui-tokens/src";
 
+@utility dashboard-rail {
+  width: min(100%, 64rem);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 1.5rem);
+}
+
 @layer base {
   :root {
     color-scheme: light;

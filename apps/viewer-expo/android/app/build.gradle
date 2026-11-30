@@ -195,6 +195,7 @@ tasks.configureEach { if (name == "preReleaseBuild") dependsOn("validateReleaseI
 }
 
 dependencies {
+    implementation("androidx.core:core-splashscreen:1.2.0")
     constraints {
         implementation('com.google.code.gson:gson:2.8.9') {
             because 'CVE-2022-25647 is fixed in 2.8.9; preserve the upstream Java 6/API contract'

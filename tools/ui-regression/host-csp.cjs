@@ -25,6 +25,7 @@ const assert = require('node:assert/strict');
     assert(violations.includes('script-src-elem'));
     assert(violations.includes('connect-src'));
     await page.keyboard.press('Escape');
+    await page.evaluate(() => window.settle('list_paired_device_state', { revision: 0, devices: [] }));
     await page.getByRole('button', { name: /Generate Pairing Code/ }).click();
     const pairing = page.getByRole('dialog', { name: 'Generate Pairing Code', exact: true });
     await pairing.getByRole('button', { name: /Generate Pairing Code/ }).click();

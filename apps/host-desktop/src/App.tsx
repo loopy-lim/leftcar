@@ -258,6 +258,7 @@ function Dashboard() {
 
   const {
     sessions,
+    devices,
     inputRequests,
     terminationNotice,
     dismissTerminationNotice,
@@ -310,6 +311,11 @@ function Dashboard() {
     });
 
   const isStreaming = sessions.length > 0;
+  const deviceState = devices === null
+    ? "unknown"
+    : devices.some((device) => device.connected)
+      ? "connected"
+      : devices.length ? "paired" : "unpaired";
   useIndicatorWindow(isStreaming);
 
   const {
@@ -389,6 +395,7 @@ function Dashboard() {
       <DashboardHeader
         isStreaming={isStreaming}
         sessionCount={sessions.length}
+        viewerConnected={deviceState === "unknown" ? null : deviceState === "connected"}
         themeMode={theme}
         themeLabel={themeLabel}
         language={language}
@@ -397,19 +404,12 @@ function Dashboard() {
         onTheme={toggleTheme}
         onToggleLanguage={toggleLanguage}
         onOpenSettings={() => setShowSettingsModal(true)}
-        onOpenPairing={() => setShowPairingModal(true)}
+        onOpenPairing={isStreaming || deviceState !== "unpaired"
+          ? () => setShowPairingModal(true)
+          : undefined}
       />
 
-      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden p-4">
-        {terminationNotice && (
-          <TerminationBanner
-            notice={terminationNotice}
-            language={language}
-            t={t}
-            onDismiss={dismissTerminationNotice}
-          />
-        )}
-
+      <main className="dashboard-rail flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden py-4 min-[540px]:py-6">
         <SystemAlertBanners
           ready={ready}
           onRefresh={() => {
@@ -463,8 +463,17 @@ function Dashboard() {
         ) : (
           <IdleStudioView
             screenReady={ready && (platform !== "macos" || screenPermission)}
+            deviceState={deviceState}
             t={t}
             onOpenPairing={() => setShowPairingModal(true)}
+          />
+        )}
+        {terminationNotice && (
+          <TerminationBanner
+            notice={terminationNotice}
+            language={language}
+            t={t}
+            onDismiss={dismissTerminationNotice}
           />
         )}
       </main>

@@ -2,7 +2,7 @@ import { useExtensionDisplay } from "./use-extension-display";
 import { thermalState } from "./thermal-state";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { NativeModules } from "react-native";
+import { AppState, NativeModules } from "react-native";
 import { router } from "expo-router";
 import { LocalizedError } from "./localized-error";
 import { currentTranslation } from "./language-store";
@@ -18,6 +18,7 @@ import {
 } from "./launch-stream";
 import { isAbsentControlSession } from "./control-error";
 import { handleUnauthorized } from "./connect-flow";
+import { formatHostEndpoint } from "./pairing";
 import {
   formatErrorMessage,
   isUnauthorizedError,
@@ -28,13 +29,13 @@ import {
 import {
   allocPorts,
   controlClient,
-  controlHost,
   controlTarget,
   disconnectHost,
   reconnectHost,
   requestContextForError,
   captureRequestContext,
   isRequestContextCurrent,
+  subscribeConnectionChanged,
 } from "./session";
 import { STREAM_PROFILES, is4KResolution } from "./stream-profile";
 import {
@@ -130,7 +131,10 @@ export function useCatalogModel() {
     useState<EncoderExperimentId>("auto");
   const [udpSettingsDirty, setUdpSettingsDirty] = useState(false);
   const udpPreferenceRevision = useRef(0);
-  const host = controlHost();
+  const connection = useSyncExternalStore(subscribeConnectionChanged, controlClient, controlClient);
+  const context = useSyncExternalStore(subscribeConnectionChanged, captureRequestContext, captureRequestContext);
+  const host = context ? `${context.target.host}:${context.target.port}` : "";
+  const connected = connection !== null;
   const nativeSettings = useMemo(() => new NativeSettingsController(), [host]);
   const nativeSettingsStatus = useSyncExternalStore(
     nativeSettings.subscribe, nativeSettings.getSnapshot, nativeSettings.getSnapshot,
@@ -175,9 +179,17 @@ export function useCatalogModel() {
   const catalogQuery = useQuery({
     queryKey: ["catalog", host],
     queryFn: () => requestWithReconnect<CatalogView>("getCatalog"),
-    staleTime: 30_000,
+    enabled: host !== "",
+    refetchOnMount: "always",
   });
   const { refetch: refetchCatalog } = catalogQuery;
+  useEffect(() => {
+    if (!host) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refetchCatalog({ cancelRefetch: false });
+    });
+    return () => subscription.remove();
+  }, [host, refetchCatalog]);
 
   // 디코더 어드미션(M4/R8)이 쓰는 라이브 스트림 스냅숏. reconfigure 콜백은
   // useStreamController보다 먼저 정의되므로 ref로 최신 목록을 운반한다.
@@ -202,7 +214,7 @@ export function useCatalogModel() {
       void handleUnauthorized({
         context,
         signal: controller.signal,
-        navigate: { endpoint: controlHost(), replace: true },
+        navigate: { endpoint: context ? formatHostEndpoint(context.target.host, context.target.port) : undefined, replace: true },
       }).catch((cause) => {
         if (
           !controller.signal.aborted &&
@@ -530,7 +542,7 @@ export function useCatalogModel() {
     void retryAbandonedDecoderCleanup().catch((cause) =>
       setError(formatErrorMessage(cause)),
     );
-    void refetchCatalog();
+    return refetchCatalog({ cancelRefetch: false });
   }, [refetchCatalog]);
 
   const handleSelectProfile = useCallback(
@@ -934,6 +946,17 @@ export function useCatalogModel() {
     ],
   );
 
+  const focusStream = useCallback(async (active: ActiveStream) => {
+    const generation = active.reservation?.generation;
+    if (!generation || !launcher?.focusStream || !sessionStore.getSnapshot().some(current => sameStreamLifetime(current, active))) return false;
+    try {
+      await launcher.focusStream(`src-${active.port}`, generation);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [sessionStore]);
+
   const stopStream = useCallback(
     async (active: ActiveStream) => {
       try {
@@ -1195,12 +1218,14 @@ export function useCatalogModel() {
     handleSelectUdpStability,
     handleSwitchSessionSource,
     host,
+    connected,
     launchingIndex,
     loading,
     openDisplay,
     refreshing,
     selectedEncoderExperiments,
     selectedProfile,
+    focusStream,
     stopStream,
     streams,
     udpReconnecting,

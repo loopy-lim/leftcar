@@ -50,10 +50,7 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
     if (kind === 'transport') request.socket.transportFail();
   }, {index,kind});
   const disconnected = async page => {
-    // 대기 카드는 최근 호스트·자동 재연결 진행 여부에 따라 접속 가능(빠른
-    // 재연결)·연결하는 중·연결 안 됨으로 렌더링된다. 공통 계약은 연결 카드의
-    // 소멸(컴퓨터 연결됨·화면 목록 보기)과 세션 클라이언트의 비움이다.
-    await page.getByText(/^(연결 안 됨|접속 가능|연결하는 중)/).first().waitFor();
+    await page.getByRole('button', { name: getTranslation('ko').viewer.addComputer, exact: true }).waitFor();
     assert.equal(await page.getByText('컴퓨터 연결됨', {exact:true}).count(), 0);
     assert.equal(await page.getByRole('button', {name:'화면 목록 보기 →'}).count(), 0);
     assert.equal(await page.evaluate(() => session.controlClient()), null);
@@ -65,6 +62,78 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
     assert.equal(await page.evaluate(() => session.controlClient().closed), false);
   };
   try {
+    await test('automatic reconnection keeps the computer list and QR entry in place', async page => {
+      const t = getTranslation('ko');
+      const add = page.getByRole('button', { name: t.viewer.addComputer, exact: true });
+      await start(page, 'auto');
+      await add.waitFor();
+      const before = await add.boundingBox();
+      await settleCatalog(page, 0, 'success');
+      await connected(page);
+      assert.deepEqual(await page.evaluate(() => hostIo.navigations), []);
+      assert.deepEqual(await add.boundingBox(), before);
+      await add.click();
+      assert.deepEqual(await page.evaluate(() => hostIo.navigations), ['/pairing']);
+    });
+    await test('idle connection polls keep the connected UI unchanged and stop on departure', async page => {
+      await page.clock.install();
+      await start(page, 'focus');
+      await settleCatalog(page, 0, 'success');
+      await connected(page);
+      const open = page.getByRole('button', { name: getTranslation('ko').viewer.btnViewDisplays, exact: true });
+      const before = await open.boundingBox();
+      for (let tick = 1; tick <= 2; tick++) {
+        await page.clock.fastForward(10_000);
+        await page.waitForFunction(count => transport.statuses.length === count, tick);
+        assert.equal(await open.isEnabled(), true);
+        assert.deepEqual(await open.boundingBox(), before);
+        await page.evaluate(i => transport.statuses[i - 1].resolve({ sessions: [] }), tick);
+      }
+      await page.evaluate(() => showScreen(null));
+      await open.waitFor({ state: 'detached' });
+      await page.clock.fastForward(10_000);
+      assert.equal(await page.evaluate(() => transport.statuses.length), 2);
+    });
+    await test('empty home and remote help lead to QR without an account form', async page => {
+      const t = getTranslation('ko');
+      await page.evaluate(() => showScreen('hub'));
+      await page.getByText(t.viewer.emptyComputersTitle, { exact: true }).waitFor();
+      assert.equal(await page.locator('input').count(), 0);
+      await page.getByRole('button', { name: t.viewer.addComputer, exact: true }).click();
+      await page.evaluate(() => showScreen('account'));
+      await page.getByText(t.viewer.remoteHelpBody, { exact: true }).waitFor();
+      assert.equal(await page.locator('input').count(), 0);
+      await page.getByRole('button', { name: t.viewer.btnQrConnect, exact: true }).click();
+      assert.deepEqual(await page.evaluate(() => hostIo.navigations), ['/pairing', '/pairing']);
+    });
+    await test('home lists distinct saved computers and opening the second targets only that computer', async page => {
+      await page.evaluate(() => {
+        gate.markUserDisconnected();
+        viewerIo.storage.set('leftcar.recent_hosts', JSON.stringify([
+          { host: '127.0.0.1', port: 44711, name: 'Synthetic A', lastConnected: 2 },
+          { host: '192.168.0.20', port: 7777, name: 'Synthetic B', lastConnected: 1 },
+        ]));
+        showScreen('hub');
+      });
+      await page.getByRole('button', { name: /Synthetic A/ }).waitFor();
+      await page.getByRole('button', { name: /Synthetic B/ }).click();
+      await page.waitForFunction(() => transport.attempts.length === 1);
+      assert.equal(await page.evaluate(() => transport.attempts[0].host), '192.168.0.20');
+      await page.evaluate(() => transport.attempts[0].resolve());
+      await page.waitForFunction(() => transport.catalogs.length === 1);
+      const open = page.getByRole('button', { name: getTranslation('ko').viewer.btnViewDisplays, exact: true });
+      await open.waitFor();
+      assert.equal(await open.isDisabled(), true);
+      assert.deepEqual(await page.evaluate(() => hostIo.navigations), []);
+      await settleCatalog(page, 0, 'success');
+      await connected(page, '192.168.0.20');
+      assert.equal(await page.getByRole('button', { name: /Synthetic A/ }).count(), 1);
+      assert.deepEqual(await page.evaluate(() => hostIo.navigations), ['/catalog']);
+      for (const width of [390, 768, 1024]) {
+        await page.setViewportSize({ width, height: 700 });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      }
+    });
     await test('actual Hub credential retirement failure stays visible without an unhandled error', async page => {
       await start(page, 'focus');
       await page.evaluate(() => { viewerIo.failStorageDeletes = new Set(['leftcar.token.v2.127.0.0.1.44711']); });
@@ -127,7 +196,7 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
         await settleCatalog(page, 0, 'success');
         await connected(page);
         assert.equal(await page.evaluate(() => transport.clients[0].closeCount), 0);
-        assert.deepEqual(await page.evaluate(() => hostIo.navigations), mode === 'focus' ? [] : ['/catalog']);
+        assert.deepEqual(await page.evaluate(() => hostIo.navigations), mode === 'quick' ? ['/catalog'] : []);
       });
       await test(`actual Hub ${mode} 401 retains credential retirement behavior`, async page => {
         await start(page, mode);

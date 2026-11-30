@@ -1,6 +1,7 @@
 const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
 const { getTranslation } = require('../../packages/ui-tokens/src');
+const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
 (async () => {
   const browser = await chromium.launch({ headless: true });
   let failures = 0;
@@ -44,6 +45,50 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       } catch (error) { failures++; console.error(`FAIL Host ${language}/${colorScheme}: ${error.stack}`); }
       finally { await page.close(); }
     }
+    const page = await browser.newPage({ viewport: { width: 461, height: 490 }, reducedMotion: 'reduce' });
+    try {
+      const t = getTranslation('en');
+      await page.goto(`file://${process.env.UI_TEST_DIR || '/tmp/leftcar-task4-ui'}/index.html?dashboard&lang=en`);
+      await page.waitForFunction(() => pendingCount('get_status') === 1 && pendingCount('list_paired_device_state') === 1);
+      const createCode = page.getByRole('button', { name: t.host.btnCreatePairing });
+      await page.getByRole('heading', { name: t.host.checkingHost }).waitFor();
+      assert.equal(await createCode.count(), 0);
+      await page.evaluate(() => {
+        for (const [command, value] of Object.entries({
+          get_status: { sessions: [] }, get_input_permission: true, get_screen_permission: true,
+          get_host_platform: 'linux', get_control_port: 7777, get_lan_ip: '192.168.0.42', list_input_requests: [],
+          list_paired_device_state: { revision: 1, devices: [{ device_id: 'test', connected: true }] },
+        })) settle(command, value);
+      });
+      await page.getByRole('heading', { name: t.host.idleConnectedTitle }).waitFor();
+      const connectedStatus = page.getByRole('status').filter({ hasText: t.host.statusViewerConnected });
+      assert.equal(await connectedStatus.count(), 1);
+      assert.equal(await createCode.count(), 0);
+      assert.equal(await page.getByRole('button', { name: t.host.btnManageDevices }).count(), 1);
+      await page.keyboard.press('Control+r');
+      await page.waitForFunction(() => pendingCount('list_paired_device_state') >= 1);
+      await page.evaluate(() => new Promise(resolve => {
+        while (pendingCount('list_paired_device_state')) settle('list_paired_device_state', 'status unavailable', true);
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }));
+      assert.equal(await connectedStatus.count(), 1);
+      assert.equal(await createCode.count(), 0);
+      await page.keyboard.press('Control+r');
+      await page.waitForFunction(() => pendingCount('list_paired_device_state') >= 1);
+      await page.evaluate(() => {
+        while (pendingCount('list_paired_device_state')) {
+          settle('list_paired_device_state', { revision: 1, devices: [{ device_id: 'test', connected: false }] });
+        }
+      });
+      await page.getByRole('heading', { name: t.host.idlePairedTitle }).waitFor();
+      assert.equal(await connectedStatus.count(), 0);
+      assert.equal(await createCode.count(), 0);
+      assert.ok(app.windows[0].minWidth <= 360 && app.windows[0].minHeight <= 360);
+      await page.setViewportSize({ width: 360, height: 360 });
+      assert.equal(await page.evaluate(() => document.querySelector('header').scrollWidth > innerWidth), false);
+      console.log('PASS actual Host preserves the connected state through a failed poll, updates on disconnect and fits 360px');
+    } catch (error) { failures++; console.error(`FAIL Host connected viewer: ${error.stack}`); }
+    finally { await page.close(); }
   } finally { await browser.close(); }
   if (failures) process.exitCode = 1;
 })().catch(error => { console.error(error); process.exitCode = 1; });

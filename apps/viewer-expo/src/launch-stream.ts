@@ -43,6 +43,7 @@ export interface StreamLauncher {
   setBalancedPresentation?(instanceId: string, enabled: boolean): Promise<void>;
   /** Exact native Activity incarnation; empty means no opened renderer. */
   getStreamGeneration?(instanceId: string): Promise<string>;
+  focusStream?(instanceId: string, generation: string): Promise<void>;
   /** Resolves only after this incarnation's native decoder cleanup finishes. */
   closeStream?(instanceId: string, generation: string): Promise<void>;
   getLocalIpv4Addresses?(): Promise<string[]>;
