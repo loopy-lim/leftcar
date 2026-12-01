@@ -1,38 +1,53 @@
+import { useState } from 'react';
 import { SITE_CONTENT } from '../content/site';
 import './Hero.css';
 
+function DisplayExample() {
+  const [showNotes, setShowNotes] = useState(true);
+  return (
+    <figure className="display-example">
+      <figcaption>태블릿 미리보기</figcaption>
+      <div className="tablet-frame" id="tablet-example">
+        <div className="tablet-screen">
+          <div className="example-window slide-window">
+            <div className="window-title">모니터 1 · 발표 자료</div>
+            <div className="slide-page">
+              <strong>이번 주 일정</strong>
+              <svg className="slide-schedule" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1h200M0 20h200M0 39h200M0 58h200"/><rect x="2" y="5" width="80" height="11" rx="3"/><rect x="54" y="24" width="92" height="11" rx="3"/><rect x="129" y="43" width="68" height="11" rx="3"/></svg>
+              <div className="slide-footer"><span>주간 회의</span><span>01 / 05</span></div>
+            </div>
+          </div>
+          {showNotes && <div className="example-window notes-window">
+            <div className="window-title">모니터 2 · 발표 메모</div>
+            <div className="notes-page">
+              <strong>진행 순서</strong>
+              <ol><li>지난주 리뷰</li><li>일정 공유</li><li>질문 받기</li></ol>
+            </div>
+          </div>}
+        </div>
+      </div>
+      <label className="example-switch">
+        <input type="checkbox" checked={showNotes} aria-controls="tablet-example" onChange={event => setShowNotes(event.target.checked)} />
+        두 번째 모니터도 보기
+      </label>
+    </figure>
+  );
+}
+
 export function Hero() {
   const { hero } = SITE_CONTENT;
-
   return (
     <header className="hero" id="hero">
+      <div className="masthead"><p className="hero-meta"><img src="/favicon.svg" width="28" height="28" alt="" />Leftcar</p><span>Mac · Windows → Android</span></div>
       <div className="hero-copy">
-        <p className="hero-meta">Leftcar</p>
-        <h1 className="hero-headline">{hero.headline}</h1>
+        <h1 className="hero-headline">{hero.headline[0]} <span>{hero.headline[1]}</span></h1>
         <p className="hero-subcopy">{hero.subcopy}</p>
         <div className="hero-ctas">
-          <a href={hero.cta1.url} className="cta primary-cta">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4" /></svg>
-            {hero.cta1.label}
-          </a>
+          <a href={hero.cta1.url} className="cta primary-cta">{hero.cta1.label}<span aria-hidden="true">↓</span></a>
           <a href={hero.cta2.url} className="cta secondary-cta">{hero.cta2.label}</a>
         </div>
-        <p className="hero-license">{hero.badge}</p>
       </div>
-      <svg className="hero-diagram" viewBox="0 0 452 308" aria-hidden="true">
-        <rect className="diagram-device" x="20" y="33" width="225" height="148" rx="10" />
-        <rect className="diagram-screen" x="30" y="43" width="205" height="128" rx="4" />
-        <path className="diagram-outline" d="M111 181v22m42-22v22m-58 1h75" />
-        <rect className="diagram-window" x="55" y="65" width="127" height="79" rx="5" />
-        <path className="diagram-detail" d="M55 81h127M67 73h1m7 0h1m7 0h1M69 124l20-22 14 14 20-25 39 34" />
-        <path className="diagram-route" d="M256 103h62l-9-9m9 9-9 9" />
-        <rect className="diagram-device" x="176" y="128" width="256" height="150" rx="13" />
-        <rect className="diagram-screen" x="186" y="138" width="236" height="130" rx="6" />
-        <rect className="diagram-window" x="205" y="156" width="130" height="80" rx="5" />
-        <path className="diagram-detail" d="M205 171h130m-118-8h1m7 0h1m7 0h1m-13 56 20-22 14 14 20-25 42 34" />
-        <rect className="diagram-window" x="348" y="164" width="53" height="87" rx="5" />
-        <path className="diagram-detail" d="M348 180h53m-43-8h1m6 0h1m-5 24h27m-27 10h20m-20 10h27" />
-      </svg>
+      <DisplayExample />
     </header>
   );
 }
