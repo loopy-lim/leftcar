@@ -25,7 +25,6 @@ const MAC_DIGITS: [u16; 10] = [29, 18, 19, 20, 21, 23, 22, 26, 28, 25];
 const MAC_F1_F12: [u16; 12] = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111];
 /// 키패드 8·9가 91·92로 90을 건너뛴다(kVK_ANSI_Keypad는 연속이 아님).
 const MAC_KEYPAD: [u16; 10] = [82, 83, 84, 85, 86, 87, 88, 89, 91, 92];
-/// F21+는 Mac·Windows 어느 쪽에도 대응 가상 키가 없어 애초에 범위에 넣지 않는다.
 const MAC_F13_F20: [u16; 8] = [105, 107, 113, 106, 64, 79, 80, 90];
 
 /// Linux evdev 키코드. A–Z는 QWERTY 배치상 연속이 아니라 표로 둔다
@@ -74,6 +73,14 @@ pub fn lookup(android: u16) -> Option<KeyMapping> {
             linux: Some(LINUX_KEYPAD[i as usize]),
         });
     }
+    if (326..=337).contains(&android) {
+        let i = android - 326;
+        return Some(KeyMapping {
+            mac: MAC_F13_F20.get(i as usize).copied(),
+            windows: Some(0x7c + i),
+            linux: Some(183 + i),
+        });
+    }
     if (183..=190).contains(&android) {
         // F14 원격 신호 키(태블릿 caps+f 바인딩)는 macOS에서 kVK_F14(107)로
         // 배달하지 않는다. 107은 시스템 밝기 낮춤 단축키와 같은 코드라서,
@@ -100,6 +107,17 @@ pub fn lookup(android: u16) -> Option<KeyMapping> {
 
     // 개별 팔. 왼쪽은 macOS kVK_*, 가운데는 Windows VK_*, 오른쪽은 Linux evdev.
     let (mac, windows, linux) = match android {
+        24 => (Some(72), Some(0xaf), Some(115)),
+        25 => (Some(73), Some(0xae), Some(114)),
+        82 => (None, Some(0x5d), Some(127)),
+        85 => (None, Some(0xb3), Some(164)),
+        86 => (None, Some(0xb2), Some(166)),
+        87 => (None, Some(0xb0), Some(163)),
+        88 => (None, Some(0xb1), Some(165)),
+        116 => (None, Some(0x91), Some(70)),
+        120 => (None, Some(0x2c), Some(99)),
+        121 => (None, Some(0x13), Some(119)),
+        164 => (Some(74), Some(0xad), Some(113)),
         19 => (Some(126), Some(0x26), Some(103)), // DPAD_UP / VK_UP / KEY_UP
         20 => (Some(125), Some(0x28), Some(108)), // DPAD_DOWN / VK_DOWN / KEY_DOWN
         21 => (Some(123), Some(0x25), Some(105)), // DPAD_LEFT / VK_LEFT / KEY_LEFT

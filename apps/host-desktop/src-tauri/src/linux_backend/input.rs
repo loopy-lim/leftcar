@@ -19,17 +19,21 @@ const BTN_MIDDLE: u32 = 0x112;
 const BTN_SIDE: u32 = 0x113; // Android BUTTON_BACK
 const BTN_EXTRA: u32 = 0x114; // Android BUTTON_FORWARD
 
-// evdev modifier keys used for the wire's Android meta_state bits.
+// evdev modifier keys used for the wire's Android meta_state bits and XKB sync.
 const KEY_LEFTSHIFT: u16 = 42;
+const KEY_RIGHTSHIFT: u16 = 54;
 const KEY_LEFTALT: u16 = 56;
+const KEY_RIGHTALT: u16 = 100;
 const KEY_LEFTCTRL: u16 = 29;
+const KEY_RIGHTCTRL: u16 = 97;
 const KEY_LEFTMETA: u16 = 125;
+const KEY_RIGHTMETA: u16 = 126;
 
 // Android KeyEvent META_* flags this injector honors.
 const META_SHIFT: u32 = 0x1;
 const META_ALT: u32 = 0x2;
 const META_CTRL: u32 = 0x1000;
-const META_META: u32 = 0x40000;
+const META_META: u32 = 0x10000;
 
 /// Committed text rides reserved xkb keycodes 248..=254 (XKB keycodes stop at
 /// 255; evdev = xkb − 8, so these are evdev 240..=246). Seven concurrent
@@ -52,6 +56,8 @@ pub(crate) struct InputInjector {
     pressed_keys: HashSet<u16>,
     pressed_buttons: HashSet<u8>,
     held_modifiers: HashSet<u16>,
+    locked_modifiers: u32,
+    last_modifiers: (u32, u32),
     horizontal_remainder: i32,
     vertical_remainder: i32,
     /// 미매핑 안드로이드 키코드 진단 로그 중복 방지(키코드당 1줄) — Windows와
@@ -81,6 +87,8 @@ impl InputInjector {
             pressed_keys: HashSet::new(),
             pressed_buttons: HashSet::new(),
             held_modifiers: HashSet::new(),
+            locked_modifiers: 0,
+            last_modifiers: (0, 0),
             horizontal_remainder: 0,
             vertical_remainder: 0,
             logged_unmapped: HashSet::new(),
@@ -108,10 +116,11 @@ impl InputInjector {
             } => self.scroll(horizontal_milli, vertical_milli),
             InputEvent::Key {
                 key_code,
+                scan_code,
                 meta_state,
                 down,
                 ..
-            } => self.key(key_code, meta_state, down),
+            } => self.key(key_code, scan_code, meta_state, down),
             InputEvent::Text { text } => self.text(&text),
             InputEvent::ReleaseAll => self.release_all(),
         }
@@ -123,6 +132,7 @@ impl InputInjector {
             self.devices.key(evdev, false)?;
         }
         self.held_modifiers.clear();
+        self.sync_modifiers()?;
         let buttons = self.pressed_buttons.drain().collect::<Vec<_>>();
         for button in buttons {
             self.button_code(button, false)?;
@@ -183,10 +193,16 @@ impl InputInjector {
         Ok(())
     }
 
-    fn key(&mut self, android_key_code: u16, meta_state: u32, down: bool) -> Result<(), String> {
+    fn key(
+        &mut self,
+        android_key_code: u16,
+        scan_code: u16,
+        meta_state: u32,
+        down: bool,
+    ) -> Result<(), String> {
         // 기본표의 단일 소스는 crates/keymap — macOS shim/Windows 호스트는 같은
         // 표의 각자 열을 쓴다.
-        let Some(evdev) = keymap::linux(android_key_code) else {
+        let Some(evdev) = keyboard_evdev(android_key_code, scan_code) else {
             // 조용히 버리면 뷰어가 원인 없이 "안 쳐진다"를 겪는다 — 다른
             // 플랫폼과 같은 진단 로그를 키코드당 한 번만 남긴다.
             if self.logged_unmapped.insert(android_key_code) {
@@ -195,40 +211,48 @@ impl InputInjector {
             return Ok(());
         };
         if down {
-            self.press_modifiers(meta_state)?;
+            self.press_modifiers(meta_state, evdev)?;
             self.devices.key(evdev, true)?;
-            self.pressed_keys.insert(evdev);
+            if self.pressed_keys.insert(evdev) {
+                self.locked_modifiers ^= lock_mask(evdev);
+            }
+            self.sync_modifiers()?;
         } else {
             self.devices.key(evdev, false)?;
             self.pressed_keys.remove(&evdev);
+            self.held_modifiers.remove(&evdev);
             self.release_modifiers_when_idle()?;
+            self.sync_modifiers()?;
+        }
+        Ok(())
+    }
+
+    fn sync_modifiers(&mut self) -> Result<(), String> {
+        let mask = modifier_mask(&self.pressed_keys);
+        if (mask, self.locked_modifiers) != self.last_modifiers {
+            self.devices.modifiers(mask, 0, self.locked_modifiers, 0)?;
+            self.last_modifiers = (mask, self.locked_modifiers);
         }
         Ok(())
     }
 
     /// Modifier keys are plain evdev keys to the compositor; press them before
     /// the key and release once no regular key is held anymore.
-    fn press_modifiers(&mut self, meta_state: u32) -> Result<(), String> {
-        let mut wanted = Vec::new();
-        if meta_state & META_SHIFT != 0 {
-            wanted.push(KEY_LEFTSHIFT);
-        }
-        if meta_state & META_ALT != 0 {
-            wanted.push(KEY_LEFTALT);
-        }
-        if meta_state & META_CTRL != 0 {
-            wanted.push(KEY_LEFTCTRL);
-        }
-        if meta_state & META_META != 0 {
-            wanted.push(KEY_LEFTMETA);
-        }
-        for modifier in wanted {
-            if self.held_modifiers.insert(modifier) {
-                self.devices.key(modifier, true)?;
-                self.pressed_keys.insert(modifier);
+    fn press_modifiers(&mut self, meta_state: u32, target_evdev: u16) -> Result<(), String> {
+        for (left, right) in chord_modifiers(meta_state) {
+            if target_evdev == left
+                || target_evdev == right
+                || self.pressed_keys.contains(&left)
+                || self.pressed_keys.contains(&right)
+            {
+                continue;
+            }
+            if self.held_modifiers.insert(left) {
+                self.devices.key(left, true)?;
+                self.pressed_keys.insert(left);
             }
         }
-        Ok(())
+        self.sync_modifiers()
     }
 
     fn release_modifiers_when_idle(&mut self) -> Result<(), String> {
@@ -244,7 +268,7 @@ impl InputInjector {
             self.pressed_keys.remove(&modifier);
             self.devices.key(modifier, false)?;
         }
-        Ok(())
+        self.sync_modifiers()
     }
 
     /// Committed IME text. Each character rides a dynamic xkb keycode bound to
@@ -267,6 +291,12 @@ impl InputInjector {
         if self.keymap.dirty() {
             let rendered = self.keymap.render();
             self.devices.set_keymap(&rendered)?;
+            self.devices.modifiers(
+                modifier_mask(&self.pressed_keys),
+                0,
+                self.locked_modifiers,
+                0,
+            )?;
             self.keymap.clean();
         }
         for evdev in presses {
@@ -281,6 +311,50 @@ impl Drop for InputInjector {
     fn drop(&mut self) {
         let _ = self.release_all();
     }
+}
+
+fn keyboard_evdev(android: u16, scan: u16) -> Option<u16> {
+    keymap::linux(android).or_else(|| {
+        (android == 0 && matches!(scan, 1..=83 | 86..=111 | 117 | 119 | 121..=127 | 183..=194))
+            .then_some(scan)
+    })
+}
+
+fn chord_modifiers(meta_state: u32) -> impl Iterator<Item = (u16, u16)> {
+    [
+        (META_SHIFT, KEY_LEFTSHIFT, KEY_RIGHTSHIFT),
+        (META_ALT, KEY_LEFTALT, KEY_RIGHTALT),
+        (META_CTRL, KEY_LEFTCTRL, KEY_RIGHTCTRL),
+        (META_META, KEY_LEFTMETA, KEY_RIGHTMETA),
+    ]
+    .into_iter()
+    .filter_map(move |(bit, left, right)| (meta_state & bit != 0).then_some((left, right)))
+}
+
+fn lock_mask(evdev: u16) -> u32 {
+    match evdev {
+        58 => 1 << 1,
+        69 => 1 << 4,
+        70 => 1 << 5,
+        _ => 0,
+    }
+}
+
+fn modifier_mask(pressed: &HashSet<u16>) -> u32 {
+    let mut mask = 0;
+    if pressed.contains(&KEY_LEFTSHIFT) || pressed.contains(&KEY_RIGHTSHIFT) {
+        mask |= 1 << 0;
+    }
+    if pressed.contains(&KEY_LEFTCTRL) || pressed.contains(&KEY_RIGHTCTRL) {
+        mask |= 1 << 2;
+    }
+    if pressed.contains(&KEY_LEFTALT) || pressed.contains(&KEY_RIGHTALT) {
+        mask |= 1 << 3;
+    }
+    if pressed.contains(&KEY_LEFTMETA) || pressed.contains(&KEY_RIGHTMETA) {
+        mask |= 1 << 6;
+    }
+    mask
 }
 
 /// Dynamic keycode assignment for text injection. Slot order is rotated FIFO
@@ -345,7 +419,13 @@ impl TextKeymap {
         out.push_str("    xkb_types { include \"complete\" };\n");
         out.push_str("    xkb_compat { include \"complete\" };\n");
         out.push_str("    xkb_symbols {\n");
-        out.push_str("        include \"pc+us\"\n");
+        out.push_str("        include \"pc+us+inet(evdev)\"\n");
+        out.push_str("        modifier_map Mod3 { Scroll_Lock };\n");
+        for number in 13..=24 {
+            out.push_str(&format!(
+                "        replace key <FK{number}> {{ type=\"ONE_LEVEL\", [ F{number} ] }};\n"
+            ));
+        }
         for (index, slot) in self.slots.iter().enumerate() {
             if let Some((_, keysym)) = slot {
                 out.push_str(&format!(
@@ -447,7 +527,8 @@ mod tests {
             text.contains("key <LC00> { [ UAC00 ] };"),
             "symbols: {text}"
         );
-        assert!(text.contains("include \"pc+us\""));
+        assert!(text.contains("include \"pc+us+inet(evdev)\""));
+        assert!(text.contains("replace key <FK24> { type=\"ONE_LEVEL\", [ F24 ] };"));
         assert!(keymap.dirty());
     }
 
@@ -475,5 +556,53 @@ mod tests {
         assert_eq!(keysym_value('z').unwrap(), 0x7A);
         assert_eq!(keysym_name(keysym_value('가').unwrap()), "UAC00");
         assert_eq!(keysym_value('\n'), None);
+    }
+
+    #[test]
+    fn android_meta_space_without_a_separate_modifier_down_sets_mod4() {
+        for state in [0x10000, 0x30000, 0x50000] {
+            let pressed = chord_modifiers(state).map(|(left, _)| left).collect();
+            assert_eq!(modifier_mask(&pressed), 1 << 6);
+            assert_eq!(keyboard_evdev(62, 0), Some(57));
+        }
+    }
+
+    #[test]
+    fn tapping_shift_does_not_toggle_caps_or_num_lock() {
+        let mut locked = lock_mask(58) ^ lock_mask(69);
+        locked ^= lock_mask(KEY_LEFTSHIFT);
+        assert_eq!(locked, 0x12);
+        locked ^= lock_mask(58);
+        assert_eq!(locked, 0x10);
+    }
+
+    #[test]
+    fn unknown_physical_keys_use_keyboard_scans_but_not_power_or_pointer_codes() {
+        assert_eq!(keyboard_evdev(0, 194), Some(194));
+        for scan in [0, 116, 240, 272, u16::MAX] {
+            assert_eq!(keyboard_evdev(0, scan), None);
+        }
+        assert_eq!(keyboard_evdev(62, 116), Some(57));
+    }
+
+    #[test]
+    fn modifier_mask_maps_left_and_right_evdev_modifiers_to_xkb_bits() {
+        let mut pressed = HashSet::new();
+        assert_eq!(modifier_mask(&pressed), 0);
+        pressed.insert(KEY_LEFTSHIFT);
+        assert_eq!(modifier_mask(&pressed), 1);
+        pressed.insert(KEY_LEFTCTRL);
+        assert_eq!(modifier_mask(&pressed), 5);
+        pressed.insert(KEY_LEFTALT);
+        assert_eq!(modifier_mask(&pressed), 13);
+        pressed.insert(KEY_LEFTMETA);
+        assert_eq!(modifier_mask(&pressed), 77);
+
+        pressed.clear();
+        pressed.insert(KEY_RIGHTSHIFT);
+        pressed.insert(KEY_RIGHTCTRL);
+        pressed.insert(KEY_RIGHTALT);
+        pressed.insert(KEY_RIGHTMETA);
+        assert_eq!(modifier_mask(&pressed), 77);
     }
 }

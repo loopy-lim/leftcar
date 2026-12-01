@@ -791,7 +791,10 @@ impl VirtualInput {
         );
         state.start = Some(Instant::now());
         let mut devices = Self { conn, queue, state };
-        devices.flush()?;
+        devices
+            .queue
+            .roundtrip(&mut devices.state)
+            .map_err(|e| e.to_string())?;
         Ok(devices)
     }
 
@@ -886,7 +889,9 @@ impl VirtualInput {
             .keyboard
             .as_ref()
             .ok_or("virtual keyboard gone")?;
-        let bytes = keymap.as_bytes();
+        let mut bytes = Vec::with_capacity(keymap.len() + 1);
+        bytes.extend_from_slice(keymap.as_bytes());
+        bytes.push(0);
         let fd = make_memfd(bytes.len())?;
         let mut written = 0usize;
         while written < bytes.len() {
@@ -912,8 +917,26 @@ impl VirtualInput {
         self.drain()
     }
 
-    /// Press or release a key. `evdev_code` is the Linux input.h keycode;
-    /// the wire-level XKB keycode is evdev + 8.
+    /// Notify the compositor of explicit depressed/latched/locked XKB modifier state.
+    pub(crate) fn modifiers(
+        &mut self,
+        depressed: u32,
+        latched: u32,
+        locked: u32,
+        group: u32,
+    ) -> Result<(), String> {
+        let keyboard = self
+            .state
+            .keyboard
+            .as_ref()
+            .ok_or("virtual keyboard gone")?;
+        keyboard.modifiers(depressed, latched, locked, group);
+        self.flush()?;
+        self.drain()
+    }
+
+    /// Press or release a key. `evdev_code` is the raw Linux input.h keycode
+    /// expected by `zwp_virtual_keyboard_v1::key` (compositor adds the +8 XKB offset).
     pub(crate) fn key(&mut self, evdev_code: u16, pressed: bool) -> Result<(), String> {
         let keyboard = self
             .state
@@ -924,7 +947,7 @@ impl VirtualInput {
         // The wlr XML types `state` as a plain uint: 1 = pressed, 0 = released
         // (wl_keyboard.key_state values).
         let state: u32 = u32::from(pressed);
-        keyboard.key(time, u32::from(evdev_code) + 8, state);
+        keyboard.key(time, u32::from(evdev_code), state);
         self.flush()?;
         self.drain()
     }

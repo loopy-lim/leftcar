@@ -4,6 +4,30 @@
 
 use keymap::KeyMapping;
 
+fn standard_keyboard_additions(code: u16) -> (Option<u16>, Option<u16>, Option<u16>) {
+    match code {
+        24 => (Some(72), Some(0xaf), Some(115)),
+        25 => (Some(73), Some(0xae), Some(114)),
+        82 => (None, Some(0x5d), Some(127)),
+        85 => (None, Some(0xb3), Some(164)),
+        86 => (None, Some(0xb2), Some(166)),
+        87 => (None, Some(0xb0), Some(163)),
+        88 => (None, Some(0xb1), Some(165)),
+        116 => (None, Some(0x91), Some(70)),
+        120 => (None, Some(0x2c), Some(99)),
+        121 => (None, Some(0x13), Some(119)),
+        164 => (Some(74), Some(0xad), Some(113)),
+        326..=337 => {
+            let i = code - 326;
+            let mac = [105, 107, 113, 106, 64, 79, 80, 90]
+                .get(i as usize)
+                .copied();
+            (mac, Some(0x7c + i), Some(183 + i))
+        }
+        _ => (None, None, None),
+    }
+}
+
 // ---- 옛 macOS 표(native/macos-capture-shim CaptureSession+Input.swift) ----
 
 fn old_mac(android: u16) -> Option<u16> {
@@ -159,7 +183,7 @@ fn mac_table_matches_previous_hardcoded_table() {
     for code in 0..=u16::MAX {
         assert_eq!(
             keymap::mac(code),
-            old_mac(code),
+            old_mac(code).or_else(|| standard_keyboard_additions(code).0),
             "android keycode {code} mac mapping drifted"
         );
     }
@@ -170,7 +194,7 @@ fn windows_table_matches_previous_hardcoded_table() {
     for code in 0..=u16::MAX {
         assert_eq!(
             keymap::windows(code),
-            old_windows(code),
+            old_windows(code).or_else(|| standard_keyboard_additions(code).1),
             "android keycode {code} windows mapping drifted"
         );
     }
@@ -254,7 +278,7 @@ fn linux_table_matches_first_commit() {
     for code in 0..=u16::MAX {
         assert_eq!(
             keymap::linux(code),
-            first_linux(code),
+            first_linux(code).or_else(|| standard_keyboard_additions(code).2),
             "android keycode {code} linux mapping drifted"
         );
     }
@@ -263,9 +287,14 @@ fn linux_table_matches_first_commit() {
 #[test]
 fn lookup_never_returns_all_none() {
     for code in 0..=u16::MAX {
-        if let Some(KeyMapping { mac, windows, .. }) = keymap::lookup(code) {
+        if let Some(KeyMapping {
+            mac,
+            windows,
+            linux,
+        }) = keymap::lookup(code)
+        {
             assert!(
-                mac.is_some() || windows.is_some(),
+                mac.is_some() || windows.is_some() || linux.is_some(),
                 "code {code} maps nothing"
             );
         }
