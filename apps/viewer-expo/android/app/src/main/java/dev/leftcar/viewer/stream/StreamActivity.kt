@@ -575,17 +575,8 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
         syncPresentation()
     }
 
-    /**
-     * 제스처 안내는 첫 스트림 창에서 자동으로 1회 보여 준다.
-     * 닫힐 때 "본 적 있음" 플래그를 저장한다.
-     */
-    private fun showGestureHint() {
-        val prefs = getSharedPreferences("leftcar_viewer", MODE_PRIVATE)
-        if (prefs.getBoolean(GestureHintOverlay.PREF_SHOWN, false)) return
+    private fun showGestureHelp() {
         gestureHint?.dismiss()
-        // "본 적 있음"은 표시 시점에 기록한다 — 닫힘 시점 저장은 강제 종료로
-        // 유실되면 다음 스트림마다 안내가 다시 떠 원격 입력을 가린다.
-        prefs.edit().putBoolean(GestureHintOverlay.PREF_SHOWN, true).apply()
         gestureHint = GestureHintOverlay(this) {}.also { it.show() }
     }
 
@@ -960,7 +951,6 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
         if (event.actionMasked == MotionEvent.ACTION_DOWN ||
             event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS
         ) {
-            hud?.revealInput()
             hud?.revealStats()
             // 즉각 피드백: 물리 버튼 누름/스타일러스 터치는 호스트 왕복 전에
             // 로컬 물결로 반응을 보여 준다.
@@ -1118,10 +1108,7 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
             MotionEvent.ACTION_SCROLL -> 4
             else -> return false
         }
-        if (action == 2) {
-            hud?.revealInput()
-            hud?.revealStats()
-        }
+        if (action == 2) hud?.revealStats()
         val position = inputOwnership.pointerPosition
         val actionButton = when {
             event.actionButton != 0 -> event.actionButton
@@ -1160,7 +1147,6 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     private fun forwardTouchGesture(event: MotionEvent, view: View): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            hud?.revealInput()
             hud?.revealStats()
             // 즉각 피드백: 손가락 탭도 첫 프레임 안에 로컬 물결로 확인시킨다.
             if (!remoteInputLocked()) {
@@ -1358,6 +1344,21 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
     /** DOWN이 텍스트 경로로 간 키의 UP — 호스트가 이미 down/up을 쳤으니 조용히 소비한다. */
     private val textPathDownKeyCodes = HashSet<Int>()
 
+    private var shortcutDialog: android.app.AlertDialog? = null
+
+    private fun openShortcuts() {
+        if (released || ViewerNative.inputStatus(instanceId) != 1 || shortcutDialog?.isShowing == true) return
+        shortcutDialog = showShortcutDialog(this) { key, modifiers ->
+            val ok = sendShortcut(key, modifiers) { code, mask, down ->
+                !released && ViewerNative.inputStatus(instanceId) == 1 && sendKeyUnlocked(code, 0, mask, down, 0)
+            }
+            if (!ok) {
+                ViewerNative.releaseInput(instanceId)
+                android.widget.Toast.makeText(this, ViewerStrings.shortcutFailed, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private var closeConfirmation: android.app.AlertDialog? = null
     private var windowCloseNotified = false
 
@@ -1367,7 +1368,15 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
         StreamLauncherModule.emitWindowClosed(instanceId, ownershipGeneration, port)
     }
 
-    private fun confirmWindowClose() {
+    private fun handleStreamBack() {
+        if (StreamBackPreference.closesWindow(this)) {
+            confirmWindowClose()
+        } else if (!released && ViewerNative.inputStatus(instanceId) == 1) {
+            sendKeyPairUnlocked(KeyEvent.KEYCODE_ESCAPE)
+        }
+    }
+
+    internal fun confirmWindowClose() {
         if (isFinishing || isDestroyed || closeConfirmation?.isShowing == true) return
         ViewerNative.releaseInput(instanceId)
         android.util.Log.i("LeftcarStream", "window retained: Back confirmation port=$port")
@@ -1378,7 +1387,7 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
             .setPositiveButton(ViewerStrings.closeWindow) { _, _ ->
                 android.util.Log.i("LeftcarStream", "window close confirmed port=$port")
                 notifyWindowClosed()
-                finish()
+                finishAndRemoveTask()
             }
             .create().also { dialog ->
                 dialog.setOnDismissListener { closeConfirmation = null }
@@ -1411,6 +1420,31 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
             }
             return true
         }
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (StreamBackPreference.closesWindow(this) || event.deviceId == android.view.KeyCharacterMap.VIRTUAL_KEYBOARD || !event.isFromSource(InputDevice.SOURCE_KEYBOARD)) {
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) handleStreamBack()
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_DOWN) typingClickGuard.onTyping()
+            if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) {
+                return true
+            }
+            if (remoteInputLocked()) {
+                forceReleaseInput(InputOwnershipEvent.HostInputDisabled)
+                return true
+            }
+            val down = event.action == KeyEvent.ACTION_DOWN
+            if (down) hud?.revealStats()
+            sendKeyUnlocked(KeyEvent.KEYCODE_ESCAPE, 0, event.metaState, down, event.repeatCount)
+            return true
+        }
+        if (streamSurfaces?.controls?.let { it.visibility == View.VISIBLE && (remoteInputLocked() || it.hasFocus()) } == true) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> return super.dispatchKeyEvent(event)
+            }
+        }
         // 핀치 오탐 억제 신호: 마우스 출처가 아닌 나머지 물리 키 DOWN은 라우팅
         // 결과와 무관하게 키 활동으로 기록한다. KeyBridge 로컬 소비 키도
         // 타이핑이므로 isRemoteKey 필터보다 앞선다.
@@ -1442,7 +1476,6 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
             return true
         }
         if (down) {
-            hud?.revealInput()
             hud?.revealStats()
             val char = nonUsPrintableChar(event)
             if (char != null) {
@@ -1478,7 +1511,7 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
         )
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = confirmWindowClose()
+            override fun handleOnBackPressed() = handleStreamBack()
         })
         // Saved state holds the effective configuration, including controls
         // received since the original start intent. Never restore a toggle as
@@ -1566,6 +1599,9 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
                     true
                 }
             },
+            onOpenTouchHelp = ::showGestureHelp,
+            onOpenShortcuts = ::openShortcuts,
+            onCloseWindow = ::confirmWindowClose,
             onRetryRebind = {
                 if (!released && !isFinishing && !isDestroyed) {
                     recoveryRetryRunnable?.let(recoveryHandler::removeCallbacks)
@@ -1576,10 +1612,10 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
                 }
             },
         )
+        hud?.attachInputControls(surfaces.controls)
         hud?.show()
         // 첫 레이아웃 이후 저장되지 않은 크기(저장값 없음 포함)면 칩을 보인다.
         attachTextLens()
-        showGestureHint()
         surfaces.requestFocus()
         hideSystemBars()
         acquireNetworkLocks()
@@ -1813,6 +1849,7 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
         cancelPendingSurfaceAttach()
         hud?.showRebindIndicator(ViewerStrings.rebindPreparing)
         setContentView(next.root)
+        hud?.attachInputControls(next.controls)
         next.requestFocus()
         window.decorView.post { hideSystemBars() }
         android.util.Log.i(
@@ -1998,6 +2035,8 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
     }
 
     override fun onPause() {
+        shortcutDialog?.dismiss()
+        shortcutDialog = null
         inputLanguageMonitor.stop()
         hideTabletCursor()
         forceReleaseInput(InputOwnershipEvent.FocusLost)

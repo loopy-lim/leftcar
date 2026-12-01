@@ -44,7 +44,7 @@ class StreamSplitResumeTest {
     @Test fun `explicit close retires the logical stream before finishing and notifies only once`() {
         val controller = Robolectric.buildActivity(StreamActivity::class.java, intent()).create().start().resume()
         val activity = controller.get()
-        activity.onBackPressedDispatcher.onBackPressed()
+        activity.confirmWindowClose()
         ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick()
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals(listOf(5010 to 0), SplitRecoveryEventsShadow.events)

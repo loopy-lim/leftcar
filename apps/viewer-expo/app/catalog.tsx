@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
+  NativeModules,
   Modal,
   Platform,
   Pressable,
@@ -18,6 +19,7 @@ import {
   View,
   type ListRenderItemInfo,
 } from "react-native";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { cn, interpolate } from "@leftcar/ui-tokens";
@@ -390,6 +392,34 @@ function AdvancedOptions({ model }: { model: CatalogModel }) {
     </Surface>
   );
 }
+const backPreferenceKey = ["stream-close-on-back"] as const;
+const backPreference = NativeModules.StreamLauncher as {
+  getCloseStreamOnBack?: () => Promise<boolean>;
+  setCloseStreamOnBack?: (value: boolean) => Promise<boolean>;
+} | undefined;
+
+function BackKeyOption() {
+  const { t } = useAppLanguage();
+  const client = useQueryClient();
+  const query = useQuery({ queryKey: backPreferenceKey, queryFn: () => backPreference!.getCloseStreamOnBack!() });
+  const save = useMutation({
+    mutationFn: (value: boolean) => backPreference!.setCloseStreamOnBack!(value),
+    onSuccess: (value) => client.setQueryData(backPreferenceKey, value),
+  });
+  return <>
+    <Option title={t.viewer.closeStreamOnBack} hint={t.viewer.closeStreamOnBackHint}
+      value={query.data === true} disabled={query.data === undefined || query.isFetching || save.isPending}
+      onChange={value => save.mutate(value)} />
+    {query.isError || save.isError ? <Notice tone="error">
+      <Label>{t.viewer.backPreferenceError}</Label>
+      <Action variant="secondary" label={t.common.retry} onPress={() => {
+        if (query.isError) void query.refetch();
+        else if (save.variables !== undefined) save.mutate(save.variables);
+      }} />
+    </Notice> : null}
+  </>;
+}
+
 function SettingsContent({ model }: { model: CatalogModel }) {
   const { t } = useAppLanguage();
   return (
@@ -426,6 +456,7 @@ function SettingsContent({ model }: { model: CatalogModel }) {
           disabled={model.clipboardPreferenceControlDisabled}
           onChange={model.handleToggleClipboardShare}
         />
+        {backPreference?.getCloseStreamOnBack && backPreference.setCloseStreamOnBack ? <BackKeyOption /> : null}
         <RemoteInputPolicy allowed={model.inputAllowed} />
       </Surface>
       <QualityChoices model={model} />

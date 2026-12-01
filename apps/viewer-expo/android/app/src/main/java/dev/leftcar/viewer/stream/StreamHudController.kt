@@ -12,12 +12,14 @@ import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -85,13 +87,12 @@ internal class StreamHudController(
     private val onRenderedFrame: () -> Unit = {},
     private val onInputStatusChanged: (Int) -> Unit = {},
     private val onInputRequest: (String) -> Boolean = { false },
+    private val onOpenTouchHelp: (() -> Unit)? = null,
     private val onRetryRebind: () -> Unit = {},
+    private val onOpenShortcuts: (() -> Unit)? = null,
+    private val onCloseWindow: (() -> Unit)? = null,
 ) {
     companion object {
-        private const val INPUT_STATUS_VISIBLE_MS = 900L
-        private const val INPUT_STATUS_FADE_MS = 320L
-        /** Opaque chrome keeps its contrast independent of the video pixels. */
-        private const val INPUT_ALLOWED_IDLE_ALPHA = 1f
         private const val DEBUG_STATS_VISIBLE_MS = 6_000L
         private const val DEBUG_STATS_FADE_MS = 420L
         private const val INPUT_REQUEST_FEEDBACK_MS = 1_600L
@@ -99,9 +100,8 @@ internal class StreamHudController(
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private var inputPopup: PopupWindow? = null
+    private var inputHost: FrameLayout? = null
     private var inputView: View? = null
-    private var inputIcon: ImageView? = null
     private var inputLabel: TextView? = null
     private var lastInputStatus = Int.MIN_VALUE
     private var statsPopup: PopupWindow? = null
@@ -131,13 +131,6 @@ internal class StreamHudController(
     private val networkLatencySamples = mutableListOf<Long>()
     private val surfaceReleaseLatencySamples = mutableListOf<Long>()
 
-    private val fadeInput = Runnable {
-        inputView?.animate()
-            ?.alpha(if (lastInputStatus == 1) INPUT_ALLOWED_IDLE_ALPHA else 0f)
-            ?.setDuration(animationDuration(INPUT_STATUS_FADE_MS))
-            ?.setInterpolator(AccelerateDecelerateInterpolator())
-            ?.start()
-    }
     private val fadeStats = Runnable {
         statsView?.animate()
             ?.alpha(0f)
@@ -167,9 +160,24 @@ internal class StreamHudController(
         }
     }
 
+    fun attachInputControls(host: FrameLayout) {
+        if (inputHost === host) return
+        (inputView?.parent as? LinearLayout)?.removeView(inputView)
+        inputHost?.removeAllViews()
+        inputHost = host
+        ViewCompat.setOnApplyWindowInsetsListener(host) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.mandatorySystemGestures())
+            view.setPadding(safe.left, 0, safe.right, safe.bottom)
+            insets
+        }
+        inputView?.let(::mountInputControl)
+        ViewCompat.requestApplyInsets(host)
+    }
+
     fun show() {
-        if (inputPopup != null) return
+        if (inputView != null) return
         showInput()
+        handler.post(poll)
         // 진단 표시 설정(showFps)은 FPS 배지와 상세 통계 HUD를 함께 통제한다.
         // 꺼져 있으면 statsView를 만들지 않아 탭/키 입력의 revealStats도 no-op이다.
         if (showDiagnostics) {
@@ -298,18 +306,6 @@ internal class StreamHudController(
         handler.post(poll)
     }
 
-    fun revealInput() {
-        val badge = inputView ?: return
-        handler.removeCallbacks(fadeInput)
-        badge.animate().cancel()
-        badge.animate()
-            .alpha(1f)
-            .setDuration(animationDuration(110L))
-            .setInterpolator(DecelerateInterpolator())
-            .withEndAction { handler.postDelayed(fadeInput, INPUT_STATUS_VISIBLE_MS) }
-            .start()
-    }
-
     fun revealStats() {
         val stats = statsView ?: return
         handler.removeCallbacks(fadeStats)
@@ -355,8 +351,6 @@ internal class StreamHudController(
     private fun setInputRequestMessage(message: String) {
         inputLabel?.text = message
         inputView?.contentDescription = message
-        inputView?.animate()?.cancel()
-        inputView?.alpha = 1f
     }
 
     /** 요청 전송 피드백 — 배너 문구를 잠시 바꿔 탭이 닿았음을 보여 준 뒤
@@ -377,19 +371,17 @@ internal class StreamHudController(
     fun stop() {
         invalidateInputRequests()
         handler.removeCallbacks(poll)
-        handler.removeCallbacks(fadeInput)
         handler.removeCallbacks(fadeStats)
         handler.removeCallbacks(restoreInputBanner)
-        inputView?.animate()?.cancel()
         statsView?.animate()?.cancel()
-        inputPopup?.dismiss()
+        inputHost?.visibility = View.GONE
+        inputHost?.removeAllViews()
+        inputHost = null
         statsPopup?.dismiss()
         rebindPopup?.dismiss()
-        inputPopup = null
         statsPopup = null
         rebindPopup = null
         inputView = null
-        inputIcon = null
         inputLabel = null
         statsView = null
         rebindView = null
@@ -429,60 +421,70 @@ internal class StreamHudController(
         lastInputStatus = status
         if (status != 0) invalidateInputRequests()
         onInputStatusChanged(status)
-        val icon = inputIcon ?: return
-        when (status) {
-            1 -> {
-                icon.setImageResource(R.drawable.ic_remote_unlocked)
-                inputLabel?.text = ""
-                inputView?.contentDescription = ViewerStrings.inputAllowed
-            }
-            0 -> {
-                icon.setImageResource(R.drawable.ic_remote_locked)
-                inputLabel?.text = ViewerStrings.inputLockedBanner
-                inputView?.contentDescription = ViewerStrings.inputLockedBanner
-            }
-            else -> {
-                icon.setImageResource(R.drawable.ic_remote_locked)
-                inputLabel?.text = ""
-                inputView?.contentDescription = ViewerStrings.inputChecking
-            }
-        }
-        inputView?.background = badgeBackground(StreamUiTokens.SURFACE)
-        inputView?.isClickable = status == 0
-        inputView?.isFocusable = status == 0
-        inputPopup?.isTouchable = status == 0
-        // Keep the stream window's Back/keyboard routing. Native click actions
-        // and accessibility focus work without making this popup a key window.
-        inputPopup?.update()
-        if (status == 0) {
-            // 잠김 동안은 배너를 유지한다 — 입력이 죽은 이유와 승인 장소를
-            // 알려 주는 유일한 창구다.
-            handler.removeCallbacks(fadeInput)
-            inputView?.animate()?.cancel()
-            inputView?.alpha = 1f
-        } else if (status == 1) {
-            // 허용됨: 완전히 사라지지 않고 은은하게 남아 "지금 입력이 살아
-            // 있다"를 스트림 내내 보여 준다. 상호작용 시 revealInput이 강조한다.
-            handler.removeCallbacks(fadeInput)
-            inputView?.animate()?.cancel()
-            inputView?.alpha = INPUT_ALLOWED_IDLE_ALPHA
-        } else {
-            revealInput()
+        val locked = status == 0
+        if (locked) setInputRequestMessage(ViewerStrings.inputLockedBanner)
+        inputView?.isClickable = locked
+        inputView?.isFocusable = locked
+        inputView?.let { control ->
+            inputHost?.removeAllViews()
+            (control.parent as? LinearLayout)?.removeView(control)
+            mountInputControl(control)
         }
     }
 
+    private fun mountInputControl(control: View) {
+        val host = inputHost ?: return
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END
+            setPaddingRelative(dp(6), dp(2), dp(6), dp(2))
+            if (lastInputStatus == 0) onOpenTouchHelp?.let { open ->
+                val target = dp(StreamUiTokens.MIN_TARGET_DP)
+                addView(ImageButton(activity).apply {
+                    contentDescription = ViewerStrings.gestureHelpDescription
+                    setImageResource(R.drawable.ic_stream_help)
+                    setColorFilter(StreamUiTokens.INK)
+                    setOnClickListener { open() }
+                }, LinearLayout.LayoutParams(target, target).apply { marginEnd = dp(6) })
+            }
+            if (lastInputStatus == 0) addView(control)
+            if (lastInputStatus == 1) onOpenShortcuts?.let { open ->
+                addView(Button(activity).apply {
+                    text = ViewerStrings.sendShortcut
+                    isAllCaps = false
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(android.R.drawable.ic_menu_send, 0, 0, 0)
+                    setOnClickListener { open() }
+                })
+            }
+            if (lastInputStatus >= 0) onCloseWindow?.let { close ->
+                val target = dp(StreamUiTokens.MIN_TARGET_DP)
+                addView(ImageButton(activity).apply {
+                    contentDescription = ViewerStrings.closeWindow
+                    setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+                    setOnClickListener { close() }
+                }, LinearLayout.LayoutParams(target, target))
+            }
+        }
+        host.removeAllViews()
+        host.addView(row, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        host.visibility = if (row.childCount > 0) View.VISIBLE else View.GONE
+    }
+
     private fun showInput() {
-        if (inputPopup != null) return
         val icon = ImageView(activity).apply {
             scaleType = ImageView.ScaleType.CENTER
             minimumWidth = dp(20)
             minimumHeight = dp(20)
+            setImageResource(R.drawable.ic_remote_locked)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val label = TextView(activity).apply {
             setTextColor(StreamUiTokens.INK)
             textSize = StreamUiTokens.BODY_SP * panelScale
-            maxWidth = (chromeWidth() - dp(48)).coerceAtLeast(1)
+            val controlWidth = (if (onOpenTouchHelp == null) 36 else 84) + (if (onCloseWindow == null) 0 else StreamUiTokens.MIN_TARGET_DP)
+            maxWidth = (chromeWidth() - dp(controlWidth)).coerceAtLeast(1)
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val badge = LinearLayout(activity).apply {
@@ -491,13 +493,14 @@ internal class StreamHudController(
             setPadding(dp(6), dp(5), dp(8), dp(5))
             minimumHeight = dp(StreamUiTokens.MIN_TARGET_DP)
             minimumWidth = dp(StreamUiTokens.MIN_TARGET_DP)
+            background = badgeBackground(StreamUiTokens.SURFACE)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setOnClickListener { requestInputApproval() }
             accessibilityDelegate = object : View.AccessibilityDelegate() {
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = if (lastInputStatus == 0) Button::class.java.name else TextView::class.java.name
+                    info.className = Button::class.java.name
                     info.isEnabled = pendingInputRequest == null
                 }
             }
@@ -506,46 +509,13 @@ internal class StreamHudController(
                     if (focused) setStroke(dp(2), StreamUiTokens.INK)
                 }
             }
-            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                statsPopup?.takeIf { it.isShowing }?.update(0, statsTopOffset(), -1, -1)
-            }
             addView(icon)
-            addView(label)
-            alpha = 0f
-            elevation = dp(2).toFloat()
+            addView(label, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(4) })
         }
-        inputIcon = icon
         inputLabel = label
         inputView = badge
+        mountInputControl(badge)
         updateInput(-1)
-        val popup = PopupWindow(
-            badge,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            false,
-        ).apply {
-            isTouchable = false
-            isFocusable = false
-            isOutsideTouchable = false
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setTouchModal(false)
-            animationStyle = 0
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            elevation = dp(2).toFloat()
-        }
-        inputPopup = popup
-        activity.window.decorView.post {
-            if (inputPopup === popup && !activity.isFinishing && !activity.isDestroyed) {
-                val insets = streamChromeInsets(activity)
-                popup.showAtLocation(
-                    activity.window.decorView,
-                    Gravity.TOP or Gravity.END,
-                    dp(12) + insets.right,
-                    dp(12) + insets.top,
-                )
-                handler.removeCallbacks(poll)
-                handler.post(poll)
-            }
-        }
     }
 
     private fun updateStats(packed: Long, latency: Long, surfaceReleaseLatency: Int) {
@@ -645,13 +615,11 @@ internal class StreamHudController(
                     activity.window.decorView,
                     Gravity.TOP or Gravity.CENTER_HORIZONTAL,
                     0,
-                    statsTopOffset(),
+                    streamChromeInsets(activity).top + dp(12),
                 )
                 revealStats()
             }
         }
     }
 
-    private fun statsTopOffset(): Int = streamChromeInsets(activity).top +
-        maxOf(dp(84), (inputView?.height ?: 0) + dp(24))
 }

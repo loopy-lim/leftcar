@@ -481,6 +481,17 @@ class StreamLauncherModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun getCloseStreamOnBack(promise: Promise) {
+        promise.resolve(StreamBackPreference.closesWindow(reactApplicationContext))
+    }
+
+    @ReactMethod
+    fun setCloseStreamOnBack(close: Boolean, promise: Promise) {
+        if (StreamBackPreference.save(reactApplicationContext, close)) promise.resolve(close)
+        else promise.reject("ERR_BACK_PREFERENCE", "Could not save the Back action")
+    }
+
+    @ReactMethod
     fun getStreamGeneration(instanceId: String, promise: Promise) {
         promise.resolve(closeLeases[instanceId]?.generation ?: "")
     }

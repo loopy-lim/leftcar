@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Looper
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ProgressBar
@@ -51,11 +53,21 @@ class StreamHudAccessibilityTest {
         val controller = Robolectric.buildActivity(Activity::class.java).setup()
         val activity = controller.get()
         var requests = 0
-        val hud = StreamHudController(activity, "input-action", 60, false, {}, onInputRequest = { requests += 1; true })
+        var helpOpened = 0
+        val hud = StreamHudController(activity, "input-action", 60, false, {},
+            onInputRequest = { requests += 1; true }, onOpenTouchHelp = { helpOpened += 1 })
+        val controls = FrameLayout(activity)
+        activity.setContentView(controls)
+        hud.attachInputControls(controls)
         hud.show()
         shadowOf(Looper.getMainLooper()).idle()
         ReflectionHelpers.callInstanceMethod<Void>(hud, "updateInput", from(Int::class.javaPrimitiveType!!, 0))
         val badge = ReflectionHelpers.getField<View>(hud, "inputView")
+        val help = (controls.getChildAt(0) as LinearLayout).getChildAt(0) as ImageButton
+        assertEquals(0, helpOpened)
+        assertEquals(ViewerStrings.gestureHelpDescription, help.contentDescription)
+        help.performClick()
+        assertEquals(1, helpOpened)
         val background = (badge.background as GradientDrawable).color!!.defaultColor
         assertEquals("Video content must not change text contrast", 255, Color.alpha(background))
         assertTrue(ColorUtils.calculateContrast(ReflectionHelpers.getField<TextView>(hud, "inputLabel").currentTextColor, background) >= 4.5)
@@ -68,14 +80,18 @@ class StreamHudAccessibilityTest {
         assertEquals(1, requests)
         badge.performClick()
         assertEquals("Repeated native clicks must use the same cooldown", 1, requests)
-        val popup = ReflectionHelpers.getField<PopupWindow>(hud, "inputPopup")
-        assertFalse("The approval popup must not steal stream Back or keyboard routing", popup.isFocusable)
-        assertFalse("Touches outside the approval target must still reach the video", popup.isTouchModal)
+        shadowOf(Looper.getMainLooper()).idleFor(3, TimeUnit.SECONDS)
+        assertEquals(View.VISIBLE, controls.visibility)
+        assertTrue(badge.isShown)
+        assertEquals(1f, badge.alpha, 0f)
         ReflectionHelpers.callInstanceMethod<Void>(hud, "updateInput", from(Int::class.javaPrimitiveType!!, 1))
-        badge.performClick()
-        assertEquals("The approval action must not run while input is enabled", 1, requests)
-        assertFalse(popup.isTouchable)
-        assertFalse(popup.isFocusable)
+        assertEquals(View.GONE, controls.visibility)
+        assertFalse(badge.isShown)
+        assertFalse(badge.isClickable)
+        assertFalse(badge.isFocusable)
+        ReflectionHelpers.callInstanceMethod<Void>(hud, "updateInput", from(Int::class.javaPrimitiveType!!, 0))
+        assertEquals(View.VISIBLE, controls.visibility)
+        assertEquals(ViewerStrings.inputLockedBanner, badge.contentDescription)
         hud.stop()
         controller.destroy()
     }
@@ -108,14 +124,24 @@ class StreamHudAccessibilityTest {
         controller.destroy()
     }
 
-    @Test fun `a queued HUD show cannot recreate a popup after stop`() {
+    @Test fun `locked controls follow a replaced stream hierarchy and stop clears the rail`() {
         val controller = Robolectric.buildActivity(Activity::class.java).setup()
-        val hud = StreamHudController(controller.get(), "queued-stop", 60, false, {})
+        val activity = controller.get()
+        val hud = StreamHudController(activity, "replaced-controls", 60, false, {})
+        val first = FrameLayout(activity)
+        val replacement = FrameLayout(activity)
+        hud.attachInputControls(first)
         hud.show()
-        val queued = ReflectionHelpers.getField<PopupWindow>(hud, "inputPopup")
+        shadowOf(Looper.getMainLooper()).idle()
+        ReflectionHelpers.callInstanceMethod<Void>(hud, "updateInput", from(Int::class.javaPrimitiveType!!, 0))
+        hud.attachInputControls(replacement)
+        assertEquals(0, first.childCount)
+        assertEquals(View.VISIBLE, replacement.visibility)
+        assertEquals(1, replacement.childCount)
         hud.stop()
         shadowOf(Looper.getMainLooper()).idle()
-        assertFalse(queued.isShowing)
+        assertEquals(View.GONE, replacement.visibility)
+        assertEquals(0, replacement.childCount)
         controller.destroy()
     }
 

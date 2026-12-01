@@ -71,6 +71,11 @@ object ViewerStrings {
     val gestureHelpDescription: String
         get() = if (en) "Show touch gestures" else "터치 제스처 안내 보기"
 
+    val sendShortcut: String get() = if (en) "Send shortcut" else "단축키 보내기"
+    val shortcutKey: String get() = if (en) "Choose a key" else "키 선택"
+    val send: String get() = if (en) "Send" else "보내기"
+    val shortcutFailed: String get() = if (en) "Could not send. Check control access." else "보내지 못했습니다. 조작 권한을 확인하세요."
+
     val keyboardToggleDescription: String
         get() = if (en) "Toggle the on-screen keyboard for typing on the computer"
         else "컴퓨터로 타이핑할 소프트키보드 켜기/끄기"

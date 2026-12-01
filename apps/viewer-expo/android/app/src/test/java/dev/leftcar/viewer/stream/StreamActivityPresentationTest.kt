@@ -2,7 +2,10 @@ package dev.leftcar.viewer.stream
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
 import android.view.Choreographer
+import android.view.KeyEvent
+import android.view.View
 import android.view.Surface
 import android.view.SurfaceView
 import org.robolectric.shadows.ShadowSurfaceView
@@ -13,11 +16,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter.from
+import java.util.concurrent.TimeUnit
 
 /** Runs the actual Activity callers; only JNI and the frame scheduler are controlled. */
 @RunWith(RobolectricTestRunner::class)
@@ -27,6 +32,64 @@ class StreamActivityPresentationTest {
         .putExtra("host", "192.168.0.2").putExtra("balancedPresentation", balanced)
 
     private fun controlIntent() = Intent().putExtra("instance", "presentation-test").putExtra("host", "192.168.0.2").putExtra("port", 5000)
+
+    @Test fun `locked controls do not cover either video surface and the Activity routes Enter locally`() {
+        for (split in listOf(false, true)) {
+            PresentationNativeShadow.inputEnabled = 0
+            val launch = intent(false).putExtra("splitVertical", split).putExtra("splitDecoderName", "fixture.decoder")
+            val controller = Robolectric.buildActivity(StreamActivity::class.java, launch).setup()
+            val activity = controller.get()
+            try {
+                shadowOf(Looper.getMainLooper()).idle()
+                val surfaces = ReflectionHelpers.getField<StreamSurfaces>(activity, "streamSurfaces")
+                val root = surfaces.root
+                fun layout(width: Int, height: Int) {
+                    root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                    root.layout(0, 0, width, height)
+                }
+                layout(if (split) 1100 else 640, if (split) 660 else 420)
+                assertEquals(View.VISIBLE, surfaces.controls.visibility)
+                val videoArea = (root as android.widget.LinearLayout).getChildAt(0)
+                assertTrue(videoArea.height > 0)
+                assertEquals(videoArea.bottom, surfaces.controls.top)
+                assertEquals(split, surfaces.right != null)
+                val hud = ReflectionHelpers.getField<StreamHudController>(activity, "hud")
+                val button = ReflectionHelpers.getField<View>(hud, "inputView")
+                assertTrue(button.requestFocus())
+                activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+                assertTrue(button.contentDescription.toString().contains(ViewerStrings.inputRequestUnavailable))
+                PresentationNativeShadow.inputEnabled = 1
+                shadowOf(Looper.getMainLooper()).idleFor(300, TimeUnit.MILLISECONDS)
+                layout(root.width, root.height)
+                assertEquals(View.VISIBLE, surfaces.controls.visibility)
+                assertEquals(videoArea.bottom, surfaces.controls.top)
+                assertFalse(button.isShown)
+                val actions = surfaces.controls.getChildAt(0) as android.widget.LinearLayout
+                assertEquals(ViewerStrings.closeWindow, actions.getChildAt(1).contentDescription)
+                val shortcut = actions.getChildAt(0) as android.widget.Button
+                assertEquals(ViewerStrings.sendShortcut, shortcut.text)
+                shortcut.performClick()
+                val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+                PresentationNativeShadow.keyEvents.clear()
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertEquals(listOf(117 to true, 62 to true, 62 to false, 117 to false),
+                    PresentationNativeShadow.keyEvents.map { it.first to it.second })
+                shadowOf(Looper.getMainLooper()).idle()
+                shortcut.performClick()
+                PresentationNativeShadow.inputEnabled = 0
+                PresentationNativeShadow.keyEvents.clear()
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+                    .getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertTrue(PresentationNativeShadow.keyEvents.isEmpty())
+            } finally {
+                controller.destroy()
+                PresentationNativeShadow.inputEnabled = 0
+            }
+        }
+    }
 
     @Test fun `saved state recreation releases every actual native state with no launcher lease`() {
         PresentationNativeShadow.releases.clear()

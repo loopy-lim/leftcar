@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 
 internal data class StreamSurfaces(
     val root: View,
+    val controls: FrameLayout,
     val left: SurfaceView,
     val right: SurfaceView?,
     private val videoSizeUpdater: (Int, Int) -> Unit = { _, _ -> },
@@ -42,6 +43,20 @@ internal fun createStreamSurfaces(
         configureSurface(it, activity, callback, pointerHandler, capturedPointerHandler)
     }
 
+    fun surround(video: View, left: SurfaceView, right: SurfaceView?, setSize: (Int, Int) -> Unit): StreamSurfaces {
+        val controls = FrameLayout(activity).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.BLACK)
+        }
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+            addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(video, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        return StreamSurfaces(root, controls, left, right, setSize)
+    }
+
     if (!splitVertical) {
         val left = AspectRatioSurfaceView(activity).apply {
             setVideoSize(sourceWidth, sourceHeight)
@@ -58,7 +73,7 @@ internal fun createStreamSurfaces(
                 ),
             )
         }
-        return StreamSurfaces(root, left, null) { width, height -> left.setVideoSize(width, height) }
+        return surround(root, left, null, left::setVideoSize)
     }
 
     val left = surface()
@@ -92,7 +107,7 @@ internal fun createStreamSurfaces(
             ),
         )
     }
-    return StreamSurfaces(root, left, right) { width, height -> content.setVideoSize(width, height) }
+    return surround(root, left, right, content::setVideoSize)
 }
 
 private fun configureSurface(
