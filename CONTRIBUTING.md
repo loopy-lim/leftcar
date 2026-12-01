@@ -40,7 +40,7 @@ bun run test:architecture
 cargo test --manifest-path apps/host-desktop/src-tauri/Cargo.toml --locked  # Host crate(루트 워크스페이스 밖)
 ```
 
-- 빌드 산출이 필요할 때: `cargo check --workspace`. 계약 생성은 아래 `rustra:generate`·`rustra:check`를 사용한다.
+- 빌드 산출이 필요할 때: `cargo check --workspace`. 계약 생성은 아래 `unikit:generate`·`unikit:check`를 사용한다.
 - `docs/` 변경 시: `docs/README.md`의 상태 표/근거 수준과 동기화
 
 2026-10-13 기준 `test:architecture`는 기존 KM Kotlin 네트워크·암호 정책 위반 **32건**으로 실패한다. `verify js`·전체 verify·CI도 이 검사를 포함하므로 전체 통과로 표시하지 않는다. React Doctor·타입·단위 테스트의 통과와 구분하며, ignore로 숨기지 않는다. 나머지 검사와 의존성 경고는 [현재 작업 기록](docs/plans/2026-10-13-performance-security.md)을 따른다.
@@ -61,19 +61,19 @@ bun run release:manifest -- verify /absolute/path/build-manifest.json
 
 실제 세션 승인·취소·정리 정책은 `apps/host-desktop/src-tauri`의 ControlServer/PairingServer와 네이티브 캡처 경계에 연결돼 있다. `crates/host-core`의 FakeCapture/FakeEncoder 경로는 모델 테스트용이다. 이 crate의 테스트 결과를 실제 ScreenCaptureKit·Windows 캡처 또는 기기 전송 증거로 취급하지 않는다.
 
-## Rustra 코드젠
+## UniKit 코드젠
 
-루트에 고정 설치된 CLI 0.12.0을 사용한다. 계약(Rust `control-contract`)을 고치면 다음 두 명령으로 Rust 계약과 RN 모듈을 함께 갱신·검사한다:
+계약(Rust `control-contract`)을 고치면 다음 두 명령으로 Rust 계약과 RN 모듈을 함께 갱신·검사한다:
 
 ```bash
-bun run rustra:generate
-bun run rustra:check
+bun run unikit:generate
+bun run unikit:check
 ```
 
-- 현재 조합은 Rust core/CLI 0.12.0, RN 0.10.0, types 0.12.1이다. 패키지별 버전은 독립적이며 [고정 버전·출처](docs/04-rustra-control-contracts.md#2026-10-13-적용-버전과-재생성)를 따른다.
+- 현재 `unikit-bridge` 코어(0.13.0)·CLI(0.13.0)·react-native(0.11.0)·types(0.13.0)를 사용한다.
 - 생성 TS/C++/Kotlin과 manifest는 직접 고치지 않는다. Bun hoisting 경로와 공유 Cargo 입력 검사는 앱 소유 Android Gradle에 있으며 재생성 후에도 유지된다.
-- 새 RN 정적 어댑터는 Rust 0.12의 owned-response FFI를 요구한다. JS만 교체하지 말고 APK를 다시 빌드한다. Android 디렉터리에서 `./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon`으로 C++ 링크와 JVM 검사를 함께 확인할 수 있다.
-- 기기 검증 절차(E9 역사 기록): Metro를 띄우고(`bunx expo start --dev-client --port 8082` + `adb reverse tcp:8081 tcp:8082`) 대상 앱 설치·실행 뒤 `leftcar://rustra-proof`에서 `addNumbers(20,22)=42`와 계약 해시를 확인한다. Rustra 0.12 후보에서는 아직 이 실기기 절차를 실행하지 않았다.
+- 새 RN 정적 어댑터는 owned-response FFI를 요구한다. JS만 교체하지 말고 APK를 다시 빌드한다. Android 디렉터리에서 `./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon`으로 C++ 링크와 JVM 검사를 함께 확인할 수 있다.
+- 기기 검증 절차(E9 역사 기록): Metro를 띄우고(`bunx expo start --dev-client --port 8082` + `adb reverse tcp:8081 tcp:8082`) 대상 앱 설치·실행 뒤 `leftcar://unikit-proof`에서 `addNumbers(20,22)=42`와 계약 해시를 확인한다.
 
 ## PR 규칙
 

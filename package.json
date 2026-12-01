@@ -11,8 +11,7 @@
   "scripts": {
     "dev:host:macos": "zsh tools/dev-host-macos.zsh",
     "check:react-runtime": "bun tools/check-react-runtime-versions.mjs",
-    "check:ui-theme": "bun tools/generate-ui-theme.ts --check && bun tools/vendor-secure-channel.ts --check",
-    "package:viewer-nsh": "tools/package-viewer-nsh.sh",
+    "check:ui-theme": "bun tools/generate-ui-theme.ts --check",
     "typecheck": "bun run check:ui-theme && bun run check:react-runtime && tsc -b && bun run --cwd apps/viewer-expo typecheck && bun run --cwd apps/host-desktop typecheck && bun run --cwd apps/relay-cloudflare typecheck",
     "test": "vitest run",
     "test:contract": "vitest run -c vitest.contract.config.mts",
@@ -20,8 +19,6 @@
     "benchmark:capture": "bun tools/capture-ab-report.ts",
     "unikit:generate": "cargo run -p control-contract --bin generate --locked && unikit codegen --config apps/viewer-expo/unikit.json",
     "unikit:check": "unikit codegen --config apps/viewer-expo/unikit.json --check",
-    "rustra:generate": "bun run unikit:generate",
-    "rustra:check": "bun run unikit:check",
     "doctor": "bun tools/doctor.mjs",
     "build": "bun tools/build.mjs",
     "verify": "bun tools/verify.mjs",
@@ -56,12 +53,13 @@
   "patchedDependencies": {
     "react-native-tcp-socket@6.4.2": "patches/react-native-tcp-socket@6.4.2.patch",
     "@unikit-bridge/react-native@0.11.0": "patches/@unikit-bridge%2Freact-native@0.11.0.patch",
-    "@unikit-bridge/ui@0.2.0": "patches/@unikit-bridge%2Fui@0.2.0.patch"
+    "@unikit-bridge/ui@0.5.0": "patches/@unikit-bridge%2Fui@0.5.0.patch"
   },
   "dependencies": {
-    "@unikit-bridge/ui": "0.2.0",
+    "@unikit-bridge/ui": "0.5.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "react-hook-form": "^7.65.0",
     "tailwind-merge": "^3.0.0"
   }
 }

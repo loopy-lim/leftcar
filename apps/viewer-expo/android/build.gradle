@@ -27,10 +27,10 @@ apply plugin: "com.facebook.react.rootproject"
 // and Cargo.lock live in the parent workspace. Let Cargo check that complete
 // graph on every build so a dependency upgrade cannot reuse an old staticlib.
 // Keep this consumer policy outside generated files so codegen preserves it.
-def rustraModuleDir = file("../modules/rustra-bridge/android").canonicalFile
-def rustraAppRoot = file("..").canonicalFile
+def unikitModuleDir = file("../modules/unikit-bridge/android").canonicalFile
+def unikitAppRoot = file("..").canonicalFile
 subprojects { child ->
-  if (child.projectDir.canonicalFile == rustraModuleDir) {
+  if (child.projectDir.canonicalFile == unikitModuleDir) {
     child.tasks.matching { it.name == "buildRustAndroid" }.configureEach {
       outputs.upToDateWhen { false }
       outputs.cacheIf { false }
@@ -40,7 +40,7 @@ subprojects { child ->
       // generated template assumes app-local node_modules; resolve the same
       // installed package JS uses instead of copying or editing its sources.
       def entry = providers.exec {
-        workingDir rustraAppRoot
+        workingDir unikitAppRoot
         commandLine "node", "--input-type=module", "--eval",
           "import {fileURLToPath} from 'node:url'; console.log(fileURLToPath(import.meta.resolve('@unikit-bridge/react-native')))"
       }.standardOutput.asText.get().trim()

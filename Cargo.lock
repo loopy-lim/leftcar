@@ -547,7 +547,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "leftcar-rustra"
+name = "leftcar-unikit"
 version = "0.1.0"
 dependencies = [
  "control-contract",
@@ -1093,6 +1093,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "unikit-bridge"
 version = "0.13.0"
+source = "git+https://github.com/loopy-lim/unikit-bridge?rev=bb7f2df9119378afda57b5973ed8eaa6961d8fe4#bb7f2df9119378afda57b5973ed8eaa6961d8fe4"
 dependencies = [
  "hex",
  "postcard",
@@ -1106,6 +1107,7 @@ dependencies = [
 [[package]]
 name = "unikit-bridge-macros"
 version = "0.13.0"
+source = "git+https://github.com/loopy-lim/unikit-bridge?rev=bb7f2df9119378afda57b5973ed8eaa6961d8fe4#bb7f2df9119378afda57b5973ed8eaa6961d8fe4"
 dependencies = [
  "proc-macro2",
  "quote",

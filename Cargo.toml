@@ -15,7 +15,7 @@ members = [
     "crates/keymap",
     "tools/architecture-check",
     "native/android-viewer",
-    "native/leftcar-rustra",
+    "native/leftcar-unikit",
 ]
 
 [workspace.package]
@@ -25,9 +25,7 @@ license = "MIT"
 repository = "leftcar"
 
 [workspace.dependencies]
-# Keep the contract generator and native entry on the same published release.
-rustra = "=0.12.0"
-unikit-bridge = { path = "../rustra/crates/unikit-bridge" }
+unikit-bridge = { git = "https://github.com/loopy-lim/unikit-bridge", rev = "bb7f2df9119378afda57b5973ed8eaa6961d8fe4" }
 domain = { path = "crates/domain" }
 media-model = { path = "crates/media-model" }
 thiserror = "2"

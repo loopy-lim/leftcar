@@ -32,19 +32,6 @@ jobs:
       HAS_APPLE_SIGNING: ${{ secrets.APPLE_CERTIFICATE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # Root Cargo.toml depends on the sibling unikit-bridge repo via
-      # ../rustra/crates/unikit-bridge (path dep, unpublished on crates.io).
-      # Keep this ref in lockstep with the pins in ci.yml and the root
-      # Cargo.toml dependency; bump them together.
-      - name: Checkout unikit-bridge sibling repo (path dependency)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: loopy-lim/unikit-bridge
-          ref: bb7f2df9119378afda57b5973ed8eaa6961d8fe4
-          path: unikit-bridge-sibling
-          persist-credentials: false
-      - name: Link sibling checkout to ../rustra for path dependencies
-        run: ln -s "$GITHUB_WORKSPACE/unikit-bridge-sibling" "$GITHUB_WORKSPACE/../rustra"
       - name: Tag must match the Host bundle version
         if: startsWith(github.ref, 'refs/tags/')
         run: test "${GITHUB_REF_NAME#v}" = "$(jq -r .version apps/host-desktop/src-tauri/tauri.conf.json)"
@@ -145,17 +132,6 @@ jobs:
           node-version: 22.21.1
       - name: Enable long paths for Git dependencies
         run: git config --global core.longpaths true
-      # See build-macos: sibling path dependency, junctioned to ..\rustra.
-      - name: Checkout unikit-bridge sibling repo (path dependency)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: loopy-lim/unikit-bridge
-          ref: bb7f2df9119378afda57b5973ed8eaa6961d8fe4
-          path: unikit-bridge-sibling
-          persist-credentials: false
-      - name: Junction sibling checkout to ..\rustra for path dependencies
-        shell: pwsh
-        run: cmd /c mklink /J (Join-Path (Split-Path $env:GITHUB_WORKSPACE -Parent) 'rustra') (Join-Path $env:GITHUB_WORKSPACE 'unikit-bridge-sibling')
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.1
@@ -203,22 +179,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # See build-macos: sibling path dependency, linked to ../rustra.
-      - name: Checkout unikit-bridge sibling repo (path dependency)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: loopy-lim/unikit-bridge
-          ref: bb7f2df9119378afda57b5973ed8eaa6961d8fe4
-          path: unikit-bridge-sibling
-          persist-credentials: false
-      - name: Link sibling checkout to ../rustra for path dependencies
-        run: ln -s "$GITHUB_WORKSPACE/unikit-bridge-sibling" "$GITHUB_WORKSPACE/../rustra"
       - name: Tag must match the Viewer versionName
         if: startsWith(github.ref, 'refs/tags/')
         run: test "${GITHUB_REF_NAME#v}" = "$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' apps/viewer-expo/android/app/build.gradle | head -1)"
       - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
         with:
-          # rustra-bridge의 buildRustAndroid는 reactNativeArchitectures와 무관하게
+          # unikit-bridge의 buildRustAndroid는 reactNativeArchitectures와 무관하게
           # aarch64/x86_64 두 ABI를 모두 빌드하므로 두 target이 다 필요하다.
           targets: aarch64-linux-android,x86_64-linux-android
       - name: Install pinned cargo-ndk for the generated Rustra bridge

@@ -29,3 +29,7 @@
     public static java.lang.Object invoke(java.lang.Class, java.lang.Object, java.lang.String, java.lang.Object[]);
     public static java.util.List getInstanceFields(java.lang.Class);
 }
+
+# KmShizuku는 rikka.shizuku API를 리플렉션으로만 참조한다 — R8이 지우면
+# KmModule 초기화 전체가 ClassNotFoundException으로 앱이 죽는다.
+-keep class rikka.shizuku.** { *; }

@@ -153,8 +153,8 @@ android {
     packagingOptions {
         jniLibs {
             // Older manual builds can leave this unused JNI shim in libs/.
-            // Only the generated librustra_bridge.so owns Rustra in this app.
-            excludes += ["**/libleftcar_rustra.so"]
+            // Only the generated libunikit_bridge.so owns UniKit in this app.
+            excludes += ["**/libleftcar_unikit.so"]
             def enableLegacyPackaging = findProperty('expo.useLegacyPackaging') ?: 'false'
             useLegacyPackaging enableLegacyPackaging.toBoolean()
         }

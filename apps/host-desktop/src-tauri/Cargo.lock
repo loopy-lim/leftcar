@@ -5029,6 +5029,7 @@ checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 [[package]]
 name = "unikit-bridge"
 version = "0.13.0"
+source = "git+https://github.com/loopy-lim/unikit-bridge?rev=bb7f2df9119378afda57b5973ed8eaa6961d8fe4#bb7f2df9119378afda57b5973ed8eaa6961d8fe4"
 dependencies = [
  "hex",
  "postcard",
@@ -5042,6 +5043,7 @@ dependencies = [
 [[package]]
 name = "unikit-bridge-macros"
 version = "0.13.0"
+source = "git+https://github.com/loopy-lim/unikit-bridge?rev=bb7f2df9119378afda57b5973ed8eaa6961d8fe4#bb7f2df9119378afda57b5973ed8eaa6961d8fe4"
 dependencies = [
  "proc-macro2",
  "quote",

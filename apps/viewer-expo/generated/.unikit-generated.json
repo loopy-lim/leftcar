@@ -4,68 +4,68 @@
   "generatorVersion": "0.13.0",
   "files": [
     {
-      "path": "../modules/rustra-bridge/android/build-rust-android.sh",
-      "sha256": "0816b9cf68df9f97a35bcbb4fa0698095b7f367df57e1ec04413e28585a1aecc"
+      "path": "../modules/unikit-bridge/android/build-rust-android.sh",
+      "sha256": "6b0a52caee859201da4838fa8a07d3aab3e116c26cd9508fc4c6cdec7f050ddc"
     },
     {
-      "path": "../modules/rustra-bridge/android/build.gradle",
-      "sha256": "0ba7e826d77e790d198d87abc5fa9ecb3f0cae73e268b3b2ce91c915f7edcc28"
+      "path": "../modules/unikit-bridge/android/build.gradle",
+      "sha256": "5dd7b57b9df43d7c2fbb6be4f41b4a676beb0d0851fee5915b0706c6eb09fbc0"
     },
     {
-      "path": "../modules/rustra-bridge/android/CMakeLists.txt",
+      "path": "../modules/unikit-bridge/android/CMakeLists.txt",
       "sha256": "321c09d99314f5e9aa1c26fd2e3e3d6d9c31169c264d2631539c7910d0e59bae"
     },
     {
-      "path": "../modules/rustra-bridge/android/src/main/AndroidManifest.xml",
+      "path": "../modules/unikit-bridge/android/src/main/AndroidManifest.xml",
       "sha256": "9003e7eb1ae6222acd05555a4a0908b46dd338fd4efb4df918cc51ee68275453"
     },
     {
-      "path": "../modules/rustra-bridge/android/src/main/java/dev/unikit/bridge/UnikitBridgeModule.kt",
+      "path": "../modules/unikit-bridge/android/src/main/java/dev/unikit/bridge/UnikitBridgeModule.kt",
       "sha256": "70b089bac707f3698e888b3ce729095679608f848f5deb12fda5401add7ef759"
     },
     {
-      "path": "../modules/rustra-bridge/android/src/main/java/dev/unikit/bridge/UnikitBridgePackage.kt",
+      "path": "../modules/unikit-bridge/android/src/main/java/dev/unikit/bridge/UnikitBridgePackage.kt",
       "sha256": "7abff16ea4608936ae903725fb19fe21c83a5087db536b7715dc29c7462d0e4d"
     },
     {
-      "path": "../modules/rustra-bridge/generated/unikit-generated-codecs.cpp",
+      "path": "../modules/unikit-bridge/generated/unikit-generated-codecs.cpp",
       "sha256": "5f6bc8b852eba4661b8453d734b20656fa790437c448c969c7e8fd4881f5f83c"
     },
     {
-      "path": "../modules/rustra-bridge/generated/unikit-generated-codecs.hpp",
+      "path": "../modules/unikit-bridge/generated/unikit-generated-codecs.hpp",
       "sha256": "e0231cbc3e463f6111b37522d6728c16e7fd2b5dead46e6cd71eae5aa0b1d4dd"
     },
     {
-      "path": "../modules/rustra-bridge/ios/build-rust-ios.sh",
-      "sha256": "fc5b991d81fac3abba5863a6cbf75dba1c693a702d3fefe87adea46672540689"
+      "path": "../modules/unikit-bridge/ios/build-rust-ios.sh",
+      "sha256": "da4ef5aef3a3160d88525bb672062ebe735ceeead4308fac3e82c9b229bb097e"
     },
     {
-      "path": "../modules/rustra-bridge/ios/UnikitBridge.cpp",
+      "path": "../modules/unikit-bridge/ios/UnikitBridge.cpp",
       "sha256": "2ea3b59d8bd2fe5b55a86dda40201e13d7b2534d797defff47d6b71c8a450268"
     },
     {
-      "path": "../modules/rustra-bridge/ios/UnikitBridgeModule.mm",
+      "path": "../modules/unikit-bridge/ios/UnikitBridgeModule.mm",
       "sha256": "f44519620de06f240018060fd39e9a4a62c0b705e21e25d852c7e5c26e4f7aeb"
     },
     {
-      "path": "../modules/rustra-bridge/package.json",
+      "path": "../modules/unikit-bridge/package.json",
       "sha256": "c7b2d9ab88f0741cbb19a8111d4e6160c060af1a67a32a553c32db7551db1702"
     },
     {
-      "path": "../modules/rustra-bridge/react-native.config.js",
+      "path": "../modules/unikit-bridge/react-native.config.js",
       "sha256": "feddfa8fed0e40d7e2e9bb70386b06be2ce8f52b41937d3e6361b6fab8c60f01"
     },
     {
-      "path": "../modules/rustra-bridge/scripts/prepare-native.cjs",
+      "path": "../modules/unikit-bridge/scripts/prepare-native.cjs",
       "sha256": "c0ef1ff6370feca9f23bfc63e8b441b9c4c1ef42de2b3057abbe92fb8a562f4f"
     },
     {
-      "path": "../modules/rustra-bridge/src/index.ts",
+      "path": "../modules/unikit-bridge/src/index.ts",
       "sha256": "d0c28c504da7124c5551c4e0fdbcad25bb0ca7de2cd0ccb31bebf4d8d5b000c8"
     },
     {
-      "path": "../modules/rustra-bridge/UnikitBridge.podspec",
-      "sha256": "2863d062d5da03bd1d41d12c93f4ac6b074c8085f3a03aaafd9be1cb8c108751"
+      "path": "../modules/unikit-bridge/UnikitBridge.podspec",
+      "sha256": "1093219c0d22dd9daedb6b0d3010a0654ebab7b2e2a28488c02d1edb23842447"
     },
     {
       "path": "commands.ts",
