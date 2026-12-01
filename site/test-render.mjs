@@ -1,58 +1,46 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { spawn } from 'child_process';
-import path from 'path';
-import fs from 'fs';
-import os from 'os';
+import { build } from 'vite';
 
-async function run() {
-  const browserPath = fs.readFileSync(path.join(os.homedir(), '.cache', 'playwright-core', 'chromium-path.txt'), 'utf8').trim();
-  
-  const server = spawn('bun', ['run', 'preview', '--port', '4173'], { cwd: process.cwd() });
-  
-  await new Promise(resolve => setTimeout(resolve, 2000));
-
-  const browser = await chromium.launch({ executablePath: browserPath });
-  const page = await browser.newPage();
-  await page.goto('http://localhost:4173');
-
-  const errors = [];
-
-  // 6개 섹션 id 존재
-  const sections = ['hero', 'features', 'security', 'stack', 'status', 'footer'];
-  for (const id of sections) {
-    const el = await page.locator(`#${id}`);
-    if (await el.count() === 0) errors.push(`Section #${id} not found`);
+const root = fileURLToPath(new URL('.', import.meta.url));
+const outDir = await mkdtemp(join(tmpdir(), 'leftcar-site-ui-'));
+try {
+  await build({ root, build: { outDir } });
+  const browser = await chromium.launch();
+  try {
+    for (const width of [320, 768, 1440]) {
+      const page = await browser.newPage({ viewport: { width, height: 720 } });
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.route('https://leftcar.test/**', route => {
+        const { pathname } = new URL(route.request().url());
+        return route.fulfill({ path: join(outDir, pathname === '/' ? 'index.html' : pathname) });
+      });
+      await page.goto('https://leftcar.test/');
+      await page.getByRole('heading', { level: 1, name: '승인한 PC 화면을, 손안의 여러 창으로' }).waitFor();
+      for (const section of ['hero', 'features', 'security', 'stack', 'status', 'footer']) {
+        assert.equal(await page.locator(`#${section}`).count(), 1);
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await page.keyboard.press('Tab');
+      const download = page.getByRole('link', { name: '최신 릴리스에서 받기' });
+      assert.equal(await download.evaluate(node => node === document.activeElement), true);
+      assert.equal(await download.getAttribute('href'), 'https://github.com/loopy-lim/leftcar/releases/latest');
+      const target = await download.boundingBox();
+      assert.ok(target.width >= 44 && target.height >= 44);
+      const support = page.getByRole('link', { name: '지원 범위와 검증 상태 보기' });
+      assert.match(await support.getAttribute('href'), /\/docs\/completion-and-support\.md$/);
+      assert.deepEqual(errors, []);
+      await page.close();
+      console.log(`PASS landing at ${width}px: layout, keyboard and release link`);
+    }
+  } finally {
+    await browser.close();
   }
-
-  // h1 텍스트
-  const h1 = await page.locator('h1').textContent();
-  if (!h1 || !h1.includes('승인한 PC 화면을')) errors.push('h1 text mismatch');
-
-  // CTA 2개 href
-  const ctas = await page.locator('.hero .btn').evaluateAll(els => els.map(e => e.getAttribute('href')));
-  if (ctas.length !== 2) errors.push('Should have 2 CTAs');
-  if (ctas[0] !== 'https://github.com/loopy-lim/leftcar/releases/tag/v0.1.4') errors.push('CTA 1 href mismatch');
-  if (ctas[1] !== 'https://github.com/loopy-lim/leftcar') errors.push('CTA 2 href mismatch');
-
-  // 다이어그램 aria-label
-  const diagram = await page.locator('figure').getAttribute('aria-label');
-  if (!diagram || !diagram.includes('모식도')) errors.push('Diagram aria-label mismatch');
-
-  // 본문 배경 토큰
-  const bgColor = await page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
-  if (bgColor !== 'rgb(11, 14, 20)') errors.push('Background color mismatch');
-
-  await browser.close();
-  server.kill();
-
-  if (errors.length > 0) {
-    console.error('Render test failed:', errors);
-    process.exit(1);
-  }
-  console.log('Render test passed');
+} finally {
+  await rm(outDir, { recursive: true, force: true });
 }
-
-run().catch(err => {
-  console.error(err);
-  process.exit(1);
-});

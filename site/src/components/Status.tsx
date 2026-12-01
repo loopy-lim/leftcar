@@ -18,7 +18,9 @@ export function Status() {
           </div>
         ))}
       </dl>
-      <p className="status-note">{status.note}</p>
+      <p className="status-note">
+        <a href={status.supportLink.url}>{status.supportLink.label}</a>
+      </p>
     </section>
   );
 }

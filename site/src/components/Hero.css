@@ -1,14 +1,17 @@
 .hero {
-  max-width: 1024px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: var(--space-6);
+  max-width: 1120px;
   margin: 0 auto;
-  padding: var(--section-y) var(--space-4) 0;
-  text-align: center;
+  padding: var(--section-y) var(--space-4) var(--space-6);
 }
 
-/* 사실 나열은 pill 없이 텍스트 한 줄 (design.md G1) */
 .hero-meta {
-  color: var(--text-dim);
-  font-size: var(--text-sm);
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 700;
   margin-bottom: var(--space-5);
 }
 
@@ -16,39 +19,64 @@
   font-family: var(--font-display);
   font-size: var(--text-hero);
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.17;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   color: var(--text);
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-4);
 }
 
 .hero-subcopy {
   font-size: var(--text-lg);
-  line-height: 1.6;
   color: var(--text-dim);
-  max-width: 768px;
-  margin: 0 auto var(--space-6);
+  max-width: 34rem;
+  margin-bottom: var(--space-5);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-/* CTA 행만 좌측으로 꺾어 완전 대칭을 완화한다 (design.md G5) */
 .hero-ctas {
   display: flex;
-  justify-content: flex-start;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+.hero-license {
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+  margin-top: var(--space-4);
 }
 
 .cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-3) var(--space-5);
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
   border-radius: 8px;
   font-weight: 600;
   transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out;
 }
 
+.cta svg {
+  width: var(--space-4);
+  height: var(--space-4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .cta:hover {
   text-decoration: none;
+}
+
+.cta:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
 }
 
 .primary-cta {
@@ -69,4 +97,36 @@
 .secondary-cta:hover {
   background-color: var(--surface);
   border-color: var(--text-dim);
+}
+
+.hero-diagram {
+  display: block;
+  width: 100%;
+  max-width: 29rem;
+  margin-inline: auto;
+  fill: none;
+  stroke: var(--text-dim);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.diagram-device, .diagram-window { fill: var(--surface); }
+.diagram-screen { fill: var(--bg); stroke: var(--border); }
+.diagram-detail { opacity: 0.75; }
+.diagram-route { stroke: var(--accent); }
+
+@media (max-width: 740px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-top: var(--space-6);
+  }
+}
+
+@media (max-width: 390px) {
+  .hero-ctas {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }

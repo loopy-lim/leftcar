@@ -23,16 +23,14 @@ export interface FooterLink {
   url: string;
 }
 
-export const SITE_VERSION = 'v0.1.4';
-
 export const SITE_CONTENT = {
   hero: {
-    badge: `MIT 라이선스, 오픈 소스, ${SITE_VERSION}`,
+    badge: '오픈 소스 · MIT 라이선스',
     headline: '승인한 PC 화면을, 손안의 여러 창으로',
-    subcopy: 'Leftcar는 승인한 기기와만 로컬 네트워크로 직접 연결되어, PC 화면을 Android의 여러 독립된 창으로 보여 줍니다. 키보드와 포인터 조작도 폰 화면 위에서 그대로입니다.',
+    subcopy: 'Mac이나 Windows의 화면을 Android에서 여세요. 디스플레이마다 별도 창을 열고, 필요할 때만 키보드와 마우스로 조작할 수 있습니다.',
     cta1: {
-      label: 'Viewer APK 받기',
-      url: `https://github.com/loopy-lim/leftcar/releases/tag/${SITE_VERSION}`,
+      label: '최신 릴리스에서 받기',
+      url: 'https://github.com/loopy-lim/leftcar/releases/latest',
     },
     cta2: {
       label: 'GitHub에서 보기',
@@ -47,13 +45,13 @@ export const SITE_CONTENT = {
     },
     {
       id: 'f2',
-      title: '릴레이 없는 직접 연결',
-      description: '같은 로컬 네트워크 안에서 PC와 직접 연결되고, 압축 영상과 고주파 입력은 JavaScript를 거치지 않는 네이티브 데이터 경로로 흐릅니다.',
+      title: '같은 네트워크에서 직접 연결',
+      description: '같은 로컬 네트워크에 있는 컴퓨터에 연결할 때는 릴레이를 거치지 않습니다.',
     },
     {
       id: 'f3',
       title: '키보드·포인터 조작',
-      description: '세션별로 입력을 허용하면 Android 화면에서 PC를 조작할 수 있습니다. 포인터 전송률 상한은 영상 FPS의 2배.',
+      description: 'Host에서 원격 입력을 허용하면 Android에서 키보드와 포인터로 컴퓨터를 조작할 수 있습니다.',
     },
     {
       id: 'f4',
@@ -63,7 +61,7 @@ export const SITE_CONTENT = {
   ] as Feature[],
   featuresLead: 'PC 화면을 폰에서, 여러 개로.',
   security: {
-    lead: '화면은 민감합니다. 승인한 기기에만 보여 주고, 입력은 기본으로 잠가 둡니다.',
+    lead: '화면을 볼 기기와 원격 입력을 허용할 기기를 Host에서 관리합니다.',
     items: [
       {
         id: 's1',
@@ -72,35 +70,38 @@ export const SITE_CONTENT = {
       },
       {
         id: 's2',
-        title: '입력 기본 OFF',
-        description: '새 세션은 원격 입력이 꺼진 상태로 시작하고, 허용 여부는 세션별로 따로 정합니다.',
+        title: '원격 입력 제어',
+        description: 'Host에서 원격 입력 허용을 변경할 수 있습니다. 화면만 보려면 입력 권한이 필요하지 않습니다.',
       },
       {
         id: 's3',
         title: '암호화된 제어·미디어',
-        description: '첫 연결은 QR 코드로 서로 확인하고, 그 뒤의 화면·입력 데이터는 모두 암호화해 주고받습니다. 사용하는 암호 방식은 문서에서 설명합니다.',
+        description: 'QR 코드 또는 연결 코드로 기기를 등록한 뒤 화면과 입력 데이터를 암호화해 주고받습니다.',
       },
       {
         id: 's4',
-        title: '로컬 네트워크 전용',
-        description: '릴레이 없는 직접 연결만 전제합니다. 공개 인터넷 노출은 범위 밖입니다.',
+        title: '로컬 네트워크 우선',
+        description: '같은 네트워크에서 연결하는 것이 기본 사용 방식입니다. 외부망 연결은 별도 설정과 지원 여부 확인이 필요합니다.',
       },
     ] as SecurityItem[],
   },
   stack: {
     badges: ['Rust workspace', 'Tauri 2 (macOS/Windows Host)', 'Expo/React Native (Android Viewer)', '네이티브 캡처/디코더', 'CI'],
-    description: 'Rust와 TypeScript 사이의 명령·상태·오류 경계는 Rustra가 관리하는 계약으로 정의하고, 제품 로직은 TypeScript와 Rust로 작성합니다.',
+    description: '앱 로직은 TypeScript와 Rust로 작성합니다. 영상 캡처와 디코딩은 각 플랫폼의 네이티브 기능을 사용합니다.',
   },
   status: {
-    lead: `상태 기준일 2026-09-13, 최신 릴리스 ${SITE_VERSION}`,
+    lead: '설치 전에 사용하는 플랫폼의 지원 범위를 확인하세요.',
     items: [
       { id: 'st1', title: 'macOS Host', status: '우선 대상', highlight: true },
-      { id: 'st2', title: 'Windows Host', status: '코드·교차 컴파일 완료, 물리 기기 검증 진행 중', highlight: false },
-      { id: 'st3', title: 'Linux Host', status: '선택적 후속 과제 (개발 예정)', highlight: false },
-      { id: 'st4', title: '장시간(10·30분) 영상 수용 검증', status: '개발 중', highlight: false },
-      { id: 'st5', title: '앱 창 단독 캡처', status: '후속 목표 (개발 예정)', highlight: false },
+      { id: 'st2', title: 'Windows Host', status: 'x64 설치 파일 제공, 실기기 검증 별도', highlight: false },
+      { id: 'st3', title: 'Linux Host', status: 'Wayland 개발 후보', highlight: false },
+      { id: 'st4', title: 'Android Viewer', status: 'arm64 APK 제공', highlight: false },
+      { id: 'st5', title: '앱 창 단독 캡처', status: '미지원', highlight: false },
     ] as StatusItem[],
-    note: '공개 APK와 개발 소스의 검증 결과는 구분해 안내합니다.',
+    supportLink: {
+      label: '지원 범위와 검증 상태 보기',
+      url: 'https://github.com/loopy-lim/leftcar/blob/main/docs/completion-and-support.md',
+    },
   },
   footer: {
     links: [
