@@ -1,6 +1,6 @@
 # Cloudflare Pages Deployment
 
-This site is deployed to Cloudflare Pages as a static artifact.
+The `leftcar-site` Pages project serves the installation site. `leftcar.ll3.kr` is reserved for Pages, and `relay.leftcar.ll3.kr` for the relay Worker. The `leftcar-reserved=website` and `leftcar-reserved=relay` TXT records document ownership; they do not route traffic. When connecting a hostname, remove only its reservation TXT before creating the service record. Keep `leftcar-site.pages.dev` canonical until the site hostname serves the production build over HTTPS.
 
 ## Automated Deployment
 Deployment is fully automated via GitHub Actions (`.github/workflows/deploy-pages.yml`).

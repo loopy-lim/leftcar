@@ -26,12 +26,13 @@ const config: LeftcarExpoConfig = {
   userInterfaceStyle: "automatic",
   icon: "./assets/branding/leftcar-viewer-icon-source.png",
   splash: {
-    image: "./assets/branding/leftcar-viewer-icon-foreground.png",
+    image: "./assets/branding/leftcar-viewer-splash.png",
     resizeMode: "contain",
     backgroundColor: "#09090B",
   },
   android: {
     package: `leftcar.ll3.kr${benchmarkSuffix}`,
+    icon: "./assets/branding/leftcar-android-icon.png",
     adaptiveIcon: {
       foregroundImage: "./assets/branding/leftcar-viewer-icon-foreground.png",
       monochromeImage: "./assets/branding/leftcar-viewer-icon-monochrome.png",
