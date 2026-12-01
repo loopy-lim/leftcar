@@ -3,7 +3,7 @@ import { interpolate, type TranslationSchema } from "@leftcar/ui-tokens";
 import type { SessionRow } from "../sessionTypes";
 import QualityOverride from "../QualityOverride";
 import SessionInspector from "../SessionInspector";
-import { Button, Notice, Text } from "../ui/primitives";
+import { Badge, Button, Notice, Text } from "../ui/primitives";
 export interface SessionCardProps {
   session: SessionRow;
   inputPermission: boolean;
@@ -94,13 +94,13 @@ function SessionActions({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {inputRequested && !session.inputEnabled && (
-        <Text
-          variant="caption"
-          role="status"
-          className="inline-flex items-center gap-1.5 rounded-md border border-warning bg-warning-subtle px-2.5 py-1 font-semibold text-ink"
+        <Badge
+          variant="outline"
+          accessibilityRole="status"
+          className="border-warning bg-warning-subtle px-2.5 py-1 text-caption font-semibold text-foreground"
         >
           {t.host.remoteInputRequestedBadge}
-        </Text>
+        </Badge>
       )}
       <Button
         variant={inputRequested && !session.inputEnabled ? "primary" : "secondary"}

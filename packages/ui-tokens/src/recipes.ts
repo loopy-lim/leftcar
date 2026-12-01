@@ -14,7 +14,7 @@ export const actionVariants = cva("flex flex-row items-center justify-center gap
       compact: "min-h-11 min-w-11 px-3 py-2",
       icon: "h-11 w-11 p-2",
     },
-    disabled: { true: "bg-subtle text-muted border-outline", false: "active:opacity-80" },
+    disabled: { true: "bg-subtle text-muted-foreground border-outline", false: "active:opacity-80" },
   },
   defaultVariants: { variant: "primary", size: "default", disabled: false },
 });
@@ -23,7 +23,7 @@ export type ActionVariantProps = VariantProps<typeof actionVariants>;
 export const actionLabelVariants = cva("text-body font-semibold text-center", {
   variants: {
     variant: { primary: "text-action-ink", secondary: "text-ink", ghost: "text-ink", danger: "text-ink" },
-    disabled: { true: "text-muted", false: "" },
+    disabled: { true: "text-muted-foreground", false: "" },
   },
   defaultVariants: { variant: "primary", disabled: false },
 });
@@ -34,7 +34,7 @@ export const textVariants = cva("text-ink", {
       caption: "text-caption", body: "text-body", title: "text-title font-semibold",
       heading: "text-heading font-semibold", code: "text-code font-mono tabular-nums",
     },
-    tone: { ink: "text-ink", muted: "text-muted" },
+    tone: { ink: "text-ink", muted: "text-muted-foreground" },
   },
   defaultVariants: { variant: "body", tone: "ink" },
 });

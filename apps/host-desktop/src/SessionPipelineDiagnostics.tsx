@@ -324,7 +324,7 @@ function StageGroup({
 }) {
   return (
     <div className="space-y-2 border-t border-outline pt-3 first:border-0 first:pt-0">
-      <h5 className="text-caption text-muted font-medium">{title}</h5>
+      <h5 className="text-caption text-muted-foreground font-medium">{title}</h5>
       <div className="grid grid-cols-2 gap-3 min-[768px]:grid-cols-3">
         {children}
       </div>

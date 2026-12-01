@@ -327,13 +327,13 @@ pub fn run() {
             let language = app.state::<Arc<settings::SharedSettings>>().language();
             let (show_label, pairing_label, quit_label, tray_tooltip) = match language {
                 settings::HostLanguage::Ko => (
-                    "Leftcar Host 열기",
+                    "화면 공유 관리",
                     "연결 코드 만들기…",
                     "Leftcar Host 종료",
                     "Leftcar Host — 백그라운드 실행 중",
                 ),
                 settings::HostLanguage::En => (
-                    "Open Leftcar Host",
+                    "Manage screen sharing",
                     "Generate Pairing Code…",
                     "Quit Leftcar Host",
                     "Leftcar Host — running in background",
@@ -345,6 +345,9 @@ pub fn run() {
                 MenuItem::with_id(app, "pairing", pairing_label, true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &pairing_item, &quit_item])?;
+            #[cfg(target_os = "macos")]
+            let icon = tauri::include_image!("icons/tray-template.png");
+            #[cfg(not(target_os = "macos"))]
             let icon = app
                 .default_window_icon()
                 .cloned()
@@ -449,29 +452,29 @@ fn show_pairing_window(app: &tauri::AppHandle) {
     }
 }
 
-/// Create the "보고 있음" indicator window (U4a). A streaming host must be
-/// visible on the captured desktop (TeamViewer-style no-stealth norm) — the
-/// tray alone is not enough. The borderless always-on-top badge starts
-/// hidden; the `#/indicator` route polls get_status and shows/hides itself.
 fn create_indicator_window(app: &tauri::App) {
     let mut builder = tauri::WebviewWindowBuilder::new(
         app,
         "indicator",
         WebviewUrl::App("index.html#/indicator".into()),
     )
-    .title("Leftcar")
+    .title("leftcar-sharing-indicator")
     .decorations(false)
     .skip_taskbar(true)
     .always_on_top(true)
     .resizable(false)
-    .inner_size(220.0, 30.0)
+    .inner_size(170.0, 30.0)
     .visible(false);
+    #[cfg(target_os = "windows")]
+    {
+        builder = builder.content_protected(true);
+    }
 
     // 주 디스플레이 우상단 — 물리 픽셀을 논리 좌표로 환산해 여백 12px에 띄운다.
     if let Ok(Some(monitor)) = app.primary_monitor() {
         let scale = monitor.scale_factor();
         let margin = 12.0;
-        let x = monitor.size().width as f64 / scale - 220.0 - margin;
+        let x = monitor.size().width as f64 / scale - 170.0 - margin;
         let y = margin;
         builder = builder.position(x, y);
     }

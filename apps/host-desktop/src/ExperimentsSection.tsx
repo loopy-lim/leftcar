@@ -66,7 +66,7 @@ function ExperimentNumberRow({
           <label htmlFor={id} className="text-body text-ink font-semibold">
             {label}
           </label>
-          <p id={`${id}-help`} className="text-caption text-muted mt-1">
+          <p id={`${id}-help`} className="text-caption text-muted-foreground mt-1">
             {desc}
           </p>
         </div>
@@ -169,7 +169,7 @@ function ExperimentsExpandedPanel({
                 <Text className="block font-semibold">
                   {t.host.experimentTraceLabel}
                 </Text>
-                <p className="text-caption text-muted mt-1">
+                <p className="text-caption text-muted-foreground mt-1">
                   {t.host.experimentTraceDesc}
                 </p>
               </div>
@@ -264,7 +264,7 @@ export function ExperimentsSection({ t }: { t: TranslationSchema }) {
     <section className="space-y-2" aria-label={t.host.experimentSection}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <h3 className="text-caption text-muted font-semibold">
+          <h3 className="text-caption text-muted-foreground font-semibold">
             {t.host.experimentSection}
           </h3>
           {hasOverrides && (

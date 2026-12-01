@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getTranslation, type SupportedLanguage } from "@leftcar/ui-tokens";
+import { UnikitThemeProvider, useUnikitTheme } from "@unikit-bridge/ui";
 import { formatHostAddress } from "./hostState";
 import PairingPanel from "./PairingPanel";
 import Indicator from "./Indicator";
@@ -27,40 +27,76 @@ import {
 } from "./components/SystemAlertBanners";
 import { DashboardModals } from "./modals/DashboardModals";
 
-export default function App() {
-  if (window.location.hash === "#/pairing") {
-    return (
-      <div className="h-dvh w-full overflow-y-auto bg-canvas p-4">
-        <PairingPanel />
-      </div>
-    );
-  }
-
-  // "보고 있음" 배지 창(U4a) — 캡처되는 화면 위에 연결 중임을 드러낸다.
-  if (window.location.hash.startsWith("#/indicator")) {
-    return <Indicator />;
-  }
-
-  // 프라이버시 커튼 창 — 스트리밍 중 물리 화면을 검게 가린다.
-  if (window.location.hash.startsWith("#/curtain")) {
-    return <Curtain />;
-  }
-
-  return <Dashboard />;
+function readSavedThemeMode(): ThemeMode {
+  if (typeof localStorage === "undefined") return "system";
+  const saved = localStorage.getItem("leftcar_theme");
+  return saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
 }
 
-function useIndicatorWindow(isStreaming: boolean) {
+function resolveColorScheme(mode: ThemeMode): "light" | "dark" {
+  if (mode === "light" || mode === "dark") return mode;
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  return "light";
+}
+
+function UnikitThemeSync({ mode }: { mode: ThemeMode }) {
+  const { setColorScheme } = useUnikitTheme();
+
   useEffect(() => {
-    let cancelled = false;
-    void WebviewWindow.getByLabel("indicator").then((indicator) => {
-      if (!indicator || cancelled) return;
-      if (isStreaming) void indicator.show();
-      else void indicator.hide();
-    });
-    return () => {
-      cancelled = true;
+    setColorScheme(resolveColorScheme(mode));
+    if (mode !== "system" || typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (event: MediaQueryListEvent) => {
+      setColorScheme(event.matches ? "dark" : "light");
     };
-  }, [isStreaming]);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [mode, setColorScheme]);
+
+  return null;
+}
+
+export default function App() {
+  const initialMode = readSavedThemeMode();
+  let content: ReactNode;
+
+  if (window.location.hash === "#/pairing") {
+    content = (
+      <>
+        <UnikitThemeSync mode={initialMode} />
+        <div className="h-dvh w-full overflow-y-auto bg-canvas p-4">
+          <PairingPanel />
+        </div>
+      </>
+    );
+  } else if (window.location.hash.startsWith("#/indicator")) {
+    content = (
+      <>
+        <UnikitThemeSync mode={initialMode} />
+        <Indicator />
+      </>
+    );
+  } else if (window.location.hash.startsWith("#/curtain")) {
+    // 프라이버시 커튼 창 — 스트리밍 중 물리 화면을 검게 가린다.
+    content = (
+      <>
+        <UnikitThemeSync mode={initialMode} />
+        <Curtain />
+      </>
+    );
+  } else {
+    content = <Dashboard />;
+  }
+
+  return (
+    <UnikitThemeProvider defaultColorScheme={resolveColorScheme(initialMode)}>
+      {content}
+    </UnikitThemeProvider>
+  );
 }
 
 function useDashboardLanguage() {
@@ -291,7 +327,7 @@ function Dashboard() {
   } = useSessionActions(t, refresh);
 
   const [showInspector, setShowInspector] = useState(false);
-  const [showPairingModal, setShowPairingModal] = useState(false);
+  const [pairingMode, setPairingMode] = useState<"create" | "manage" | null>(null);
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
@@ -305,7 +341,7 @@ function Dashboard() {
   const { pendingPairings, pendingDecidingId, decidePendingPairing } =
     useDashboardPendingPairings({
       ready,
-      paused: showPairingModal,
+      paused: pairingMode !== null,
       onApproved: onPendingApproved,
       onError: onPendingError,
     });
@@ -316,7 +352,6 @@ function Dashboard() {
     : devices.some((device) => device.connected)
       ? "connected"
       : devices.length ? "paired" : "unpaired";
-  useIndicatorWindow(isStreaming);
 
   const {
     clipboardShare,
@@ -354,15 +389,15 @@ function Dashboard() {
   const togglePairingModal = useCallback(() => {
     setShowHelpModal(false);
     setShowSettingsModal(false);
-    setShowPairingModal((prev) => !prev);
-  }, []);
+    setPairingMode((mode) => mode ? null : isStreaming || deviceState !== "unpaired" ? "manage" : "create");
+  }, [deviceState, isStreaming]);
   const toggleHelpModal = useCallback(() => {
-    setShowPairingModal(false);
+    setPairingMode(null);
     setShowSettingsModal(false);
     setShowHelpModal((prev) => !prev);
   }, []);
   const toggleSettingsModal = useCallback(() => {
-    setShowPairingModal(false);
+    setPairingMode(null);
     setShowHelpModal(false);
     setShowSettingsModal((prev) => !prev);
   }, []);
@@ -392,6 +427,7 @@ function Dashboard() {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-canvas">
+      <UnikitThemeSync mode={theme} />
       <DashboardHeader
         isStreaming={isStreaming}
         sessionCount={sessions.length}
@@ -405,7 +441,7 @@ function Dashboard() {
         onToggleLanguage={toggleLanguage}
         onOpenSettings={() => setShowSettingsModal(true)}
         onOpenPairing={isStreaming || deviceState !== "unpaired"
-          ? () => setShowPairingModal(true)
+          ? () => setPairingMode("manage")
           : undefined}
       />
 
@@ -427,7 +463,7 @@ function Dashboard() {
           onOpenAccessibility={openAccessibilitySettings}
         />
 
-        {!showPairingModal && pendingPairings.length > 0 && (
+        {!pairingMode && pendingPairings.length > 0 && (
           <PendingApprovalSection
             requests={pendingPairings}
             busyId={pendingDecidingId}
@@ -465,7 +501,7 @@ function Dashboard() {
             screenReady={ready && (platform !== "macos" || screenPermission)}
             deviceState={deviceState}
             t={t}
-            onOpenPairing={() => setShowPairingModal(true)}
+            onOpenPairing={() => setPairingMode("create")}
           />
         )}
         {terminationNotice && (
@@ -489,7 +525,7 @@ function Dashboard() {
       />
 
       <DashboardModals
-        showPairingModal={showPairingModal}
+        pairingMode={pairingMode}
         showHelpModal={showHelpModal}
         showSettingsModal={showSettingsModal}
         pendingStopSession={pendingStopSession}
@@ -519,7 +555,7 @@ function Dashboard() {
         clipboardError={clipboardError}
         curtainError={curtainError}
         badgeError={badgeError}
-        onClosePairing={() => setShowPairingModal(false)}
+        onClosePairing={() => setPairingMode(null)}
         onCloseHelp={() => setShowHelpModal(false)}
         onCloseSettings={() => setShowSettingsModal(false)}
         onCancelStopSession={() => setPendingStopSession(null)}

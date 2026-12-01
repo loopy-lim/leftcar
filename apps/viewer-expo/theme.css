@@ -26,8 +26,8 @@
     --color-subtle: #F4F4F5;
     --color-hover: #E4E4E7;
     --color-ink: #09090B;
-    --color-muted: #62626C;
-    --color-secondary: #52525B;
+    --color-muted: #F4F4F5;
+    --color-secondary: #F4F4F5;
     --color-outline: #D4D4D8;
     --color-strong: #A1A1AA;
     --color-focus: #18181B;
@@ -45,6 +45,23 @@
     --color-warning-subtle: #FFFBEB;
     --color-danger: #DC2626;
     --color-danger-subtle: #FEF2F2;
+    --color-background: #FAFAFA;
+    --color-foreground: #09090B;
+    --color-card: #FFFFFF;
+    --color-card-foreground: #09090B;
+    --color-popover: #FFFFFF;
+    --color-popover-foreground: #09090B;
+    --color-primary: #09090B;
+    --color-primary-foreground: #FFFFFF;
+    --color-secondary-foreground: #09090B;
+    --color-muted-foreground: #62626C;
+    --color-accent: #E4E4E7;
+    --color-accent-foreground: #09090B;
+    --color-destructive: #DC2626;
+    --color-destructive-foreground: #FFFFFF;
+    --color-border: #D4D4D8;
+    --color-input: #D4D4D8;
+    --color-ring: #18181B;
 }
 @layer theme {
   :root {
@@ -54,8 +71,8 @@
     --color-subtle: #F4F4F5;
     --color-hover: #E4E4E7;
     --color-ink: #09090B;
-    --color-muted: #62626C;
-    --color-secondary: #52525B;
+    --color-muted: #F4F4F5;
+    --color-secondary: #F4F4F5;
     --color-outline: #D4D4D8;
     --color-strong: #A1A1AA;
     --color-focus: #18181B;
@@ -73,6 +90,23 @@
     --color-warning-subtle: #FFFBEB;
     --color-danger: #DC2626;
     --color-danger-subtle: #FEF2F2;
+    --color-background: #FAFAFA;
+    --color-foreground: #09090B;
+    --color-card: #FFFFFF;
+    --color-card-foreground: #09090B;
+    --color-popover: #FFFFFF;
+    --color-popover-foreground: #09090B;
+    --color-primary: #09090B;
+    --color-primary-foreground: #FFFFFF;
+    --color-secondary-foreground: #09090B;
+    --color-muted-foreground: #62626C;
+    --color-accent: #E4E4E7;
+    --color-accent-foreground: #09090B;
+    --color-destructive: #DC2626;
+    --color-destructive-foreground: #FFFFFF;
+    --color-border: #D4D4D8;
+    --color-input: #D4D4D8;
+    --color-ring: #18181B;
     }
     @variant dark {
     --color-canvas: #09090B;
@@ -80,8 +114,8 @@
     --color-subtle: #27272A;
     --color-hover: #3F3F46;
     --color-ink: #FAFAFA;
-    --color-muted: #A1A1AA;
-    --color-secondary: #A1A1AA;
+    --color-muted: #27272A;
+    --color-secondary: #27272A;
     --color-outline: rgba(255, 255, 255, 0.14);
     --color-strong: rgba(255, 255, 255, 0.25);
     --color-focus: #FAFAFA;
@@ -99,6 +133,23 @@
     --color-warning-subtle: rgba(245, 158, 11, 0.14);
     --color-danger: #EF4444;
     --color-danger-subtle: rgba(239, 68, 68, 0.15);
+    --color-background: #09090B;
+    --color-foreground: #FAFAFA;
+    --color-card: #18181B;
+    --color-card-foreground: #FAFAFA;
+    --color-popover: #18181B;
+    --color-popover-foreground: #FAFAFA;
+    --color-primary: #FAFAFA;
+    --color-primary-foreground: #09090B;
+    --color-secondary-foreground: #FAFAFA;
+    --color-muted-foreground: #A1A1AA;
+    --color-accent: #3F3F46;
+    --color-accent-foreground: #FAFAFA;
+    --color-destructive: #EF4444;
+    --color-destructive-foreground: #FFFFFF;
+    --color-border: rgba(255, 255, 255, 0.14);
+    --color-input: rgba(255, 255, 255, 0.14);
+    --color-ring: #FAFAFA;
     }
   }
 }

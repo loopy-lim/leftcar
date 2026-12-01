@@ -31,7 +31,7 @@ export default function PendingApprovalSection({
             {requests.length}
           </Text>
         </h3>
-        <p className="text-caption text-muted mt-1">
+        <p className="text-caption text-muted-foreground mt-1">
           {t.host.pairApprovalCardHint}
         </p>
       </div>

@@ -111,7 +111,7 @@ export function HostSettingsModal(props: HostSettingsModalProps) {
       >
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
           <section className="space-y-2" aria-label={t.host.privacySection}>
-            <h3 className="text-caption text-muted font-semibold">
+            <h3 className="text-caption text-muted-foreground font-semibold">
               {t.host.privacySection}
             </h3>
             <Surface variant="card" className="divide-y divide-outline p-0">
@@ -119,7 +119,7 @@ export function HostSettingsModal(props: HostSettingsModalProps) {
                 <div key={item.title} className="flex items-start gap-3 p-4">
                   <div className="min-w-0 flex-1">
                     <Text className="block font-semibold">{item.title}</Text>
-                    <p className="text-caption text-muted mt-1">{item.desc}</p>
+                    <p className="text-caption text-muted-foreground mt-1">{item.desc}</p>
                     {item.pending && (
                       <Text
                         variant="caption"
@@ -167,13 +167,13 @@ export function HostSettingsModal(props: HostSettingsModalProps) {
             </Surface>
           </section>
           <section className="space-y-2" aria-label={t.host.extDisplaySection}>
-            <h3 className="text-caption text-muted font-semibold">
+            <h3 className="text-caption text-muted-foreground font-semibold">
               {t.host.extDisplaySection}
             </h3>
             <ExtendedDisplayCard t={t} hideHeading />
           </section>
           <section className="space-y-2" aria-label={t.host.fileShareSection}>
-            <h3 className="text-caption text-muted font-semibold">
+            <h3 className="text-caption text-muted-foreground font-semibold">
               {t.host.fileShareSection}
             </h3>
             <FileShareCard t={t} hideHeading />
@@ -239,7 +239,7 @@ export function TroubleshootingModal({
                   <Icon size={16} className="shrink-0" />
                   {title}
                 </h3>
-                <p className="text-caption text-muted">{desc}</p>
+                <p className="text-caption text-muted-foreground">{desc}</p>
               </div>
             ))}
           </Surface>
@@ -253,25 +253,28 @@ export function PairingModal({
   onClose,
   language,
   t,
+  mode,
 }: {
   onClose: () => void;
   language: SupportedLanguage;
   t: TranslationSchema;
+  mode: "create" | "manage";
 }) {
+  const title = mode === "create" ? t.host.pairingModalTitle : t.host.btnManageDevices;
   return (
     <Modal
-      ariaLabel={t.host.pairingModalTitle}
+      ariaLabel={title}
       onClose={onClose}
       closeOnOverlayClick
     >
       <DialogPanel
-        title={t.host.pairingModalTitle}
+        title={title}
         closeLabel={t.host.pairingModalCloseAria}
         onClose={onClose}
         size="wide"
       >
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          <PairingPanel language={language} />
+          <PairingPanel language={language} startOnOpen={mode === "create"} />
         </div>
       </DialogPanel>
     </Modal>
@@ -319,7 +322,7 @@ export function StopStreamModal({
               })}
             </Text>
           </Surface>
-          <p className="text-body text-muted">{t.host.stopModalSummary}</p>
+          <p className="text-body text-muted-foreground">{t.host.stopModalSummary}</p>
           {error && <Notice tone="error">{error}</Notice>}
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" disabled={busy} onClick={onCancel}>
@@ -341,7 +344,7 @@ export function StopStreamModal({
 }
 
 export interface DashboardModalsProps {
-  showPairingModal: boolean;
+  pairingMode: "create" | "manage" | null;
   showHelpModal: boolean;
   showSettingsModal: boolean;
   pendingStopSession: SessionRow | null;
@@ -385,8 +388,9 @@ export interface DashboardModalsProps {
 export function DashboardModals(props: DashboardModalsProps) {
   return (
     <>
-      {props.showPairingModal && (
+      {props.pairingMode && (
         <PairingModal
+          mode={props.pairingMode}
           onClose={props.onClosePairing}
           language={props.language}
           t={props.t}

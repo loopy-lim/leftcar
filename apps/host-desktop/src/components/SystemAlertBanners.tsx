@@ -39,7 +39,7 @@ export function TerminationBanner({
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <Text className="font-semibold">{notice.title}</Text>
           <time
-            className="text-caption text-muted tabular-nums"
+            className="text-caption text-muted-foreground tabular-nums"
             dateTime={notice.observedAt.toISOString()}
           >
             {notice.observedAt.toLocaleTimeString(
@@ -51,7 +51,7 @@ export function TerminationBanner({
           {notice.sourceName} ·{" "}
           {interpolate(t.host.connectedDevice, { addr: notice.viewerAddr })}
         </Text>
-        <p className="text-caption text-muted">{notice.detail}</p>
+        <p className="text-caption text-muted-foreground">{notice.detail}</p>
       </div>
       <Button
         variant="ghost"
@@ -154,14 +154,15 @@ function ScreenPermissionNotice({
   )
     return null;
   return (
-    <Notice className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0 flex-1">
+    <Notice className="flex flex-wrap items-center gap-3">
+      <div className="min-w-0 flex-[1_1_16rem]">
         <Text className="block font-semibold">{t.host.setupScreenStep}</Text>
-        <p className="text-caption text-muted mt-1">
+        <p className="text-caption text-muted-foreground mt-1">
           {t.host.screenPermBannerDesc}
         </p>
       </div>
       <Button
+        className="max-w-full"
         busy={openingPane === "screencapture"}
         onClick={() => onOpenPane("screencapture")}
       >
@@ -191,15 +192,15 @@ function InputPermissionNotice({
   if (!ready || platform !== "macos" || inputPermission) return null;
   const busy = inputBusy === "permission";
   return (
-    <Notice className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0 flex-1">
+    <Notice className="flex flex-wrap items-center gap-3">
+      <div className="min-w-0 flex-[1_1_16rem]">
         <Text className="block font-semibold">
           {t.host.inputPermBannerTitle}
         </Text>
-        <p className="text-caption text-muted mt-1">
+        <p className="text-caption text-muted-foreground mt-1">
           {t.host.inputPermBannerDesc}
         </p>
-        <p className="text-caption text-muted mt-1">
+        <p className="text-caption text-muted-foreground mt-1">
           {t.host.inputOptionalHint}
         </p>
       </div>

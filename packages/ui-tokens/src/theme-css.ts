@@ -17,8 +17,32 @@ export const colorRoles = {
   "danger-subtle": "statusDangerSubtle",
 } satisfies Record<string, keyof ThemeTokens>;
 
+const unikitColorRoles = {
+  background: "bgCanvas",
+  foreground: "textPrimary",
+  card: "bgSurface",
+  "card-foreground": "textPrimary",
+  popover: "bgSurface",
+  "popover-foreground": "textPrimary",
+  primary: "btnPrimaryBg",
+  "primary-foreground": "btnPrimaryText",
+  secondary: "bgSubtle",
+  "secondary-foreground": "textPrimary",
+  muted: "bgSubtle",
+  "muted-foreground": "textMuted",
+  accent: "bgHover",
+  "accent-foreground": "textPrimary",
+  destructive: "statusDanger",
+  "destructive-foreground": "statusDangerInk",
+  border: "borderCard",
+  input: "borderCard",
+  ring: "borderFocus",
+} satisfies Record<string, keyof ThemeTokens>;
+
+const cssColorRoles = { ...colorRoles, ...unikitColorRoles };
+
 function declarations(palette: ThemeTokens, prefix: string): string {
-  return Object.entries(colorRoles).map(([role, key]) => `    --${prefix}${role}: ${palette[key]};`).join("\n");
+  return Object.entries(cssColorRoles).map(([role, key]) => `    --${prefix}${role}: ${palette[key]};`).join("\n");
 }
 
 /**
@@ -51,6 +75,6 @@ export function renderThemeCss(platform: "host" | "viewer"): string {
   if (platform === "viewer") {
     return `${heading}@theme {\n${scale()}\n${declarations(colors.light, "color-")}\n}\n@layer theme {\n  :root {\n    @variant light {\n${declarations(colors.light, "color-")}\n    }\n    @variant dark {\n${declarations(colors.dark, "color-")}\n    }\n  }\n}\n`;
   }
-  const aliases = Object.keys(colorRoles).map((role) => `  --color-${role}: var(--ui-${role});`).join("\n");
+  const aliases = Object.keys(cssColorRoles).map((role) => `  --color-${role}: var(--ui-${role});`).join("\n");
   return `${heading}@theme {\n${scale()}\n}\n@theme inline {\n${aliases}\n}\n:root {\n${declarations(colors.light, "ui-")}\n}\n@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {\n${declarations(colors.dark, "ui-")}\n  }\n}\n:root[data-theme=\"dark\"] {\n${declarations(colors.dark, "ui-")}\n}\n`;
 }

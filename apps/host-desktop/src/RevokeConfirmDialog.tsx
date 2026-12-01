@@ -43,7 +43,7 @@ export default function RevokeConfirmDialog({
               {confirm.name}
             </Text>
           )}
-          <p className="text-body text-muted">
+          <p className="text-body text-muted-foreground">
             {confirm.deviceId
               ? t.host.revokeConfirmDesc
               : t.host.revokeConfirmAllDesc}

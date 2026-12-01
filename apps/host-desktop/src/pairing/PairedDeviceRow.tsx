@@ -60,9 +60,9 @@ export default function PairedDeviceRow({
     <li className="flex flex-wrap items-center gap-3 p-4">
       <div className="flex min-w-0 flex-1 items-start gap-3">
         {isComputer ? (
-          <Laptop size={20} className="shrink-0 text-muted" />
+          <Laptop size={20} className="shrink-0 text-muted-foreground" />
         ) : (
-          <Smartphone size={20} className="shrink-0 text-muted" />
+          <Smartphone size={20} className="shrink-0 text-muted-foreground" />
         )}
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

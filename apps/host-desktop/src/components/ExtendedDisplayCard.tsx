@@ -114,7 +114,7 @@ function DisplayModeForm({
         <div className="flex flex-wrap items-end gap-2">
           <label
             htmlFor={`${helpId}-width`}
-            className="flex flex-col gap-1 text-caption text-muted"
+            className="flex flex-col gap-1 text-caption text-muted-foreground"
           >
             {t.host.extDisplayWidth}
             <Field
@@ -132,12 +132,12 @@ function DisplayModeForm({
               className="w-28 tabular-nums"
             />
           </label>
-          <span className="py-3 text-body text-muted" aria-hidden="true">
+          <span className="py-3 text-body text-muted-foreground" aria-hidden="true">
             ×
           </span>
           <label
             htmlFor={`${helpId}-height`}
-            className="flex flex-col gap-1 text-caption text-muted"
+            className="flex flex-col gap-1 text-caption text-muted-foreground"
           >
             {t.host.extDisplayHeight}
             <Field
@@ -157,7 +157,7 @@ function DisplayModeForm({
           </label>
           <label
             htmlFor={`${helpId}-scale`}
-            className="flex flex-col gap-1 text-caption text-muted"
+            className="flex flex-col gap-1 text-caption text-muted-foreground"
           >
             {t.host.extDisplayScale}
             <select

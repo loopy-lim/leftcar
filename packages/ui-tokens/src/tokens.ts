@@ -41,6 +41,7 @@ export const colors = {
     statusWarning: "#D97706",
     statusWarningSubtle: "#FFFBEB",
     statusDanger: "#DC2626",
+    statusDangerInk: "#FFFFFF",
     statusDangerSubtle: "#FEF2F2",
 
     statusDot: "#059669",
@@ -85,6 +86,7 @@ export const colors = {
     statusWarning: "#F59E0B",
     statusWarningSubtle: "rgba(245, 158, 11, 0.14)",
     statusDanger: "#EF4444",
+    statusDangerInk: "#FFFFFF",
     statusDangerSubtle: "rgba(239, 68, 68, 0.15)",
 
     statusDot: "#10B981",

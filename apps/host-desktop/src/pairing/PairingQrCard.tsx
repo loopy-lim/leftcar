@@ -41,7 +41,7 @@ function PairingIdleCard({
       variant="card"
       className="flex flex-col items-center gap-3 py-6 text-center"
     >
-      <Icon size={24} className="text-muted" />
+      <Icon size={24} className="text-muted-foreground" />
       {expired && (
         <Text variant="title">{t.host.pairingExpiredTitle}</Text>
       )}

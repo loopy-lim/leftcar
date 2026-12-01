@@ -43,7 +43,7 @@ function connectionErrorMessage(cause: unknown, t: TranslationSchema): string {
   if (message.includes("persistence")) return t.host.appServiceInitError;
   return t.host.connectionCheckError;
 }
-export function usePairingModel(language: SupportedLanguage) {
+export function usePairingModel(language: SupportedLanguage, startOnOpen = false) {
   const t = getTranslation(language);
 
   const [session, setSession] = useState<ActivePairingSession | null>(null);
@@ -145,12 +145,15 @@ export function usePairingModel(language: SupportedLanguage) {
         await invoke("cancel_pairing", { offerId: view.offer_id });
         return;
       }
+      const createdAt = Date.now();
+      const durationMs = view.expires_in_secs * 1000;
+      setNow(createdAt);
       setSession({
         offerId: view.offer_id,
-        durationMs: view.expires_in_secs * 1000,
+        durationMs,
         qrDataUrl,
         code: view.code,
-        expiresAt: Date.now() + view.expires_in_secs * 1000,
+        expiresAt: createdAt + durationMs,
       });
       refreshDevices();
     } catch (e) {
@@ -366,6 +369,16 @@ export function usePairingModel(language: SupportedLanguage) {
       if (offerId) void invoke("cancel_pairing", { offerId }).catch(() => {});
     };
   }, []);
+
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!startOnOpen || autoStarted.current) return;
+    const start = setTimeout(() => {
+      autoStarted.current = true;
+      void startPairing();
+    }, 0);
+    return () => clearTimeout(start);
+  }, [startOnOpen, startPairing]);
 
   const expired = session !== null && now >= session.expiresAt;
   const remainingMs = session ? Math.max(0, session.expiresAt - now) : 0;
