@@ -2840,10 +2840,16 @@ impl ControlServer {
                 }
                 None => err("unauthorized"),
             },
-            "requestUsb" => match crate::aoap_control::ensure_usb_accessory().await {
-                Ok(()) => ok(json!({ "attached": true })),
-                Err(error) => err(&error),
-            },
+            "requestUsb" => {
+                if self.backend.platform() == "linux" {
+                    err("USB media is unsupported on Linux host")
+                } else {
+                    match crate::aoap_control::ensure_usb_accessory().await {
+                        Ok(()) => ok(json!({ "attached": true })),
+                        Err(error) => err(&error),
+                    }
+                }
+            }
             "createVirtualDisplay" => {
                 if let Err(error) = self.authorize_virtual_display(request_authorization, true) {
                     return err(&error);

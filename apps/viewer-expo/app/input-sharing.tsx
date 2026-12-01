@@ -1,7 +1,9 @@
 import { ScrollView, View } from "react-native";
+import { cn } from "@leftcar/ui-tokens";
 import { useAppLanguage, type TranslationSchema } from "../src/i18n";
 import { kmReasonIssue, type KmNativeStatus } from "../src/km-session";
 import { useKmModel } from "../src/use-km-model";
+import { useIsWideLayout } from "../src/use-wide-layout";
 import { Action, Label, Notice, SafeArea, Surface } from "../src/ui/primitives";
 
 type KmModel = ReturnType<typeof useKmModel>;
@@ -43,10 +45,9 @@ function SharingFailure({ t, model }: KmPanelProps) {
 }
 function SharingStatus({ t, model }: KmPanelProps) {
   return <>
-    <Label variant="title">{t.km.title}</Label>
+    <Label variant="heading" accessibilityLiveRegion="polite">{nativeStateLabel(model.status, t)}</Label>
     <Label tone="muted">{t.km.description}</Label>
     {model.peerHost && <Label variant="code" tone="muted">{model.peerHost}</Label>}
-    <Label accessibilityLiveRegion="polite">{nativeStateLabel(model.status, t)}</Label>
     {!model.available && <Notice tone="error"><Label>{t.km.nativeUnavailable}</Label></Notice>}
     <SharingFailure t={t} model={model} />
   </>;
@@ -84,16 +85,16 @@ function ArrangementControls({ t, model, active }: KmControlsProps) {
     </View>
   </>;
 }
+function inputPermissionsReady(status: KmNativeStatus | null) {
+  return Boolean(status?.shizukuRunning && status.shizukuGranted && status.accessibilityEnabled);
+}
+
 function sessionActionState(model: KmModel, active: boolean) {
   const { status, options, busy, pendingAction } = model;
   const starting = pendingAction !== undefined ? pendingAction === "start" : busy;
   const stopping = pendingAction !== undefined ? pendingAction === "stop" : busy;
-  const permissionReady =
-    Boolean(status?.shizukuRunning) &&
-    Boolean(status?.shizukuGranted) &&
-    Boolean(status?.accessibilityEnabled);
   const startBlocked =
-    !model.available || !permissionReady || !options.macToAndroid || !options.androidToMac;
+    !model.available || !inputPermissionsReady(status) || !options.macToAndroid || !options.androidToMac;
   const isStopMode =
     active || status?.state === "cleanupFailed" || model.error === "stopFailed";
   return { starting, stopping, startBlocked, isStopMode, busy };
@@ -104,7 +105,7 @@ function SessionActions({ t, model, active }: KmControlsProps) {
     sessionActionState(model, active);
   return <>
     {isStopMode ? (
-      <Action label={t.km.stop} onPress={model.stop} busy={stopping} disabled={busy} />
+      <Action variant="danger" label={t.km.stop} onPress={model.stop} busy={stopping} disabled={busy} />
     ) : (
       <Action
         label={starting ? t.km.startCheck : t.km.start}
@@ -139,16 +140,24 @@ function AndroidPermissions({ t, model }: KmPanelProps) {
 export default function InputSharingScreen() {
   const { t } = useAppLanguage();
   const model = useKmModel();
+  const wide = useIsWideLayout();
   const active = !!model.status && ["armed", "macToAndroid", "androidToMac"].includes(model.status.state);
+  const { isStopMode } = sessionActionState(model, active);
+  const permissionsFirst = !wide && !isStopMode && !inputPermissionsReady(model.status);
+  const permissions = <AndroidPermissions t={t} model={model} />;
   return <SafeArea className="flex-1 bg-canvas" edges={["left", "right", "bottom"]}>
-    <ScrollView contentContainerClassName="mx-auto w-full max-w-2xl gap-4 px-5 py-4">
-      <Surface className="gap-3">
-        <SharingStatus t={t} model={model} />
-        <DirectionConsent t={t} model={model} active={active} />
-        <ArrangementControls t={t} model={model} active={active} />
-        <SessionActions t={t} model={model} active={active} />
-      </Surface>
-      <AndroidPermissions t={t} model={model} />
+    <ScrollView contentContainerClassName="mx-auto w-full max-w-4xl gap-3 px-4 py-3">
+      <View className="gap-3"><SharingStatus t={t} model={model} /></View>
+      {isStopMode && <SessionActions t={t} model={model} active={active} />}
+      {permissionsFirst && permissions}
+      <View className={cn("gap-3 border-t border-outline pt-3", wide && "flex-row items-start")}>
+        <Surface className={cn("min-w-0 gap-3", wide && "flex-1")}>
+          <DirectionConsent t={t} model={model} active={active} />
+          <ArrangementControls t={t} model={model} active={active} />
+          {!isStopMode && <SessionActions t={t} model={model} active={active} />}
+        </Surface>
+        {!permissionsFirst && <View className={cn(wide && "w-72 shrink-0 border-l border-outline pl-5")}>{permissions}</View>}
+      </View>
     </ScrollView>
   </SafeArea>;
 }

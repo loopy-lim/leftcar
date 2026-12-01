@@ -49,7 +49,7 @@ class StreamHudAccessibilityTest {
         }
     }
 
-    @Test fun `locked input exposes a named native click action with a 44dp target`() {
+    @Test fun `locked input exposes a named native click action with a 48dp target`() {
         val controller = Robolectric.buildActivity(Activity::class.java).setup()
         val activity = controller.get()
         var requests = 0
@@ -63,7 +63,7 @@ class StreamHudAccessibilityTest {
         shadowOf(Looper.getMainLooper()).idle()
         ReflectionHelpers.callInstanceMethod<Void>(hud, "updateInput", from(Int::class.javaPrimitiveType!!, 0))
         val badge = ReflectionHelpers.getField<View>(hud, "inputView")
-        val help = (controls.getChildAt(0) as LinearLayout).getChildAt(0) as ImageButton
+        val help = (controls.getChildAt(0) as StreamControlPill).getChildAt(0) as ImageButton
         assertEquals(0, helpOpened)
         assertEquals(ViewerStrings.gestureHelpDescription, help.contentDescription)
         help.performClick()
@@ -75,7 +75,7 @@ class StreamHudAccessibilityTest {
         assertEquals("android.widget.Button", node.className.toString())
         assertTrue(node.isClickable)
         assertTrue(node.contentDescription.toString().contains("허용 요청"))
-        assertTrue(badge.minimumHeight / activity.resources.displayMetrics.density >= 44f)
+        assertTrue(badge.minimumHeight / activity.resources.displayMetrics.density >= 48f)
         assertTrue(badge.performClick())
         assertEquals(1, requests)
         badge.performClick()
@@ -94,6 +94,40 @@ class StreamHudAccessibilityTest {
         assertEquals(ViewerStrings.inputLockedBanner, badge.contentDescription)
         hud.stop()
         controller.destroy()
+    }
+
+    @Test fun `optional FPS lives in the centered rail and follows the current control host`() {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val activity = controller.get()
+        val hud = StreamHudController(activity, "fps-rail", 60, true, {}, onCloseWindow = {})
+        try {
+            val host = FrameLayout(activity)
+            hud.attachInputControls(host)
+            hud.show()
+            shadowOf(Looper.getMainLooper()).idle()
+            val pill = host.getChildAt(0) as StreamControlPill
+            val fps = (0 until pill.childCount).map(pill::getChildAt).filterIsInstance<StreamFpsLabel>().single()
+            assertFalse(fps.isClickable)
+            assertFalse(fps.isFocusable)
+            assertTrue(fps.textSize / activity.resources.displayMetrics.scaledDensity >= 13f)
+            assertEquals(android.view.Gravity.CENTER_HORIZONTAL, (pill.layoutParams as FrameLayout.LayoutParams).gravity)
+            val replacement = FrameLayout(activity)
+            hud.attachInputControls(replacement)
+            assertSame(replacement.getChildAt(0), fps.parent)
+            assertEquals(0, host.childCount)
+            val width = View.MeasureSpec.makeMeasureSpec(160, View.MeasureSpec.AT_MOST)
+            val height = View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.AT_MOST)
+            val wrapped = replacement.getChildAt(0) as StreamControlPill
+            wrapped.measure(width, height)
+            wrapped.layout(0, 0, wrapped.measuredWidth, wrapped.measuredHeight)
+            for (i in 0 until wrapped.childCount) {
+                val child = wrapped.getChildAt(i)
+                assertTrue(child.left >= 0 && child.right <= wrapped.width && child.bottom <= wrapped.height)
+            }
+        } finally {
+            hud.stop()
+            controller.destroy()
+        }
     }
 
     @Test fun `native input and diagnostics keep a readable minimum text size`() {

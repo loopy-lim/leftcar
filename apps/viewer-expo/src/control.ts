@@ -19,6 +19,7 @@ import type { EncoderExperimentId } from "./encoder-experiment";
 import { currentTranslation } from "./language-store";
 import { LocalizedError } from "./localized-error";
 import { DEFAULT_CONTROL_PORT } from "./defaults";
+import { isRelayAddress } from "./relay-address";
 
 // Bound retained response text even when a peer never sends a newline. The
 // command budget accommodates the Host's sealed 8 MiB clipboard envelope.
@@ -380,6 +381,167 @@ export function connect(
   tokenProvider?: TokenProvider,
   options?: ConnectOptions,
 ): Promise<ControlClient> {
+  return connectVia(
+    (handlers) => {
+      const socket = TcpSocket.createConnection({ host, port }, handlers.onConnect);
+      return {
+        write: (data, _encoding, cb) => socket.write(data, "utf8", cb),
+        destroy: () => socket.destroy(),
+        on: (event, listener) => {
+          socket.on(event, listener as never);
+        },
+        get remoteAddress() {
+          return socket.remoteAddress;
+        },
+      };
+    },
+    {
+      label: `${host}:${port}`,
+      secure: !isLoopbackHost(host),
+      timeoutMs,
+      tokenProvider,
+      options,
+    },
+  );
+}
+
+/**
+ * 릴레이 제어 전송: 뷰어는 워커의 /v1/relay/<hostId> 웹소켓을 열고, 첫 텍스트
+ * 프레임(ready/error)을 소진한 뒤 도착하는 바이너리 프레임을 TCP 청크처럼
+ * 올려준다. 봉인 라인의 줄 버퍼링은 전송 계층을 모르고 그대로 재사용된다.
+ */
+function openRelaySocket(address: string): SocketOpener {
+  return (handlers) => {
+    const textEncoder = new TextEncoder();
+    let preludePending = true;
+    const dataListeners: Array<(chunk: string | Uint8Array) => void> = [];
+    const errorListeners: Array<(error: unknown) => void> = [];
+    const closeListeners: Array<() => void> = [];
+    const emitError = (error: unknown) => {
+      for (const listener of [...errorListeners]) listener(error);
+    };
+    const ws = new WebSocket(address.trim());
+    ws.binaryType = "arraybuffer";
+    ws.onmessage = (event: WebSocketMessageEvent) => {
+      const payload = event.data;
+      if (typeof payload === "string") {
+        if (!preludePending) {
+          emitError(new ControlRequestError("unexpected relay control frame", "transport"));
+          return;
+        }
+        preludePending = false;
+        let type = "malformed";
+        let code: unknown = undefined;
+        try {
+          const parsed = JSON.parse(payload) as { type?: unknown; code?: unknown };
+          if (typeof parsed.type === "string") type = parsed.type;
+          code = parsed.code;
+        } catch {
+          // 형식이 아니면 malformed 그대로
+        }
+        if (type !== "ready") {
+          emitError(
+            new ControlRequestError(
+              code === "host_offline" ? "relay host is offline" : "relay connection failed",
+              "transport",
+            ),
+          );
+          try {
+            ws.close();
+          } catch {
+            // 이미 닫힌 소켓
+          }
+          return;
+        }
+        handlers.onConnect();
+        return;
+      }
+      if (preludePending) {
+        emitError(new ControlRequestError("relay connection failed", "transport"));
+        return;
+      }
+      const chunk = payload instanceof ArrayBuffer ? new Uint8Array(payload) : payload;
+      for (const listener of [...dataListeners]) listener(chunk);
+    };
+    ws.onerror = () => {
+      emitError(new ControlRequestError("relay websocket error", "transport"));
+    };
+    ws.onclose = () => {
+      for (const listener of [...closeListeners]) listener();
+    };
+    return {
+      write: (data, _encoding, cb) => {
+        try {
+          ws.send(textEncoder.encode(data));
+          cb?.();
+        } catch (error) {
+          cb?.(error);
+        }
+      },
+      destroy: () => {
+        try {
+          ws.close();
+        } catch {
+          // 이미 닫힌 소켓
+        }
+      },
+      on: (event, listener) => {
+        if (event === "data") dataListeners.push(listener as (chunk: string | Uint8Array) => void);
+        else if (event === "error") errorListeners.push(listener as (error: unknown) => void);
+        else closeListeners.push(listener as () => void);
+      },
+      get remoteAddress() {
+        return address;
+      },
+    };
+  };
+}
+
+export function connectRelay(
+  address: string,
+  timeoutMs = 8000,
+  tokenProvider?: TokenProvider,
+  options?: ConnectOptions,
+): Promise<ControlClient> {
+  return connectVia(openRelaySocket(address), {
+    label: address.trim(),
+    secure: true,
+    timeoutMs,
+    tokenProvider,
+    options,
+  });
+}
+
+
+interface SocketHandlers {
+  onConnect(): void;
+}
+
+interface ControlSocketHandle {
+  write(data: string, encoding?: string, cb?: (error?: unknown) => void): void;
+  destroy(): void;
+  on(
+    event: "data",
+    listener: (chunk: string | Uint8Array) => void,
+  ): unknown;
+  on(event: "error", listener: (error: unknown) => void): unknown;
+  on(event: "close", listener: () => void): unknown;
+  readonly remoteAddress?: string | null;
+}
+
+type SocketOpener = (handlers: SocketHandlers) => ControlSocketHandle;
+
+function connectVia(
+  opener: SocketOpener,
+  config: {
+    label: string;
+    secure: boolean;
+    timeoutMs: number;
+    tokenProvider?: TokenProvider;
+    options?: ConnectOptions;
+  },
+): Promise<ControlClient> {
+  const { label, secure, timeoutMs, tokenProvider, options } = config;
   return new Promise((resolve, reject) => {
     let settled = false;
     const pending = new Map<
@@ -402,8 +564,6 @@ export function connect(
     // SecureStore/JS turn. Opening a native viewer activity can pause React Native
     // immediately after the call site.
     let cachedToken: string | null | undefined;
-    // 루프백이 아닌 피어는 secure-channel 핸드셰이크가 필수다.
-    const secure = !isLoopbackHost(host);
     let mode: "handshake" | "plain" | "sealed" = secure ? "handshake" : "plain";
     let tx: StreamSealer | null = null;
     let rx: StreamSealer | null = null;
@@ -433,25 +593,27 @@ export function connect(
       socket.destroy();
     };
 
-    const socket = TcpSocket.createConnection({ host, port }, () => {
-      if (settled) return;
-      if (!secure) {
-        settled = true;
-        resolve(makeClient());
-        return;
-      }
-      try {
-        const handshake = createClientHello();
-        helloSecret = handshake.secret;
-        hello = handshake.hello;
-        socket.write(`${encodeClientHello(handshake.hello)}\n`, "utf8", (writeError) => {
-          if (writeError) fail(`secure handshake write error: ${formatErrorMessage(writeError)}`);
-        });
-      } catch (e) {
-        // 네이티브 콜백 안의 동기 예외는 앱 전체를 강제종료시킨다 — 반드시
-        // connect() 프로미스의 rejection으로 바꾼다.
-        fail(`secure handshake failed: ${formatErrorMessage(e)}`);
-      }
+    const socket = opener({
+      onConnect: () => {
+        if (settled) return;
+        if (!secure) {
+          settled = true;
+          resolve(makeClient());
+          return;
+        }
+        try {
+          const handshake = createClientHello();
+          helloSecret = handshake.secret;
+          hello = handshake.hello;
+          socket.write(`${encodeClientHello(handshake.hello)}\n`, "utf8", (writeError) => {
+            if (writeError) fail(`secure handshake write error: ${formatErrorMessage(writeError)}`);
+          });
+        } catch (e) {
+          // 네이티브 콜백 안의 동기 예외는 앱 전체를 강제종료시킨다 — 반드시
+          // connect() 프로미스의 rejection으로 바꾼다.
+          fail(`secure handshake failed: ${formatErrorMessage(e)}`);
+        }
+      },
     });
 
     // 연결 종료 통지: 소켓이 어떤 이유로든 닫히면(오류·상대 종료·close())
@@ -564,7 +726,7 @@ export function connect(
         socket.destroy();
       },
       hostKey: clientHostKey,
-      remoteAddress: socket.remoteAddress,
+      remoteAddress: socket.remoteAddress ?? undefined,
     });
 
     /** 한 줄의 평문 JSON을 응답 매칭으로 처리한다. */
@@ -665,9 +827,9 @@ export function connect(
       }
     };
 
-    socket.on("data", (data) => {
+    socket.on("data", (data: string | Uint8Array) => {
       if (terminalError) return;
-      const chunk = typeof data === "string" ? data : data.toString("utf8");
+      const chunk = typeof data === "string" ? data : textDecoder.decode(data);
       let start = 0;
       while (start < chunk.length && !terminalError) {
         // Scan only new text, not the growing partial line on every packet.
@@ -687,8 +849,11 @@ export function connect(
     });
 
     socket.on("error", (err: unknown) => {
-      const msg = formatErrorMessage(err);
-      const e = new ControlRequestError(`control connection error: ${msg}`, "transport");
+      // 하위 계층이 이미 분류한 오류는 문구를 그대로 보존한다.
+      const e =
+        err instanceof ControlRequestError
+          ? err
+          : new ControlRequestError(`control connection error: ${formatErrorMessage(err)}`, "transport");
       terminalError = e;
       if (!settled) {
         settled = true;
@@ -725,7 +890,7 @@ export function connect(
       if (!settled) {
         settled = true;
         socket.destroy();
-        reject(new ControlRequestError(`connect timeout to ${host}:${port}`, "timeout"));
+        reject(new ControlRequestError(`connect timeout to ${label}`, "timeout"));
       }
     }, timeoutMs);
   });

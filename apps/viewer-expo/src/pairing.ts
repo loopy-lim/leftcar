@@ -1,6 +1,7 @@
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
-import { connect, ControlRequestError } from "./control";
+import { connect, connectRelay, ControlRequestError } from "./control";
+import { isRelayAddress } from "./relay-address";
 import {
   getPinnedHostKey,
   getStoredPinnedHostKey,
@@ -11,6 +12,12 @@ import { DEFAULT_CONTROL_PORT } from "./defaults";
 import { LocalizedError } from "./localized-error";
 import { currentTranslation } from "./language-store";
 import { RECENT_HOSTS_KEY } from "./recent-hosts";
+import {
+  getRelayPinnedHostKey,
+  rememberRelayPinnedHostKey,
+  relayEndpointHostId,
+  setRelayToken,
+} from "./relay";
 
 /**
  * Host pairing: connect to the selected Host endpoint, submit the six-digit
@@ -164,6 +171,8 @@ export function isTrustedHost(host: string): boolean {
 export function parseHostEndpoint(endpoint: string): HostEndpoint | null {
   const trimmed = endpoint.trim();
   if (!trimmed) return null;
+  // 릴레이 주소는 통째로 호스트로 쓴다 — 포트는 URL 스킴이 정한다.
+  if (isRelayAddress(trimmed)) return { host: trimmed, port: 443 };
 
   const separator = trimmed.lastIndexOf(":");
   if (separator < 0) {
@@ -186,7 +195,7 @@ export function parseHostEndpoint(endpoint: string): HostEndpoint | null {
 }
 
 export function formatHostEndpoint(host: string, port: number): string {
-  return `${host}:${port}`;
+  return isRelayAddress(host) ? host : `${host}:${port}`;
 }
 
 /** Prefer the endpoint explicitly selected for this pairing attempt. */
@@ -492,6 +501,58 @@ export async function pairWithHostByCode(
 }
 
 /**
+ * 릴레이 경로의 코드 페어링 — 같은 "pair" 명령을 wss 전송 위에서 보내고,
+ * 발급 토큰을 릴레이 호스트 ID 아래 저장한다. 핀은 첫 핸드셰이크의 키(TOFU).
+ */
+async function pairRelayAndStore(
+  address: string,
+  code: string,
+  args: (
+    pairingCode: string,
+    deviceId: string,
+    deviceName: string,
+  ) => Record<string, unknown>,
+  options?: {
+    attempt?: PairingAttempt;
+    signal?: AbortSignal;
+  },
+): Promise<string> {
+  const pairingCode = code.trim().replace(/\s+/g, "");
+  if (!PAIRING_CODE_PATTERN.test(pairingCode)) {
+    throw new LocalizedError("errPairingCodeInvalid");
+  }
+  const signal = options?.attempt?.signal ?? options?.signal;
+  throwIfAborted(signal);
+  const hostId = relayEndpointHostId(address);
+  const pinnedHostKey = await getRelayPinnedHostKey(hostId);
+  throwIfAborted(signal);
+  const client = await connectRelay(address, 8000, undefined, {
+    pinnedHostKey,
+  });
+  try {
+    throwIfAborted(signal);
+    const deviceId = await getDeviceId();
+    throwIfAborted(signal);
+    const { token } = await client.request<{ token: string }>(
+      "pair",
+      args(pairingCode, deviceId, deviceName()),
+    );
+    throwIfAborted(signal);
+    if (!TOKEN_PATTERN.test(token)) {
+      throw new LocalizedError("errPairingResponseInvalid");
+    }
+    await setRelayToken(hostId, token);
+    if (client.hostKey) {
+      await rememberRelayPinnedHostKey(hostId, client.hostKey);
+    }
+    return token;
+  } finally {
+    // 페어링 연결은 일회용이다 — 토큰은 저장소를 통해 본 세션으로 간다.
+    client.close();
+  }
+}
+
+/**
  * Shared pairing tail: connect, request, validate, persist, release. A
  * failure must NOT clear the stored token: the token belongs to whichever
  * host issued it, and a failed attempt against another host (typo'd code,
@@ -513,6 +574,9 @@ async function pairAndStore(
     signal?: AbortSignal;
   },
 ): Promise<string> {
+  if (isRelayAddress(host)) {
+    return pairRelayAndStore(host, code, args, options);
+  }
   if (!isTrustedHost(host)) {
     throw new LocalizedError("trustedHostError");
   }

@@ -28,10 +28,23 @@ const assert = require('node:assert/strict');
     await page.evaluate(() => window.settle('list_paired_device_state', { revision: 0, devices: [] }));
     await page.getByRole('button', { name: /Generate Pairing Code/ }).click();
     const pairing = page.getByRole('dialog', { name: 'Generate Pairing Code', exact: true });
-    await pairing.getByRole('button', { name: /Generate Pairing Code/ }).click();
+    await pairing.waitFor();
+    await page.waitForFunction(() => pendingCount('begin_pairing') === 1);
     await page.evaluate(() => window.settle('begin_pairing', { offer_id: 'csp-fixture-offer', qr_payload: 'leftcar://pair?fixture=1', code: '123456', expires_in_secs: 120 }));
     await pairing.getByRole('img').waitFor();
     assert.equal(await pairing.getByRole('img').evaluate(img => img.naturalWidth > 0 && img.src.startsWith('data:image/')), true, 'local pairing QR data image must remain usable');
-    console.log('PASS Host CSP allows local React UI and pairing QR while blocking injected scripts and remote connections');
+    assert.equal(await pairing.getByText(/Remaining time.*02:0[1-9]/i).count(), 0);
+    await page.evaluate(() => {
+      while (pendingCount('get_lan_ip')) settle('get_lan_ip', '192.168.0.42');
+      while (pendingCount('get_control_port')) settle('get_control_port', 7777);
+    });
+    const address = pairing.getByText('Computer Address:', { exact: true });
+    await address.click();
+    await pairing.getByText('192.168.0.42:7777', { exact: true }).waitFor();
+    await pairing.getByRole('button', { name: 'Copy Address', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await pairing.waitFor({ state: 'detached' });
+    await page.waitForFunction(() => pendingCount('cancel_pairing') === 1);
+    console.log('PASS Host CSP allows a one-click local QR, cancels it on close and blocks untrusted scripts and connections');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

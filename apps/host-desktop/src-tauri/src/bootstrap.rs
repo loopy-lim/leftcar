@@ -7,6 +7,7 @@
 //! 오류 처리만 호출자가 갈라 쓴다 — Tauri 앱은 대화상자+종료
 //! (`fatal_startup_error`), 사이드카는 표준 오류+종료.
 
+#[cfg(not(target_os = "linux"))]
 use crate::aoap_control;
 use crate::audit;
 use crate::backend::SharedBackend;
@@ -148,7 +149,10 @@ pub fn start_host_services() -> Result<HostServices, String> {
     );
     // AOAP devices re-enumerate after the accessory handshake. Keep discovery
     // independent from the window lifecycle so a cable connection is available
-    // before the viewer asks for its first USB stream.
+    // before the viewer asks for its first USB stream. Linux v1 only supports
+    // Wi-Fi UDP media, so skip the AOAP USB watcher on Linux to avoid claiming or
+    // resetting USB/ADB interfaces.
+    #[cfg(not(target_os = "linux"))]
     aoap_control::start_usb_watcher(server.clone());
     // Advertise independently from the window lifecycle so a viewer can
     // connect while UI initialization is still in progress.
@@ -257,16 +261,19 @@ fn start_control_server(
         .expect("control server thread");
 }
 
-/// Register `_leftcar._tcp.local.` with the listener's actual control port.
-/// The ServiceDaemon is leaked on purpose — it must outlive the app setup.
+/// Register `_leftcar._tcp.local.` with a per-host instance name so multiple
+/// Leftcar hosts on the same LAN do not collide. The ServiceDaemon is leaked on
+/// purpose — it must outlive the app setup.
 fn advertise_mdns(port: u16) -> Result<(), String> {
     use std::collections::HashMap;
     let daemon = mdns_sd::ServiceDaemon::new().map_err(|e| format!("mdns daemon: {e:?}"))?;
     let ip = local_lan_ip().ok_or("no LAN interface found")?;
+    let instance = mdns_instance_name();
+    let host_name = format!("{instance}.local.");
     let info = mdns_sd::ServiceInfo::new(
         "_leftcar._tcp.local.",
-        "leftcar-host",
-        "leftcar-host.local.",
+        &instance,
+        &host_name,
         &ip,
         port,
         // Android's NSD resolver rejects an empty TXT property set on some
@@ -278,9 +285,62 @@ fn advertise_mdns(port: u16) -> Result<(), String> {
     daemon
         .register(info)
         .map_err(|e| format!("mdns register: {e:?}"))?;
-    println!("mDNS: leftcar-host._leftcar._tcp.local. at {ip}:{port}");
+    println!("mDNS: {instance}._leftcar._tcp.local. at {ip}:{port}");
     std::mem::forget(daemon);
     Ok(())
+}
+
+fn machine_hostname() -> Option<String> {
+    #[cfg(unix)]
+    {
+        let mut buf = [0 as libc::c_char; 256];
+        // SAFETY: `buf` is a fixed-size stack buffer and nul-termination is forced below.
+        if unsafe { libc::gethostname(buf.as_mut_ptr(), buf.len()) } == 0 {
+            buf[buf.len() - 1] = 0;
+            // SAFETY: nul-terminated above.
+            let cstr = unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) };
+            return cstr.to_str().ok().map(str::trim).map(str::to_owned);
+        }
+        None
+    }
+    #[cfg(windows)]
+    {
+        std::env::var("COMPUTERNAME").ok()
+    }
+}
+
+fn sanitize_mdns_label(raw: &str) -> String {
+    let short = raw.trim().split('.').next().unwrap_or("");
+    let mut collapsed = String::with_capacity(short.len().min(48));
+    let mut prev_hyphen = false;
+    for ch in short.chars() {
+        let mapped = if ch.is_ascii_alphanumeric() {
+            prev_hyphen = false;
+            ch.to_ascii_lowercase()
+        } else {
+            if collapsed.is_empty() || prev_hyphen {
+                continue;
+            }
+            prev_hyphen = true;
+            '-'
+        };
+        collapsed.push(mapped);
+        if collapsed.len() >= 48 {
+            break;
+        }
+    }
+    let clean = collapsed.trim_end_matches('-');
+    if clean.is_empty() || clean == "localhost" {
+        "leftcar-host".to_string()
+    } else {
+        clean.to_string()
+    }
+}
+
+fn mdns_instance_name() -> String {
+    machine_hostname()
+        .map(|name| sanitize_mdns_label(&name))
+        .unwrap_or_else(|| "leftcar-host".to_string())
 }
 
 /// Best-effort local interface address (UDP connect trick — no packets sent).
@@ -375,5 +435,23 @@ pub fn run_exit_shutdown(
                 }),
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize_mdns_label;
+
+    #[test]
+    fn sanitize_mdns_label_normalizes_hostnames_and_rejects_empty() {
+        assert_eq!(sanitize_mdns_label("loopy-desktop"), "loopy-desktop");
+        assert_eq!(
+            sanitize_mdns_label("Loopy's MacBook Pro.local"),
+            "loopy-s-macbook-pro"
+        );
+        assert_eq!(sanitize_mdns_label("localhost"), "leftcar-host");
+        assert_eq!(sanitize_mdns_label("   "), "leftcar-host");
+        let long = "a".repeat(60);
+        assert_eq!(sanitize_mdns_label(&long).len(), 48);
     }
 }

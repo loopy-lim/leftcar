@@ -1510,6 +1510,7 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
             android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
         )
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = handleStreamBack()
         })

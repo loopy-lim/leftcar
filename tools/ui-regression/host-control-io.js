@@ -1,4 +1,7 @@
 export const transport = { attempts: [], clients: [], catalogs: [], statuses: [] };
+export function connectRelay(address) {
+  return connect(address, 7777);
+}
 export function connect(host, port) {
   return new Promise((resolve, reject) => {
     // ControlClient 계약(control.ts): close()는 오류·상대 종료와 마찬가지로

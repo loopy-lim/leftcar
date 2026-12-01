@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { NativeModules } from "react-native";
+import { MonitorPlay } from "lucide-react-native";
 import { router } from "expo-router";
 import type { StreamLauncher } from "../launch-stream";
 import {
@@ -43,6 +44,7 @@ async function localViewerAddresses(): Promise<string[]> {
 export interface RecentHostQuickConnectProps {
   signal: AbortSignal | undefined;
   item: RecentHostItem;
+  addressLabel?: string;
   primary: boolean;
   disabled: boolean;
   onBegin: (signal: AbortSignal) => boolean;
@@ -53,6 +55,7 @@ export interface RecentHostQuickConnectProps {
 export function RecentHostQuickConnect({
   signal,
   item,
+  addressLabel,
   primary,
   disabled,
   onBegin,
@@ -120,13 +123,14 @@ export function RecentHostQuickConnect({
 
   return (
     <Action
+      icon={MonitorPlay}
       variant={primary ? "primary" : "secondary"}
       size="compact"
       onPress={() => void handleConnect()}
       disabled={disabled || connecting}
       accessibilityState={{ busy: connecting }}
       label={t.viewer.btnOpenScreen}
-      accessibilityLabel={`${t.viewer.btnOpenScreen}: ${item.name || item.host}`}
+      accessibilityLabel={`${t.viewer.btnOpenScreen}: ${item.name || item.host}${addressLabel ? `, ${addressLabel}` : ""}`}
     />
   );
 }

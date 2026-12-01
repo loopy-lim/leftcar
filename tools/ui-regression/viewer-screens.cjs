@@ -31,11 +31,37 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       assert.equal(await page.getByRole('button', { name: /^(Open|열기):/ }).count(), 1);
       await bounds(page);
       if (theme === "dark" && language === "ko") await page.screenshot({ path: `${process.env.UI_TEST_DIR || "/tmp/leftcar-task4-ui"}/viewer-catalog.png` });
+      const openDisplay = page.getByRole('button', { name: /^(Open|열기):/ });
+      const files = page.getByRole('button', { name: getTranslation(language).viewer.sectionFileTransfer, exact: true });
+      assert.equal(await openDisplay.locator('svg').count(), 1);
+      await page.setViewportSize({width:768,height:900});
+      const openLabel = await openDisplay.getAttribute('aria-label');
+      await page.waitForFunction(label => [...document.querySelectorAll('button[aria-label]')]
+        .some(button => button.getAttribute('aria-label') === label && button.getBoundingClientRect().width < 170), openLabel);
       await page.setViewportSize({width:1024,height:600}); await bounds(page);
+      assert.ok((await files.boundingBox()).x > (await openDisplay.boundingBox()).x, 'tablet tools are in a separate column');
       await settings.click();
       const sheet = page.getByRole('dialog'); await sheet.waitFor();
-      assert.equal(await sheet.getByRole('button', { name: getTranslation(language).viewer.qualityAutoLabel, exact: true }).count(), 1);
+      const t = getTranslation(language);
+      const quality = sheet.getByRole('button', { name: `${t.viewer.qualitySettings}: ${t.viewer.qualityAutoLabel}`, exact: true });
+      const auto = sheet.getByRole('button', { name: t.viewer.qualityAutoLabel, exact: true, pressed: true });
+      assert.equal(await quality.getAttribute('aria-expanded'), 'false');
+      assert.equal(await auto.count(), 0);
+      await quality.click();
+      assert.equal(await auto.count(), 1);
+      assert.equal(await sheet.getByRole('button', { name: language === 'en' ? 'English' : '한국어', exact: true, pressed: true }).count(), 1);
+      const otherLanguage = language === 'en' ? '한국어' : 'English';
+      const changeLanguage = sheet.getByRole('button', { name: otherLanguage, exact: true, pressed: false });
+      await changeLanguage.waitFor();
+      const audio = sheet.getByRole('switch', { name: t.viewer.audioToggleLabel, exact: true });
+      await audio.waitFor();
+      const hintId = await audio.getAttribute('aria-describedby');
+      assert.ok(hintId, 'switch describes what the setting changes');
+      assert.equal(await page.evaluate(id => document.getElementById(id)?.textContent, hintId), t.viewer.audioToggleHint);
       await bounds(page);
+      await changeLanguage.press('Enter');
+      await sheet.getByRole('button', { name: otherLanguage, exact: true, pressed: true }).waitFor();
+      await sheet.getByRole('button', { name: getTranslation(language === 'en' ? 'ko' : 'en').viewer.qualityAutoLabel, exact: true }).waitFor();
     });
     await test('actual Settings sheet shows a native failure and retries the same audio intent', {}, async page => {
       await open(page, 'viewer-screens.html');
@@ -62,9 +88,15 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       await page.addInitScript(() => { window.__viewerSearchParams = { endpoint: '192.168.0.42:7777' }; window.__viewerStoredValues = { 'leftcar.language': 'en' }; window.__viewerClipboard = 'only 12'; });
       await open(page, 'camera.html');
       const input = page.getByRole('textbox', { name: 'Enter 6-Digit Pairing Code', exact: true });
-      await input.waitFor(); await input.focus(); await input.fill('ab12-34');
+      await input.waitFor(); await input.click();
+      assert.equal(await input.evaluate(node => node === document.activeElement), true);
+      await input.fill('ab12-34');
       assert.equal(await input.inputValue(), '1234');
       assert.equal(await input.getAttribute('inputmode'), 'numeric');
+      assert.equal(await input.getAttribute('autocomplete'), 'one-time-code');
+      assert.equal(await input.evaluate(node => node.closest('button') === null), true);
+      const descriptionId = await input.getAttribute('aria-describedby');
+      assert.equal(await page.evaluate(id => document.getElementById(id)?.textContent, descriptionId), getTranslation('en').viewer.pinDesc);
       await bounds(page);
       await page.getByRole('button', { name: 'Paste connection code', exact: true }).click();
       await page.getByRole('alert').waitFor();
@@ -74,13 +106,29 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       await page.evaluate(() => window.cameraIo.focus());
       await input.waitFor(); assert.equal(await input.inputValue(), '1234');
     });
+    await test('actual PIN typing supersedes a pending clipboard read', {}, async page => {
+      await page.addInitScript(() => { window.__viewerSearchParams = { endpoint: '192.168.0.42:7777' }; window.__viewerStoredValues = { 'leftcar.language': 'en' }; });
+      await open(page, 'camera.html');
+      const input = page.getByRole('textbox', { name: getTranslation('en').viewer.pinTitle, exact: true });
+      await input.waitFor();
+      await page.evaluate(() => { pinClipboardIo.deferClipboard = true; });
+      await page.getByRole('button', { name: getTranslation('en').viewer.pinPaste, exact: true }).click();
+      await page.waitForFunction(() => pinClipboardIo.clipboardReads.length === 1);
+      await input.fill('42');
+      await page.evaluate(async () => {
+        pinClipboardIo.clipboardReads[0]('123-456');
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      assert.equal(await input.inputValue(), '42');
+      assert.equal(await input.isEnabled(), true);
+    });
     await test('actual QR camera releases on blur and mode change', {}, async page => {
       await open(page, 'camera.html'); await page.waitForFunction(() => window.cameraIo?.setPermission);
       await page.evaluate(() => window.cameraIo.setPermission({ granted: true, canAskAgain: true }));
       await page.getByTestId('live-camera').waitFor();
       await page.evaluate(() => window.cameraIo.blur()); await page.getByTestId('live-camera').waitFor({ state: 'detached' });
       await page.evaluate(() => window.cameraIo.focus()); await page.getByTestId('live-camera').waitFor();
-      await page.getByRole('tab', { name: 'Enter Pairing Code' }).click(); await page.getByTestId('live-camera').waitFor({ state: 'detached' });
+      await page.getByRole('tab', { name: getTranslation('en').viewer.tabPin }).click(); await page.getByTestId('live-camera').waitFor({ state: 'detached' });
       await page.evaluate(() => window.mountCamera(false)); await page.waitForFunction(()=>window.cameraIo.listeners.size===0); assert.equal(await page.evaluate(() => window.cameraIo.listeners.size), 0);
     });
     await test('actual pending file picker cannot send to another Host', {}, async page => {
@@ -122,6 +170,68 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       await page.setViewportSize({ width: 360, height: 640 });
       await bounds(page);
     });
+    await test('actual Host distinguishes saved computers with the same name', {}, async page => {
+      const t = getTranslation('en');
+      const hosts = ['192.168.0.42', '192.168.0.43'];
+      await page.addInitScript(hosts => {
+        window.__viewerStoredValues = {
+          'leftcar.language': 'en',
+          'leftcar.recent_hosts': JSON.stringify(hosts.map(host => ({ host, port: 7777, name: 'Desk', lastConnected: Date.now() }))),
+        };
+      }, hosts);
+      await open(page, 'host.html');
+      for (const host of hosts) {
+        await page.getByText(`${host}:7777`, { exact: true }).waitFor();
+        await page.getByRole('button', { name: `${t.viewer.deleteHost}: Desk, ${host}:7777`, exact: true }).waitFor();
+      }
+    });
+    await test('actual Catalog keeps the identity of the connected computer', {}, async page => {
+      await page.addInitScript(() => {
+        window.__viewerStoredValues = {
+          'leftcar.language': 'en',
+          'leftcar.recent_hosts': JSON.stringify([{ host: 'workstation.local', aliases: ['192.168.0.42'], port: 7777, name: 'Studio Mac', lastConnected: Date.now() }]),
+        };
+      });
+      await open(page, 'viewer-screens.html');
+      await page.getByText(getTranslation('en').viewer.connectedBadge, { exact: true }).waitFor();
+      await page.getByText('Studio Mac', { exact: true }).waitFor();
+    });
+    await test('actual Catalog prefers the connected address over a conflicting saved alias', {}, async page => {
+      await page.addInitScript(() => {
+        window.__viewerStoredValues = {
+          'leftcar.language': 'en',
+          'leftcar.recent_hosts': JSON.stringify([
+            { host: '192.168.0.43', aliases: ['192.168.0.42'], port: 7777, name: 'Office PC', lastConnected: 2 },
+            { host: '192.168.0.42', port: 7777, name: 'Studio Mac', lastConnected: 1 },
+          ]),
+        };
+      });
+      await open(page, 'viewer-screens.html');
+      await page.getByText('Studio Mac', { exact: true }).waitFor();
+      assert.equal(await page.getByText('Office PC', { exact: true }).count(), 0);
+    });
+    await test('actual resolution presets expose pixel dimensions and update the active selection', {}, async page => {
+      const t = getTranslation('en');
+      await page.addInitScript(() => { window.__viewerStoredValues = { 'leftcar.language': 'en' }; });
+      await open(page, 'viewer-screens.html');
+      await page.getByRole('button', { name: /^Open:/ }).click();
+      await page.waitForFunction(() => viewerIo.preparations.length === 1);
+      await page.evaluate(() => viewerIo.preparations[0].resolve());
+      await page.waitForFunction(() => viewerIo.opened.length === 1);
+      await page.evaluate(() => viewerIo.opened[0].resolve('fixture-native'));
+      await page.getByRole('button', { name: t.viewer.changeResolution, exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      const preset = dialog.getByRole('button', { name: '4K', exact: true });
+      await preset.waitFor();
+      const cdp = await page.context().newCDPSession(page);
+      const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+      const node = nodes.find(node => node.role?.value === 'button' && node.name?.value === '4K');
+      assert.equal(node?.description?.value, '3840 × 2160');
+      await preset.press('Enter');
+      assert.equal(await preset.getAttribute('aria-pressed'), 'true');
+      assert.equal(await dialog.getByRole('textbox', { name: t.viewer.customWidthA11y }).inputValue(), '3840');
+      assert.equal(await dialog.getByRole('textbox', { name: t.viewer.customHeightA11y }).inputValue(), '2160');
+    });
     await test('actual Catalog opens two displays and stops one without removing the other', {}, async page => {
       await page.addInitScript(() => {
         window.__viewerStoredValues = { 'leftcar.language': 'en' };
@@ -131,7 +241,16 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       });
       await open(page, 'viewer-screens.html');
       for (const [index, name] of ['Primary display', 'Second display'].entries()) {
-        await page.getByRole('button', { name: `Open: ${name}`, exact: true }).click();
+        if (index > 0) {
+          const switcher = page.getByRole('button', { name: getTranslation('en').viewer.switchSourceLabel, exact: true });
+          assert.equal(await switcher.getAttribute('aria-expanded'), 'false');
+          await switcher.click();
+          await page.getByRole('button', { name, exact: true }).waitFor();
+          await switcher.click();
+          assert.equal(await page.getByRole('button', { name, exact: true }).count(), 0);
+        }
+        const verb = index === 0 ? getTranslation('en').common.open : getTranslation('en').viewer.openNewWindow;
+        await page.getByRole('button', { name: `${verb}: ${name}`, exact: true }).click();
         await page.waitForFunction(i => viewerIo.preparations.length === i + 1, index);
         await page.evaluate(i => viewerIo.preparations[i].resolve(), index);
         await page.waitForFunction(i => viewerIo.opened.length === i + 1, index);
@@ -147,9 +266,10 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       await stop.first().click();
       await page.waitForFunction(() => viewerIo.closes.length === 1);
       await page.evaluate(() => viewerIo.closes[0].resolve());
-      await page.getByRole('button', { name: 'Open: Primary display', exact: true }).waitFor();
+      const verb = getTranslation('en').viewer.openNewWindow;
+      await page.getByRole('button', { name: `${verb}: Primary display`, exact: true }).waitFor();
       assert.equal(await stop.count(), 1);
-      assert.equal(await page.getByRole('button', { name: 'Open: Second display', exact: true }).count(), 0);
+      assert.equal(await page.getByRole('button', { name: `${verb}: Second display`, exact: true }).count(), 0);
     });
     await test('actual Catalog drops the connected label and open action when control closes', {}, async page => {
       const t = getTranslation('en');
@@ -157,6 +277,7 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       await open(page, 'viewer-screens.html');
       const openScreen = page.getByRole('button', { name: /^Open:/ });
       await openScreen.waitFor();
+      await page.getByText('192.168.0.42:7777', { exact: true }).waitFor();
       await page.evaluate(() => session.controlClient().close());
       await page.getByText(t.viewer.connectionLostError, { exact: true }).waitFor();
       assert.equal(await page.getByText(t.viewer.connectedBadge, { exact: true }).count(), 0);

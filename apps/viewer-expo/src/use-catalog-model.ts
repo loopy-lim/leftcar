@@ -377,6 +377,8 @@ export function useCatalogModel() {
           });
           const control = controlClient() ?? (await reconnectHost());
           const viewerMetrics = await readViewerDisplayMetrics(launcher);
+          const preferredMediaTransport =
+            currentCatalog.platform === "linux" ? "udp" : "auto";
           const restarted = await startPreparedStream({
             control,
             request,
@@ -394,7 +396,7 @@ export function useCatalogModel() {
               height: demand.target.height,
               fps: demand.target.fps,
               captureBackend,
-              mediaTransport: "auto",
+              mediaTransport: preferredMediaTransport,
               encoderExperiment: active.encoderExperiment,
               contentMode: active.contentMode,
               udpStability: active.udpStability,
@@ -810,6 +812,8 @@ export function useCatalogModel() {
             height: maximumTarget.height,
             fps: maximumTarget.fps,
           };
+          const preferredMediaTransport =
+            catalogQuery.data?.platform === "linux" ? "udp" : "auto";
           const started = await reservation.run(demand, (reservedLauncher) =>
             startPreparedStream({
               control: client,
@@ -828,7 +832,7 @@ export function useCatalogModel() {
                 height,
                 fps,
                 captureBackend: effectiveCaptureBackend,
-                mediaTransport: "auto",
+                mediaTransport: preferredMediaTransport,
                 encoderExperiment,
                 displayName: display.name,
                 contentMode: displayProfile.contentMode,
@@ -925,6 +929,7 @@ export function useCatalogModel() {
     [
       addStream,
       advertisedEncoderExperiments,
+      catalogQuery.data?.platform,
       catalogQuery.data?.udpStabilityCapabilities,
       catalogQuery.data?.windowSize,
       effectiveCaptureBackend,
@@ -1218,6 +1223,7 @@ export function useCatalogModel() {
     handleSelectUdpStability,
     handleSwitchSessionSource,
     host,
+    endpoint: context?.target,
     connected,
     launchingIndex,
     loading,

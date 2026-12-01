@@ -20,6 +20,17 @@ export const RECENT_HOSTS_KEY = "leftcar.recent_hosts";
 export const MAX_RECENT_HOSTS = 5;
 export const MAX_HOST_ALIASES = 4;
 
+export function findSavedComputer(items: readonly RecentHostItem[], target: { host: string; port: number }): RecentHostItem | undefined {
+  const host = target.host.trim();
+  const sameAddress = (address: string) => address === host ||
+    (!address.includes("://") && !host.includes("://") && normalizeAddress(address) === normalizeAddress(host));
+  const peers = items.filter((item) => item.port === target.port);
+  const direct = peers.filter((item) => sameAddress(item.host));
+  if (direct.length) return direct.length === 1 ? direct[0] : undefined;
+  const aliases = peers.filter((item) => item.aliases?.some(sameAddress));
+  return aliases.length === 1 ? aliases[0] : undefined;
+}
+
 function isRecentHostItem(item: unknown): item is RecentHostItem {
   if (typeof item !== "object" || item === null) return false;
   const candidate = item as Record<string, unknown>;
@@ -251,7 +262,7 @@ export async function mergeAdvertisedRoutes(
  * 집 안에서만 유효하므로 그다음, 공인 주소가 마지막이다.
  */
 export function resolveConnectCandidates(
-  item: RecentHostItem,
+  item: Pick<RecentHostItem, "host" | "aliases">,
   viewerIps: readonly string[] = [],
 ): string[] {
   const seen = new Set<string>();

@@ -12,6 +12,7 @@ const pending = new Map();
 Object.assign(window, {
   pendingCount(command) { return pending.get(command)?.length ?? 0; },
   __TAURI_INTERNALS__: {
+    metadata: { currentWindow: { label: location.hash === '#/indicator' ? 'indicator' : 'main' } },
     invoke(command) {
       return new Promise((resolve, reject) => {
         pending.set(command, [

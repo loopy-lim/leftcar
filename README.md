@@ -55,7 +55,7 @@ Leftcar는 Mac 또는 Windows PC의 화면을 Android 휴대폰과 태블릿에�
 
 ## 현재 상태
 
-- 릴레이 MVP(2026-11-25): `apps/relay-cloudflare/`에 Cloudflare Workers(Hono) + 룸 Durable Object + D1로 원격 제어 평면 릴레이를 넣었다. 봉인 라인은 바이트 무변경로 중계되고(E2E 암호화 유지), 호스트는 Ed25519 챌린지-서명으로 룸을 점유하며, 뷰어는 `ws(s)://…/v1/relay/<hostId>`로 붙는다. `leftcar-hostd --relay <URL>`(또는 `LEFTCAR_RELAY_URL`)로 켜고, 로컬 `wrangler dev`에서 hostd→DO→node/nsh 뷰어로 페어링·카탈로그 완주를 실증했다. 배포는 앱 README 참고(도메인 `leftcar.ll3.kr` 예약).
+- 릴레이 MVP(2026-11-25): `apps/relay-cloudflare/`에 Cloudflare Workers(Hono) + 룸 Durable Object + D1로 원격 제어 평면 릴레이를 넣었다. 봉인 라인은 바이트 무변경로 중계되고(E2E 암호화 유지), 호스트는 Ed25519 챌린지-서명으로 룸을 점유하며, 뷰어는 `ws(s)://…/v1/relay/<hostId>`로 붙는다. `leftcar-hostd --relay <URL>`(또는 `LEFTCAR_RELAY_URL`)로 켜고, 로컬 `wrangler dev`에서 hostd→DO→node 뷰어로 페어링·카탈로그 완주를 실증했다. 배포는 앱 README 참고(릴레이용 `relay.leftcar.ll3.kr` 예약, `leftcar.ll3.kr`는 설치 사이트용).
 - 소스 설명 갱신: 2026-10-13. 공개 릴리스·과거 실측의 기준일은 각 기록을 따른다.
 - 이번 후보는 React Doctor 100/100, TS 1,072개·Android JVM 252개, Rust 검사와 Android debug APK 빌드를 통과했다. 기존 구조 검사 32건과 의존성 경고는 남아 있으며 [상세 결과](docs/plans/2026-10-13-performance-security.md#최종-로컬-검증)에 구분했다. 새 APK 설치·영상 실측은 수행하지 않았다.
 - 개발 후보에는 기기별 화면 승인과 저장된 입력 허용·거부, 연결·디코더 수명과 전송 복구 개선이 있다. 최신 후보의 실제 영상 연결과 10·30분 수용은 아직 완료되지 않았다. 공개 APK와 개발 소스의 검사 결과를 섞지 않는다. 현재 기준은 [지원 범위와 완료 기준](docs/completion-and-support.md), 과거 실측은 [구현 증거 문서](docs/EVIDENCE.md)에 구분한다.
@@ -64,7 +64,6 @@ Leftcar는 Mac 또는 Windows PC의 화면을 Android 휴대폰과 태블릿에�
 - 두 번째 대상 호스트: Windows (구현 있음; 이번 변경의 Windows 빌드·실기 수용 미검증)
 - Linux Host: 개발 후보 (2026-11-01). Wayland(wlroots 계열, Hyprland 실측) wlr-screencopy 캡처 + NVENC 하드웨어 H.264(2026-11-02, 소프트웨어 OpenH264 자동 폴백) + wlr 가상 포인터/키보드 입력. 1080p60 인코더 스루풋 실측 avg 5.4ms(예산 16.6ms 이내). 실기기 Viewer 수용은 미실행 — [구현 계획](docs/plans/2026-11-01-linux-host.md), [NVENC 계획](docs/plans/2026-11-02-linux-nvenc-60fps.md)
 - 우선 대상 뷰어: arm64 Android 휴대폰, 태블릿 및 대화면 기기
-- Viewer NSH 재구성(프로토타입, 2026-11-24): `apps/viewer-nsh/`에 NSH 0.6.1 TSX 앱으로 카탈로그 화면(첫 조각)을 넣었다. 토큰과 문구는 `bun tools/generate-ui-theme.ts`가 `theme.json`·`copy.ts`로 만들고 `bun run check:ui-theme`이 드리프트를 막는다. 데이터는 고정 픽스처이다(임베딩 호스트가 있으면 `catalog.load`·`catalog.open`·`catalog.stop`을 호출). 실제 연결과 스트림 실행은 아직 없다. 앱 디렉터리에서 `nsh check .`, `nsh build .`, `nsh test .`로 검사하고, 기기 캡처는 `nsh test screens.test.tsx --target android`로 찍는다. 이 앱에는 `package.json`이 없어 React Doctor와 vitest가 검사하지 않는다. 설치본은 `bun run package:viewer-nsh`가 `apps/viewer-nsh/.nsh/out/Leftcar NSH.apk`(arm64, 디버그 키 서명, id `dev.leftcar.viewer.nsh`)로 만들고 `adb install`로 설치한다 — RN 뷰어(`leftcar.ll3.kr`)와 id가 달라 나란히 설치된다. 저장소 안에서 패키징하면 저장소의 `rust-toolchain.toml`(Rust 1.99.1)이 nsh 런타임 빌드에 적용돼 섹션 제목 굵기가 빠지므로(nsh 0.6.1, 2026-11-24 실측), 스크립트는 앱을 저장소 밖에 스테이징해 패키징한다. `ANDROID_HOME`과 `JAVA_HOME`이 필요하다. 릴리스 서명은 `KEYSTORE=키스토어 KEY_ALIAS=별칭 bun run package:viewer-nsh`로 하고, 비밀번호는 `NSH_KEYSTORE_PASSWORD`로 넘긴다. macOS `.app`은 맥에서 앱 디렉터리 안에서 `nsh package --target macos .`로 만든다(애드혹 서명). 실제 호스트 연결(게스트 모드)은 `SOCKET_HOSTS=192.168.0.6:7777 bun run package:viewer-nsh`로 켠다: 스크립트가 `nsh.json`의 `network.sockets` 권한과 `catalog/guest-config.ts`의 접속 주소를 스테이지에 주입하고, 앱은 임베딩 호스트 대신 실제 제어 채널(X25519+Ed25519 핸드셰이크, ChaCha20-Poly1305 봉인, 6자리 코드 페어링)로 화면 목록을 받아 온다. `catalog/secure-channel.js`는 `bun tools/vendor-secure-channel.ts`가 viewer-expo의 동일 모듈과 noble을 번들한 것으로, Rust 고정 벡터와의 바이트 일치를 `nsh test`로 검증한다. 스트림 재생은 아직 없다.
 
 ## 보안(요약)
 
@@ -95,8 +94,8 @@ bun run typecheck
 bun run test
 bun run test:contract
 bun run test:architecture
-bun run rustra:generate          # Rust 계약 + RN TS/C++/네이티브 모듈 재생성
-bun run rustra:check             # 실제 Rust schema와 생성물 일치 검사
+bun run unikit:generate          # Rust 계약 + RN TS/C++/네이티브 모듈 재생성
+bun run unikit:check             # 실제 Rust schema와 생성물 일치 검사
 cargo test --workspace
 cargo clippy --workspace --tests -- -D warnings
 ```
@@ -131,8 +130,8 @@ cargo test --workspace          # E1: 전 crate 단위/property 테스트
 cargo clippy --workspace --tests -- -D warnings
 bun run test && bun run test:contract # TS 단위 + 계약 테스트
 bun run test:architecture       # ADR-0002 의존성/TS/Kotlin 규칙
-bun run rustra:generate         # 생성 코드 재생성 (diff 없어야 함)
-bun run rustra:check            # schema probe + TS/C++ 일치
+bun run unikit:generate         # 생성 코드 재생성 (diff 없어야 함)
+bun run unikit:check            # schema probe + TS/C++ 일치
 ```
 
 추가 문서:

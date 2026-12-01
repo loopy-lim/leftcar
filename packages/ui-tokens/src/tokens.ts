@@ -41,6 +41,7 @@ export const colors = {
     statusWarning: "#D97706",
     statusWarningSubtle: "#FFFBEB",
     statusDanger: "#DC2626",
+    statusDangerInk: "#FFFFFF",
     statusDangerSubtle: "#FEF2F2",
 
     statusDot: "#059669",
@@ -85,6 +86,7 @@ export const colors = {
     statusWarning: "#F59E0B",
     statusWarningSubtle: "rgba(245, 158, 11, 0.14)",
     statusDanger: "#EF4444",
+    statusDangerInk: "#FFFFFF",
     statusDangerSubtle: "rgba(239, 68, 68, 0.15)",
 
     statusDot: "#10B981",
@@ -103,29 +105,22 @@ export type ThemeTokens = { [K in keyof typeof colors.light]: string };
  */
 export const typography = {
   fontSize: {
-    /** 12px: Minimum readable caption, subtle timestamps, tags */
     xs: 12,
-    /** 13-14px: Secondary descriptions, hints, table items, compact buttons */
     sm: 13,
-    /** 15-16px: Primary body text, form inputs, standard action buttons */
-    base: 15,
-    /** 16px: Strong body text */
-    md: 16,
-    /** 18px: Card subtitles, group headers, prominent actions */
-    lg: 18,
-    /** 22px: Section titles, modal titles */
-    xl: 22,
-    /** 26px: Hero headings, PIN / OTP display */
-    xxl: 26,
+    base: 14,
+    md: 15,
+    lg: 16,
+    xl: 18,
+    xxl: 22,
   },
   lineHeight: {
     xs: 16,
     sm: 18,
-    base: 22,
-    md: 24,
-    lg: 26,
-    xl: 30,
-    xxl: 34,
+    base: 20,
+    md: 21,
+    lg: 22,
+    xl: 25,
+    xxl: 28,
   },
   fontWeight: {
     normal: "400",
@@ -162,9 +157,9 @@ export const spacing = {
 export const radii = {
   none: 0,
   sm: 6,
-  md: 10,
-  lg: 14,
-  xl: 18,
+  md: 8,
+  lg: 10,
+  xl: 14,
   full: 9999,
 } as const;
 
@@ -172,8 +167,7 @@ export const radii = {
  * Standardized Touch and Click Hit Targets
  */
 export const hitTargets = {
-  /** 44x44pt: Apple HIG and Material minimum touch target for mobile */
-  mobileMin: 44,
+  mobileMin: 48,
   /** Controls remain reachable on touch-enabled desktop displays. */
   desktopMin: 44,
 } as const;

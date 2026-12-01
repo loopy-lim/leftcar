@@ -1,5 +1,8 @@
 // Only the network client is controlled; session/selection, query, and hook are real.
 export const extensionIo = { calls: [], pending: true, creates: [] };
+export async function connectRelay() {
+  throw new Error('Unexpected relay connect in UI regression fixture');
+}
 export async function connect(host, port) {
   return {
     close() {}, whenClosed() {},

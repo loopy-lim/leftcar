@@ -1,4 +1,5 @@
-import { connect, type ControlClient } from "./control";
+import { connect, connectRelay, type ControlClient } from "./control";
+import { isRelayAddress } from "./relay-address";
 import { DEFAULT_CONTROL_PORT } from "./defaults";
 import { markConnected } from "./auto-reconnect";
 import { LocalizedError } from "./localized-error";
@@ -9,7 +10,9 @@ import {
   type StoredCredential,
 } from "./pairing";
 import { getStoredPinnedHostKey, registerPinnedHostKey, rememberPinnedHostKey } from "./pinned-host-keys";
+import { classifyHostAddress } from "./recent-hosts";
 import { getUsbState } from "./usb";
+import { getRelayPinnedHostKey, getRelayToken, relayEndpointHostId, rememberRelayPinnedHostKey } from "./relay";
 import { KmError } from "./km-failure";
 
 /**
@@ -168,7 +171,21 @@ async function openControl(
   transport: "auto" | "wifi" = "auto",
 ): Promise<{ client: ControlClient; credential: StoredCredential | null; identity: string | null }> {
   const endpoint = { host: target, port };
-  const usb = transport === "auto" ? await getUsbState() : { attached: false, controlPort: 0 };
+  // 릴레이 주소(wss://…/v1/relay/<id>)는 워커 경유로 열린다 — USB 폴백과
+  // QR 엔드포인트 자격 증명 대신 릴레이 호스트 ID 기준 저장소를 쓴다.
+  if (isRelayAddress(target)) {
+    const hostId = relayEndpointHostId(target);
+    const pinnedHostKey = await getRelayPinnedHostKey(hostId);
+    const client = await connectRelay(target, 8000, async () => await getRelayToken(hostId), {
+      pinnedHostKey,
+      onHostKey: (key) => {
+        void rememberRelayPinnedHostKey(hostId, key);
+      },
+    });
+    return { client, credential: null, identity: client.hostKey ?? null };
+  }
+  const allowUsbLoopback = transport === "auto" && classifyHostAddress(target) !== "overlay";
+  const usb = allowUsbLoopback ? await getUsbState() : { attached: false, controlPort: 0 };
   assertNotAborted(signal);
   if (usb.attached && usb.controlPort > 0) {
     try {
@@ -176,7 +193,7 @@ async function openControl(
       const usbClient = await connect(
         "127.0.0.1",
         usb.controlPort,
-        5000,
+        1500,
         async () => credential?.token ?? null,
       );
       return { client: usbClient, credential, identity: null };
@@ -235,7 +252,7 @@ export async function connectHost(
   port = DEFAULT_CONTROL_PORT,
   options: ConnectHostOptions = {},
 ): Promise<ControlClient> {
-  if (!isTrustedHost(host)) {
+  if (!isRelayAddress(host) && !isTrustedHost(host)) {
     throw new LocalizedError("trustedHostError");
   }
   const selection = options.selection ?? beginHostSelection();

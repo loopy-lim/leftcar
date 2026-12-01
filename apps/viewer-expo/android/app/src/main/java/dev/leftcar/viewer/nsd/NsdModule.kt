@@ -24,6 +24,9 @@ class NsdModule(reactContext: ReactApplicationContext) :
 
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     private var nsdManager: NsdManager? = null
+    private val resolveLock = Any()
+    private val pendingResolves = ArrayDeque<NsdServiceInfo>()
+    private var resolving = false
 
     @ReactMethod
     fun startDiscovery() {
@@ -38,31 +41,29 @@ class NsdModule(reactContext: ReactApplicationContext) :
 
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
                 emit("discovery-failed", "start failed: $errorCode")
+                synchronized(resolveLock) {
+                    pendingResolves.clear()
+                    resolving = false
+                }
                 discoveryListener = null
             }
 
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+                synchronized(resolveLock) {
+                    pendingResolves.clear()
+                    resolving = false
+                }
                 discoveryListener = null
             }
 
             override fun onServiceFound(service: NsdServiceInfo) {
-                // resolve to get the host IP
-                val resolveListener = object : NsdManager.ResolveListener {
-                    override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
-                    override fun onServiceResolved(info: NsdServiceInfo) {
-                        val host = info.host?.hostAddress ?: return
-                        val map: WritableMap = Arguments.createMap()
-                        map.putString("name", info.serviceName ?: service.serviceName)
-                        map.putString("host", host)
-                        map.putInt("port", if (info.port != 0) info.port else 7777)
-                        emit("host-found", map)
+                synchronized(resolveLock) {
+                    val name = service.serviceName
+                    if (pendingResolves.none { it.serviceName == name }) {
+                        pendingResolves.addLast(service)
                     }
                 }
-                try {
-                    manager.resolveService(service, resolveListener)
-                } catch (_: IllegalArgumentException) {
-                    // another resolve in flight — next discovery pass retries
-                }
+                drainResolveQueue(manager)
             }
 
             override fun onServiceLost(service: NsdServiceInfo) {
@@ -73,10 +74,51 @@ class NsdModule(reactContext: ReactApplicationContext) :
         manager.discoverServices("_leftcar._tcp.", NsdManager.PROTOCOL_DNS_SD, listener)
     }
 
+    private fun drainResolveQueue(manager: NsdManager) {
+        val next = synchronized(resolveLock) {
+            if (resolving || discoveryListener == null || pendingResolves.isEmpty()) {
+                return
+            }
+            resolving = true
+            pendingResolves.removeFirst()
+        }
+        val resolveListener = object : NsdManager.ResolveListener {
+            override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                synchronized(resolveLock) { resolving = false }
+                drainResolveQueue(manager)
+            }
+
+            override fun onServiceResolved(info: NsdServiceInfo) {
+                try {
+                    val host = info.host?.hostAddress ?: return
+                    val map: WritableMap = Arguments.createMap()
+                    map.putString("name", info.serviceName ?: next.serviceName)
+                    map.putString("host", host)
+                    map.putInt("port", if (info.port != 0) info.port else 7777)
+                    emit("host-found", map)
+                } finally {
+                    synchronized(resolveLock) { resolving = false }
+                    drainResolveQueue(manager)
+                }
+            }
+        }
+        try {
+            @Suppress("DEPRECATION")
+            manager.resolveService(next, resolveListener)
+        } catch (_: IllegalArgumentException) {
+            synchronized(resolveLock) { resolving = false }
+            drainResolveQueue(manager)
+        }
+    }
+
     @ReactMethod
     fun stopDiscovery() {
         val listener = discoveryListener ?: return
         discoveryListener = null
+        synchronized(resolveLock) {
+            pendingResolves.clear()
+            resolving = false
+        }
         try {
             nsdManager?.stopServiceDiscovery(listener)
         } catch (_: IllegalArgumentException) {

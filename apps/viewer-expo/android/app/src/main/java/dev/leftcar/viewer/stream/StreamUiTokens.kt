@@ -7,9 +7,9 @@ internal object StreamUiTokens {
     val INK: Int = 0xFFFAFAFA.toInt()
     val MUTED: Int = 0xFFA1A1AA.toInt()
     val OUTLINE: Int = 0x24FFFFFF.toInt()
-    const val MIN_TARGET_DP = 44
+    const val MIN_TARGET_DP = 48
     const val CAPTION_SP = 12f
-    const val BODY_SP = 15f
-    const val TITLE_SP = 18f
-    const val RADIUS_DP = 10
+    const val BODY_SP = 14f
+    const val TITLE_SP = 16f
+    const val RADIUS_DP = 8
 }

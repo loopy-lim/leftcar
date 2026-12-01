@@ -183,9 +183,19 @@ export async function runPinPairingWorkflow(options: {
       }
     },
     connect: async () => {
-      await connectHost(options.target.host, options.target.port, {
-        signal: options.run.attempt.signal,
-      });
+      const target = options.target;
+      if ("ts" in target && target.ts) {
+        await connectHostWithFallback([target.host, target.ts], target.port, {
+          signal: options.run.attempt.signal,
+        });
+        await saveRecentHost(target.host, target.port, undefined, undefined, [target.ts]).catch(
+          () => undefined,
+        );
+      } else {
+        await connectHost(target.host, target.port, {
+          signal: options.run.attempt.signal,
+        });
+      }
     },
     navigate: options.navigate,
   });

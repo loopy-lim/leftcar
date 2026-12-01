@@ -52,12 +52,12 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
   const disconnected = async page => {
     await page.getByRole('button', { name: getTranslation('ko').viewer.addComputer, exact: true }).waitFor();
     assert.equal(await page.getByText('컴퓨터 연결됨', {exact:true}).count(), 0);
-    assert.equal(await page.getByRole('button', {name:'화면 목록 보기 →'}).count(), 0);
+    assert.equal(await page.getByRole('button', {name:getTranslation('ko').viewer.btnViewDisplays}).count(), 0);
     assert.equal(await page.evaluate(() => session.controlClient()), null);
   };
   const connected = async (page, host = '127.0.0.1') => {
     await page.getByText('컴퓨터 연결됨', {exact:true}).waitFor();
-    await page.getByRole('button', {name:'화면 목록 보기 →'}).waitFor();
+    await page.getByRole('button', {name:getTranslation('ko').viewer.btnViewDisplays}).waitFor();
     assert.equal(await page.evaluate(() => session.controlTarget()?.host), host);
     assert.equal(await page.evaluate(() => session.controlClient().closed), false);
   };

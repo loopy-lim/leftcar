@@ -1,4 +1,4 @@
-// 임시 프리뷰 계정 배포용 — leftcar.ll3.kr 라우트 없음(프리뷰 계정엔 존이 없다).
+// 임시 프리뷰 계정 배포용 — relay.leftcar.ll3.kr 라우트 없음(프리뷰 계정엔 존이 없다).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "leftcar-relay-preview",
@@ -22,7 +22,7 @@
     {
       "binding": "DB",
       "database_name": "leftcar-relay-preview",
-      "database_id": "886ed400-de5f-4a2d-81fc-303354bd59cb"
+      "database_id": "66a937ec-c9b7-42c1-8ec6-a03e2f0ceb30"
     }
   ]
 }

@@ -210,8 +210,9 @@ fn first_linux(android: u16) -> Option<u16> {
     if (29..=54).contains(&android) {
         return Some(letters[(android - 29) as usize]);
     }
+    let digits: [u16; 10] = [11, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     if (7..=16).contains(&android) {
-        return Some(2 + (android - 7)); // KEY_1..KEY_0
+        return Some(digits[(android - 7) as usize]); // KEY_0, KEY_1..KEY_9
     }
     let function_keys: [u16; 12] = [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88];
     if (131..=142).contains(&android) {
@@ -281,6 +282,14 @@ fn linux_table_matches_first_commit() {
             first_linux(code).or_else(|| standard_keyboard_additions(code).2),
             "android keycode {code} linux mapping drifted"
         );
+    }
+}
+
+#[test]
+fn linux_digits_map_zero_to_key_0_and_one_to_nine_to_key_1_through_key_9() {
+    assert_eq!(keymap::linux(7), Some(11));
+    for d in 0u16..9 {
+        assert_eq!(keymap::linux(8 + d), Some(2 + d));
     }
 }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
+import { Download, FolderOpen, Upload } from "lucide-react-native";
 import { interpolate } from "@leftcar/ui-tokens";
 import type { ThemeTokens } from "./theme";
 import { useAppLanguage } from "./i18n";
@@ -232,25 +233,24 @@ export function FileTransferCard({ colors: _colors }: { colors: ThemeTokens }) {
           {host.host}:{host.port}
         </Label>
       ) : null}
-      <Label tone="muted">{t.viewer.fileHostGateHint}</Label>
       <View className="flex-row flex-wrap gap-2">
         <Action
+          icon={FolderOpen}
           variant="secondary"
-          className="grow"
           label={t.viewer.fileRefreshQueue}
           busy={activeOp === "list"}
           disabled={busy}
           onPress={() => void handleReceive()}
         />
         <Action
-          variant="secondary"
-          className="grow"
+          icon={Upload}
           label={t.viewer.fileSend}
           busy={activeOp === "send"}
           disabled={busy}
           onPress={() => void handleSend()}
         />
       </View>
+      <Label variant="caption" tone="muted">{t.viewer.fileHostGateHint}</Label>
       {status ? <Label accessibilityLiveRegion="polite">{status}</Label> : null}
       {percent !== null ? (
         <View
@@ -295,7 +295,10 @@ export function FileTransferCard({ colors: _colors }: { colors: ThemeTokens }) {
             {formatFileBytes(entry.size)}
           </Label>
           <Action
+            icon={Download}
             variant="secondary"
+            size="compact"
+            className="self-start"
             label={t.viewer.fileDownload}
             accessibilityLabel={`${t.viewer.fileDownload}: ${entry.name}`}
             busy={activeOp === entry.queueId}

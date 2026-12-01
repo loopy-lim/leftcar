@@ -10,13 +10,6 @@ import {
 import { isTerminalSession } from "./streamTermination";
 import type { SessionRow } from "./sessionTypes";
 
-/**
- * "보고 있음" 표시 창(U4a). 스트리밍 중인 호스트의 캡처 화면에 트레이만
- * 있는 것은 no-stealth 규범에 어긋나므로, 항상 위 작은 배지로 연결 중임을
- * 드러낸다. 대시보드 창은 닫혀 있어도(숨겨져 있어도) 배지는 살아 있어야
- * 하므로 이 라우트가 get_status를 직접 폴링하고 자기 창을 show/hide 한다.
- */
-
 function indicatorLanguage(): SupportedLanguage {
   const saved = localStorage.getItem("leftcar_lang");
   if (saved === "en") return "en";
@@ -31,8 +24,11 @@ export default function Indicator() {
   useEffect(() => {
     const indicatorWindow = getCurrentWindow();
     let cancelled = false;
+    let polling = false;
     const refresh = async () => {
-      if (!cancelled) setLanguage(indicatorLanguage());
+      if (cancelled || polling) return;
+      polling = true;
+      setLanguage(indicatorLanguage());
       try {
         // 배지 스위치가 꺼져 있으면 세션 수와 무관하게 숨긴다 — 개인 기기
         // 조합의 기본값이며, 설정은 settings.json에 영속된다.
@@ -56,6 +52,8 @@ export default function Indicator() {
         }
       } catch {
         // 다음 폴링에서 다시 시도한다 — 배지 실패가 스트림을 죽이지 않는다.
+      } finally {
+        polling = false;
       }
     };
     void refresh();

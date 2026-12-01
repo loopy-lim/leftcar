@@ -51,6 +51,17 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       assert.equal(await page.evaluate(() => transport.clients[0].closed), false);
       assert.deepEqual(await page.evaluate(() => hostIo.navigations), []);
     });
+    await test('actual Host a refused connection is not retried over the previous successful session', async page => {
+      await selectB(page);
+      await page.locator('input').fill('192.168.0.10');
+      await page.locator('input').blur();
+      await page.getByRole('button', {name:/^(연결하기|Connect)$/}).click();
+      await page.waitForFunction(() => transport.attempts.length === 2);
+      await page.evaluate(() => transport.attempts[1].reject(new ControlRequestError('handshake refused by host', 'remote')));
+      await page.getByText(getTranslation('ko').viewer.errGeneric, {exact:true}).waitFor();
+      // Longer than every retry backoff: a refusal is final, not a flaky route.
+      await remainsB(page);
+    });
     await test('actual Host failed current catalog closes its session and preserves visible failure', async page => {
       await startA(page);
       await page.evaluate(() => transport.attempts[0].resolve());

@@ -278,15 +278,29 @@ impl InputInjector {
     fn text(&mut self, text: &str) -> Result<(), String> {
         // Resolve every character first: a newly bound keycode must exist in
         // the keymap the compositor holds BEFORE the press arrives, so a
-        // changed map is uploaded up front (wtype's ordering).
+        // changed map is uploaded up front (wtype's ordering). Flush pending
+        // presses before reusing an occupied slot so >7-char commits do not
+        // overwrite an unpressed character.
         let mut presses = Vec::new();
         for ch in text.chars() {
             if ch.is_control() {
                 continue;
             }
+            if let Some(evicted_evdev) = self.keymap.would_evict(ch) {
+                if presses.contains(&evicted_evdev) {
+                    self.flush_text_presses(&mut presses)?;
+                }
+            }
             if let Some(evdev) = self.keymap.slot_for(ch) {
                 presses.push(evdev);
             }
+        }
+        self.flush_text_presses(&mut presses)
+    }
+
+    fn flush_text_presses(&mut self, presses: &mut Vec<u16>) -> Result<(), String> {
+        if presses.is_empty() {
+            return Ok(());
         }
         if self.keymap.dirty() {
             let rendered = self.keymap.render();
@@ -299,7 +313,7 @@ impl InputInjector {
             )?;
             self.keymap.clean();
         }
-        for evdev in presses {
+        for evdev in presses.drain(..) {
             self.devices.key(evdev, true)?;
             self.devices.key(evdev, false)?;
         }
@@ -368,6 +382,17 @@ struct TextKeymap {
 }
 
 impl TextKeymap {
+    /// Returns the evdev keycode whose slot will be overwritten if `ch` is
+    /// assigned next, or `None` when a slot is reused or free.
+    fn would_evict(&self, ch: char) -> Option<u16> {
+        let keysym = keysym_value(ch)?;
+        if self.slots.contains(&Some((ch, keysym))) {
+            return None;
+        }
+        let index = self.next_slot % DYNAMIC_SLOTS;
+        self.slots[index].map(|_| DYNAMIC_XKB_BASE - 8 + index as u16)
+    }
+
     /// Reserve (or reuse) a slot for `ch`; returns the evdev keycode.
     fn slot_for(&mut self, ch: char) -> Option<u16> {
         let keysym = keysym_value(ch)?;
@@ -604,5 +629,26 @@ mod tests {
         pressed.insert(KEY_RIGHTALT);
         pressed.insert(KEY_RIGHTMETA);
         assert_eq!(modifier_mask(&pressed), 77);
+    }
+
+    #[test]
+    fn text_keymap_reports_eviction_after_filling_all_slots_for_long_commits() {
+        let mut keymap = TextKeymap::default();
+        let mut pending = Vec::new();
+        let mut flushes = 0;
+        for ch in "0123456789".chars() {
+            if let Some(evicted) = keymap.would_evict(ch) {
+                if pending.contains(&evicted) {
+                    flushes += 1;
+                    pending.clear();
+                }
+            }
+            let evdev = keymap.slot_for(ch).expect("digit gets slot");
+            pending.push(evdev);
+        }
+        assert_eq!(flushes, 1);
+        assert_eq!(pending.len(), 3);
+        assert_eq!(keymap.would_evict('7'), None);
+        assert_eq!(keymap.would_evict('a'), Some(DYNAMIC_XKB_BASE - 8 + 3));
     }
 }

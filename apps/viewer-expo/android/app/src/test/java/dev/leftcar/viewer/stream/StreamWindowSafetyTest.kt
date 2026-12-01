@@ -103,4 +103,12 @@ class StreamWindowSafetyTest {
         )
         controller.pause().stop().destroy()
     }
+
+    @Test fun `stream activity keeps screen on while visible`() {
+        val controller = Robolectric.buildActivity(StreamActivity::class.java,
+            Intent().putExtra("instance", "keep-screen-on").putExtra("host", "192.168.0.2")).create().start().resume()
+        val activity = controller.get()
+        assertTrue((activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0)
+        controller.pause().stop().destroy()
+    }
 }

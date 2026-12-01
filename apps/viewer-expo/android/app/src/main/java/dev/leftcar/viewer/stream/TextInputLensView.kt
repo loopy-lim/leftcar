@@ -39,9 +39,18 @@ internal class TextInputLensView(
     override fun onCheckIsTextEditor(): Boolean = true
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
-        outAttrs.inputType = EditorInfo.TYPE_CLASS_TEXT
+        // 원격 입력은 있는 그대로 전달되어야 한다 — 교정·제안·IME는 호스트 쪽
+        // 앱이 스스로 처리하고, 로컬 키보드가 비밀번호 같은 비단어를 교정하면
+        // ("passw0rd"→"password0rd") 원격에 엉뚱한 글자가 입력된다. 비밀번호
+        // 변형 + 제안 없음이 교정·글라이드·자동 대문자를 끄는 가장 널리
+        // 존중되는 신호다(터미널 패스스루와 같은 조합). 학습 플래그는 원격으로
+        // 친 글자가 키보드 사전에 남지 않게 한다.
+        outAttrs.inputType = EditorInfo.TYPE_CLASS_TEXT or
+            EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
+            EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or
             EditorInfo.IME_FLAG_NO_EXTRACT_UI or
+            EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
             EditorInfo.IME_ACTION_DONE
         return object : BaseInputConnection(this, false) {
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {

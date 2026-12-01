@@ -1,9 +1,7 @@
-import { useId, useState } from "react";
 import type { PairedDevice } from "./paired-device-state";
 import { usePairingModel } from "./pairing/usePairingModel";
-import { Check, ChevronDown, Copy } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import {
-  cn,
   getTranslation,
   type SupportedLanguage,
   type TranslationSchema,
@@ -27,52 +25,19 @@ function PairingNetworkCard({
   t: TranslationSchema;
   onCopyIp: () => void;
 }) {
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const panelId = useId();
   return (
-    <Surface variant="inset" className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Text className="font-semibold">{t.host.remoteReady}</Text>
-        <Button
-          variant="ghost"
-          size="compact"
-          aria-expanded={showAdvanced}
-          aria-controls={panelId}
-          onClick={() => setShowAdvanced((previous) => !previous)}
-        >
-          {t.host.advancedNetworkToggle}
-          <ChevronDown size={16} className={cn(showAdvanced && "rotate-180")} />
+    <details className="rounded-md border border-outline bg-surface px-3 text-muted-foreground">
+      <summary className="cursor-pointer py-3 text-body font-medium">{t.host.computerAddressLabel}</summary>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline py-2">
+        <Text variant="code" className="break-all">{formatHostAddress(lanIp, controlPort)}</Text>
+        <Button variant="secondary" size="compact" onClick={onCopyIp} aria-label={t.host.copyAddress}>
+          {copiedIp ? <Check size={16} /> : <Copy size={16} />}
+          {copiedIp ? t.host.copied : t.host.copyAddress}
         </Button>
+        <span className="sr-only" role="status">{copiedIp ? t.host.copied : ""}</span>
       </div>
-      <Text variant="caption" tone="muted" className="block">
-        {t.host.remoteReadyDesc}
-      </Text>
-      {showAdvanced && (
-        <div
-          id={panelId}
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-outline pt-2"
-        >
-          <Text variant="caption" tone="muted">
-            {t.host.localLanAddress}:{" "}
-            <Text variant="code" className="break-all">
-              {formatHostAddress(lanIp, controlPort)}
-            </Text>
-          </Text>
-          <Button
-            variant="secondary"
-            size="compact"
-            onClick={onCopyIp}
-            aria-label={t.host.copyAddress}
-          >
-            {copiedIp ? <Check size={16} /> : <Copy size={16} />}
-            {copiedIp ? t.host.copied : t.host.copyAddress}
-          </Button>
-          <span className="sr-only" role="status">
-            {copiedIp ? t.host.copied : ""}
-          </span>
-        </div>
-      )}
-    </Surface>
+      <Text variant="caption" tone="muted" className="block pb-3">{t.host.remoteReadyDesc}</Text>
+    </details>
   );
 }
 function PairedDevicesSection({
@@ -147,8 +112,10 @@ function PairedDevicesSection({
 
 export default function PairingPanel({
   language: propLanguage,
+  startOnOpen,
 }: {
   language?: SupportedLanguage;
+  startOnOpen?: boolean;
 }) {
   const language =
     propLanguage ??
@@ -191,21 +158,9 @@ export default function PairingPanel({
     copyCode,
     copyIp,
     approveScreens,
-  } = usePairingModel(language);
+  } = usePairingModel(language, startOnOpen);
   return (
     <div className="space-y-4">
-      <Text tone="muted" className="block">
-        {t.host.pairingPanelGuide}
-      </Text>
-      {lanIp && (
-        <PairingNetworkCard
-          lanIp={lanIp}
-          controlPort={controlPort}
-          copiedIp={copiedIp}
-          t={t}
-          onCopyIp={copyIp}
-        />
-      )}
       {(error || pairedState.administrativeError) && (
         <Notice tone="error">
           <Text>
@@ -262,9 +217,6 @@ export default function PairingPanel({
           </Button>
         </Notice>
       )}
-      {!devicesReady && !devicesError && (
-        <Notice>{t.host.deviceListLoading}</Notice>
-      )}
       <PendingApprovalSection
         requests={pendingRequests}
         busyId={decidingId}
@@ -285,6 +237,8 @@ export default function PairingPanel({
         onCancelPairing={cancelPairing}
         onCopyCode={copyCode}
       />
+      {lanIp && <PairingNetworkCard lanIp={lanIp} controlPort={controlPort} copiedIp={copiedIp} t={t} onCopyIp={copyIp} />}
+      {!devicesReady && !devicesError && <Notice>{t.host.deviceListLoading}</Notice>}
       {(devicesReady || pairedState.revision >= 0 || devices.length > 0) && (
         <PairedDevicesSection
           devices={devices}

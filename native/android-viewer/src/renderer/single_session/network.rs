@@ -226,12 +226,15 @@ fn apply_cursor_sample(control: &RendererControl, sample: CursorSample) {
 
 pub(super) fn configure_single_session_sockets(
     socket: &std::net::UdpSocket,
-    control_socket: &std::net::UdpSocket,
+    control_socket: Option<&std::net::UdpSocket>,
 ) {
-    // Media remains bounded to a short wait; input/probe traffic has a
-    // separate non-blocking socket and receive queue.
+    // Media remains bounded to a short wait; only a dedicated loopback bridge
+    // socket uses a non-blocking control descriptor so the shared direct-UDP
+    // socket keeps its read timeout.
     let _ = socket.set_read_timeout(Some(std::time::Duration::from_millis(2)));
-    let _ = control_socket.set_nonblocking(true);
+    if let Some(dedicated) = control_socket {
+        let _ = dedicated.set_nonblocking(true);
+    }
     // The single path shares the split's 4 MiB budget: 512 KiB held under
     // 50ms of a 4K recovery burst, so kernel drops manufactured gap episodes
     // that cost far more than the buffer bytes.
@@ -253,12 +256,14 @@ pub(super) fn configure_single_session_sockets(
             &media_tos as *const _ as *const libc::c_void,
             std::mem::size_of_val(&media_tos) as libc::socklen_t,
         );
-        libc::setsockopt(
-            control_socket.as_raw_fd(),
-            libc::IPPROTO_IP,
-            libc::IP_TOS,
-            &control_tos as *const _ as *const libc::c_void,
-            std::mem::size_of_val(&control_tos) as libc::socklen_t,
-        );
+        if let Some(dedicated) = control_socket {
+            libc::setsockopt(
+                dedicated.as_raw_fd(),
+                libc::IPPROTO_IP,
+                libc::IP_TOS,
+                &control_tos as *const _ as *const libc::c_void,
+                std::mem::size_of_val(&control_tos) as libc::socklen_t,
+            );
+        }
     }
 }

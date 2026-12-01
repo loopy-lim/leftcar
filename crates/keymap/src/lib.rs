@@ -33,7 +33,8 @@ const LINUX_LETTERS: [u16; 26] = [
     30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45,
     21, 44,
 ];
-/// 안드로이드 7..=16(KEYCODE_0..9) → evdev 2..=11(KEY_1..KEY_0): 연속.
+/// 안드로이드 7..=16(KEYCODE_0..9)은 0이 먼저지만 Linux evdev는 KEY_1(2)..KEY_9(10), KEY_0(11) 순이다.
+const LINUX_DIGITS: [u16; 10] = [11, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const LINUX_F1_F12: [u16; 12] = [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88];
 /// 안드로이드 144..=153(NUMPAD_0..9) → evdev KP0,KP1..KP9(연속 아님).
 const LINUX_KEYPAD: [u16; 10] = [82, 79, 80, 81, 75, 76, 77, 71, 72, 73];
@@ -54,7 +55,7 @@ pub fn lookup(android: u16) -> Option<KeyMapping> {
         return Some(KeyMapping {
             mac: Some(MAC_DIGITS[i]),
             windows: Some(0x30 + (android - 7)), // VK_0..VK_9
-            linux: Some(2 + (android - 7)),      // KEY_1..KEY_0
+            linux: Some(LINUX_DIGITS[i]),
         });
     }
     if (131..=142).contains(&android) {

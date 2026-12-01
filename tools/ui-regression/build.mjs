@@ -15,6 +15,7 @@ const reactPlugin = {
   name: "react-singleton",
   setup(build) {
     build.onResolve({ filter: /^uniwind$/ }, () => ({ path: `${import.meta.dir}/uniwind-io.jsx` }));
+    build.onResolve({ filter: /^lucide-react-native$/ }, () => ({ path: hostRequire.resolve("lucide-react") }));
     build.onResolve({ filter: /^react$/ }, () => ({ path: `${reactPath}/index.js` }));
     build.onResolve({ filter: /^react\/jsx-runtime$/ }, () => ({ path: `${reactPath}/jsx-runtime.js` }));
     build.onResolve({ filter: /^react\/jsx-dev-runtime$/ }, () => ({ path: `${reactPath}/jsx-dev-runtime.js` }));

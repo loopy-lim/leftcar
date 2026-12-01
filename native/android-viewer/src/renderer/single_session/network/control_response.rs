@@ -154,4 +154,34 @@ mod tests {
             panic!("truncated response must not reach the parser")
         }));
     }
+
+    #[test]
+    fn shared_media_socket_clone_preserves_port_and_receives_host_ack() {
+        let (crypto, host_tx) = crypto_pair();
+        let (host, media_socket) = (socket(), socket());
+        let cloned_sender = media_socket.try_clone().unwrap();
+        let mut input = b"LCI1".to_vec();
+        input.extend_from_slice(&1u32.to_be_bytes());
+        input.extend_from_slice(&[5, 1]);
+        cloned_sender
+            .send_to(&input, host.local_addr().unwrap())
+            .unwrap();
+        let mut received = [0_u8; 64];
+        let (size, source) = host.recv_from(&mut received).unwrap();
+        assert_eq!(&received[..size], input.as_slice());
+        assert_eq!(source, media_socket.local_addr().unwrap());
+
+        let sealed_ack = host_tx.seal(&host_ack(1)).unwrap();
+        host.send_to(&sealed_ack, source).unwrap();
+        let mut reply = [0_u8; 128];
+        let (reply_size, reply_peer) = media_socket.recv_from(&mut reply).unwrap();
+        assert_eq!(reply_peer, host.local_addr().unwrap());
+        assert_eq!(
+            parse_ack(crypto.open_into(&mut reply[..reply_size]).unwrap()),
+            Some(InputAck {
+                sequence: 1,
+                enabled: Some(false),
+            })
+        );
+    }
 }

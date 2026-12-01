@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useReducer,
   useRef,
@@ -10,12 +11,12 @@ import {
   ActivityIndicator,
   AppState,
   Keyboard,
-  Pressable,
   ScrollView,
   TextInput,
   View,
 } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import { ArrowRight, Camera, Clipboard, Keyboard as KeyboardIcon, ScanLine, Search, Settings } from "lucide-react-native";
 import { withUniwind } from "uniwind";
 import { deviceClipboardIo } from "../src/clipboard-sync";
 import * as Linking from "expo-linking";
@@ -103,11 +104,13 @@ function OtpPinInput({
   code,
   onChangeCode,
   disabled,
+  descriptionId,
   t,
 }: {
   code: string;
   onChangeCode: (value: string) => void;
   disabled: boolean;
+  descriptionId: string;
   t: TranslationSchema;
 }) {
   const input = useRef<TextInput>(null);
@@ -148,34 +151,12 @@ function OtpPinInput({
   };
   return (
     <View className="gap-3">
-      <Pressable
-        onPress={() => input.current?.focus()}
-        accessible={false}
-        className="relative min-h-14 w-full justify-center"
-      >
-        <Field
-          ref={input}
-          className="absolute inset-0 h-full w-full opacity-0"
-          value={code}
-          onChangeText={(value) => {
-            setPasteError(null);
-            onChangeCode(value.replace(/[^0-9]/g, "").slice(0, 6));
-          }}
-          keyboardType="number-pad"
-          autoComplete="one-time-code"
-          textContentType="oneTimeCode"
-          editable={!disabled}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          caretHidden
-          accessibilityLabel={t.viewer.pinTitle}
-          accessibilityHint={t.viewer.pinDesc}
-        />
+      <View className="relative min-h-14 w-full justify-center">
         <View
           pointerEvents="none"
           className={cn(
-            "flex-row gap-1.5 rounded-lg p-1",
-            focused && "border border-focus",
+            "flex-row gap-1.5 rounded-lg border p-1",
+            focused ? "border-focus" : "border-transparent",
           )}
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
@@ -198,9 +179,34 @@ function OtpPinInput({
             );
           })}
         </View>
-      </Pressable>
+        <Field
+          ref={input}
+          className="absolute inset-0 h-full w-full border-transparent bg-transparent text-transparent shadow-none dark:bg-transparent focus:border-transparent focus:ring-0 focus:outline-none web:caret-transparent web:selection:bg-transparent web:selection:text-transparent web:focus-visible:border-transparent web:focus:outline-none"
+          value={code}
+          onChangeText={(value) => {
+            pasteRequest.current += 1;
+            setPasteError(null);
+            onChangeCode(value.replace(/[^0-9]/g, "").slice(0, 6));
+          }}
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          editable={!disabled}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          caretHidden
+          selectionColor="transparent"
+          underlineColorAndroid="transparent"
+          accessibilityLabel={t.viewer.pinTitle}
+          accessibilityHint={t.viewer.pinDesc}
+          descriptionId={descriptionId}
+        />
+      </View>
       <Action
-        variant="secondary"
+        icon={Clipboard}
+        variant="ghost"
+        size="compact"
+        className="self-start"
         disabled={disabled}
         onPress={() => void pasteCode()}
         label={t.viewer.pinPaste}
@@ -227,7 +233,51 @@ function PairingModeCard({
   onCodeChange,
   onSubmit,
   onQrScanned,
-}: {
+}: PairingModeProps) {
+  const { t } = useAppLanguage();
+  const pinDescriptionId = useId();
+  if (mode === "qr") {
+    return (
+      <CameraPairingCard
+        cameraState={cameraState}
+        onRequestPermission={onRequestPermission}
+        onOpenSettings={onOpenSettings}
+        scanPaused={scanPaused}
+        onQrScanned={onQrScanned}
+      />
+    );
+  }
+  return (
+    <Surface className="gap-4">
+      <Label variant="title">{t.viewer.pinTitle}</Label>
+      <Label nativeID={pinDescriptionId} tone="muted">
+        {hasCodeTarget ? t.viewer.pinDesc : t.viewer.pinNoTargetDesc}
+      </Label>
+      {hasCodeTarget ? (
+        <>
+          <OtpPinInput
+            code={code}
+            onChangeCode={onCodeChange}
+            disabled={busy}
+            descriptionId={pinDescriptionId}
+            t={t}
+          />
+          <Action
+            icon={ArrowRight}
+            onPress={onSubmit}
+            disabled={!canSubmitCode}
+            busy={busy}
+            label={busy ? t.viewer.pairingBusy : t.viewer.btnSubmitPin}
+          />
+        </>
+      ) : (
+        <Action icon={Search} onPress={() => router.replace("/host")} label={t.viewer.btnFindHost} />
+      )}
+    </Surface>
+  );
+}
+
+type PairingModeProps = {
   mode: PairingMode;
   cameraState: CameraState;
   onRequestPermission: () => void;
@@ -240,41 +290,16 @@ function PairingModeCard({
   onCodeChange: (value: string) => void;
   onSubmit: () => void;
   onQrScanned: (value: string) => void;
-}) {
+};
+
+function CameraPairingCard({ cameraState, onRequestPermission, onOpenSettings, scanPaused, onQrScanned }: Pick<
+  PairingModeProps,
+  "cameraState" | "onRequestPermission" | "onOpenSettings" | "scanPaused" | "onQrScanned"
+>) {
   const { t } = useAppLanguage();
-  if (mode === "code")
-    return (
-      <Surface className="gap-4">
-        <Label variant="title">{t.viewer.pinTitle}</Label>
-        <Label tone="muted">
-          {hasCodeTarget ? t.viewer.pinDesc : t.viewer.pinNoTargetDesc}
-        </Label>
-        {hasCodeTarget ? (
-          <>
-            <OtpPinInput
-              code={code}
-              onChangeCode={onCodeChange}
-              disabled={busy}
-              t={t}
-            />
-            <Action
-              onPress={onSubmit}
-              disabled={!canSubmitCode}
-              busy={busy}
-              label={busy ? t.viewer.pairingBusy : t.viewer.btnSubmitPin}
-            />
-          </>
-        ) : (
-          <Action
-            onPress={() => router.replace("/host")}
-            label={t.viewer.btnFindHost}
-          />
-        )}
-      </Surface>
-    );
   if (cameraState === "loading")
     return (
-      <Surface className="items-center gap-3 py-8">
+      <Surface className="items-center gap-2 py-4">
         <ActivityIndicator />
         <Label>{t.viewer.searching}</Label>
       </Surface>
@@ -285,6 +310,8 @@ function PairingModeCard({
         <Label variant="title">{t.viewer.cameraPermNeeded}</Label>
         <Label tone="muted">{t.viewer.cameraPermDesc}</Label>
         <Action
+          icon={cameraState === "blocked" ? Settings : Camera}
+          className="self-start"
           onPress={
             cameraState === "blocked" ? onOpenSettings : onRequestPermission
           }
@@ -297,8 +324,9 @@ function PairingModeCard({
       </Surface>
     );
   return (
-    <Surface className="gap-3">
-      <View className="aspect-square w-full overflow-hidden rounded-lg bg-ink">
+    <Surface className="items-center gap-3">
+      <Label variant="title" className="text-center">{t.viewer.qrScanHint}</Label>
+      <View className="relative aspect-square w-full max-w-sm overflow-hidden rounded-lg bg-ink">
         <StyledCameraView
           className="flex-1"
           facing="back"
@@ -312,9 +340,11 @@ function PairingModeCard({
                 }
           }
         />
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="absolute inset-0 items-center justify-center">
+          <View className="aspect-square w-1/2 rounded-lg border-2 border-qr" />
+        </View>
       </View>
-      <Label tone="muted">{t.viewer.qrScanHint}</Label>
-      <Label variant="caption" tone="muted">
+      <Label variant="caption" tone="muted" className="text-center">
         {t.viewer.qrScanIdleHint}
       </Label>
     </Surface>
@@ -628,31 +658,23 @@ export default function Pairing() {
     <SafeArea className="flex-1 bg-canvas" edges={["left", "right", "bottom"]}>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-xl gap-4 px-4 pb-8 pt-4"
+        contentContainerClassName="mx-auto w-full max-w-xl gap-3 px-4 pb-5 pt-3"
         keyboardShouldPersistTaps="handled"
       >
-        {host ? (
-          <Surface variant="inset" className="gap-1">
-            <Label variant="caption" tone="muted">
-              {t.viewer.pairingTarget}
-            </Label>
-            <Label variant="code" selectable>
-              {host}
-            </Label>
-          </Surface>
-        ) : null}
         <View className="flex-row gap-2">
           <Action
+            icon={ScanLine}
             variant="secondary"
-            className={cn("flex-1", mode === "qr" && "border-strong bg-active")}
+            className={cn("min-w-0 flex-1 px-2", mode === "qr" && "border-strong bg-active")}
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === "qr" }}
             onPress={() => void cancelPairing("qr")}
             label={t.viewer.tabQr}
           />
           <Action
+            icon={KeyboardIcon}
             variant="secondary"
-            className={cn("flex-1", mode === "code" && "border-strong bg-active")}
+            className={cn("min-w-0 flex-1 px-2", mode === "code" && "border-strong bg-active")}
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === "code" }}
             onPress={() => void cancelPairing("code")}
@@ -724,15 +746,11 @@ export default function Pairing() {
             onQrScanned={handleQrScanned}
           />
         ) : null}
-        <Surface variant="inset" className="gap-2">
-          <Label>{t.viewer.pairingTipTitle}</Label>
-          <Label variant="caption" tone="muted">
-            {t.viewer.pairingTipCode}
-          </Label>
-          <Label variant="caption" tone="muted">
-            {t.viewer.pairingTipNetwork}
-          </Label>
-        </Surface>
+        {mode === "code" && host ? (
+          <Label variant="caption" tone="muted" selectable>{t.viewer.pairingTarget}: {host}</Label>
+        ) : (
+          <Label variant="caption" tone="muted" className="text-center">{t.viewer.pairingTipNetwork}</Label>
+        )}
       </ScrollView>
     </SafeArea>
   );

@@ -137,6 +137,32 @@ impl RenderHealthRuntime<'_> {
     }
 }
 
+enum ControlSocketMode {
+    /// Direct UDP: send control/input/feedback/probes from the bound media
+    /// socket's local port so stateful firewalls (ufw/NAT) admit replies on
+    /// the established 4-tuple. Replies arrive on the media socket and are
+    /// dispatched to `consume_viewer_response`.
+    SharedMedia,
+    /// Local TCP/USB bridge: keep a dedicated non-blocking loopback socket.
+    Dedicated(std::net::UdpSocket),
+}
+
+impl ControlSocketMode {
+    fn send_socket<'a>(&'a self, media: &'a std::net::UdpSocket) -> &'a std::net::UdpSocket {
+        match self {
+            Self::SharedMedia => media,
+            Self::Dedicated(socket) => socket,
+        }
+    }
+
+    fn dedicated(&self) -> Option<&std::net::UdpSocket> {
+        match self {
+            Self::SharedMedia => None,
+            Self::Dedicated(socket) => Some(socket),
+        }
+    }
+}
+
 fn run(launch: SingleRendererLaunch) {
     let SingleRendererLaunch {
         instance_str,
@@ -192,16 +218,22 @@ fn run(launch: SingleRendererLaunch) {
             }
         }
     };
-    let control_socket = match std::net::UdpSocket::bind("0.0.0.0:0") {
-        Ok(socket) => socket,
-        Err(error) => {
-            log_info!("FAILED to bind dedicated UDP control socket: {error}");
-            remove_renderer_if_current(&instance_str, &control_clone);
-            control_clone.finished.store(true, Ordering::SeqCst);
-            return;
-        }
+    let control_mode = if tcp_control_addr.is_some() {
+        let dedicated = match std::net::UdpSocket::bind("0.0.0.0:0") {
+            Ok(socket) => socket,
+            Err(error) => {
+                log_info!("FAILED to bind dedicated UDP control socket: {error}");
+                remove_renderer_if_current(&instance_str, &control_clone);
+                control_clone.finished.store(true, Ordering::SeqCst);
+                return;
+            }
+        };
+        ControlSocketMode::Dedicated(dedicated)
+    } else {
+        ControlSocketMode::SharedMedia
     };
-    configure_single_session_sockets(&socket, &control_socket);
+    configure_single_session_sockets(&socket, control_mode.dedicated());
+    let control_socket = control_mode.send_socket(&socket);
     log_info!(
         "UDP listening on port {} (accepting media only from {expected_host})",
         port
@@ -218,12 +250,12 @@ fn run(launch: SingleRendererLaunch) {
         // LCH1/first-packet paths so startup cannot emit duplicate IDR
         // requests and create a false initial frame gap.
         if crypto.is_established() && recovery_gate.should_request(std::time::Instant::now()) {
-            request_idr(&control_socket, peer, &crypto);
+            request_idr(control_socket, peer, &crypto);
             log_info!("requested initial IDR through TCP media bridge at {peer}");
         }
     } else if let Some(peer) = prepared_peer {
         if crypto.is_established() && recovery_gate.should_request(std::time::Instant::now()) {
-            request_idr(&control_socket, peer, &crypto);
+            request_idr(control_socket, peer, &crypto);
             log_info!("requested initial IDR from prepared UDP host at {peer}");
         }
     }
@@ -319,7 +351,7 @@ fn run(launch: SingleRendererLaunch) {
                     if crate::input_protocol::heartbeat_due(&mut heartbeat_attempt, monotonic_us())
                     {
                         let _ = send_viewer_command(
-                            &control_socket,
+                            control_socket,
                             peer,
                             crate::input_protocol::HEARTBEAT_MAGIC,
                             &crypto,
@@ -327,27 +359,29 @@ fn run(launch: SingleRendererLaunch) {
                     }
                     // Focus release must still retry and receive its ACK while
                     // decoding is suspended, so held keys cannot survive a hide.
-                    flush_input(&control_socket, peer, &crypto, &control_clone);
+                    flush_input(control_socket, peer, &crypto, &control_clone);
                 }
-                for _ in 0..4 {
-                    let Ok((size, source)) = control_socket.recv_from(&mut buf) else {
-                        break;
-                    };
-                    if !peer_allowed(Some(source), &expected_host) {
-                        continue;
+                if let Some(dedicated) = control_mode.dedicated() {
+                    for _ in 0..4 {
+                        let Ok((size, source)) = dedicated.recv_from(&mut buf) else {
+                            break;
+                        };
+                        if !peer_allowed(Some(source), &expected_host) {
+                            continue;
+                        }
+                        crate::renderer::control_ingress::consume_control_datagram(
+                            &crypto,
+                            &mut buf[..size],
+                            |packet| {
+                                consume_viewer_response(
+                                    packet,
+                                    &mut control_health,
+                                    &control_clone,
+                                    &mut renderer_stats,
+                                )
+                            },
+                        );
                     }
-                    crate::renderer::control_ingress::consume_control_datagram(
-                        &crypto,
-                        &mut buf[..size],
-                        |packet| {
-                            consume_viewer_response(
-                                packet,
-                                &mut control_health,
-                                &control_clone,
-                                &mut renderer_stats,
-                            )
-                        },
-                    );
                 }
                 if let Some(bridge) = tcp_bridge.as_ref() {
                     bridge.drain_media();
@@ -416,11 +450,11 @@ fn run(launch: SingleRendererLaunch) {
             if let Some(peer) = host_peer {
                 *input_endpoint.lock().unwrap() = Some((peer, Arc::clone(&crypto)));
                 if crypto.is_established() {
-                    request_idr(&control_socket, peer, &crypto);
+                    request_idr(control_socket, peer, &crypto);
                     let _ = recovery_gate.should_request(std::time::Instant::now());
                 } else {
                     request_idr_debounced(
-                        &control_socket,
+                        control_socket,
                         peer,
                         &crypto,
                         &mut recovery_gate,
@@ -429,14 +463,14 @@ fn run(launch: SingleRendererLaunch) {
                 }
                 sync_cursor_stream(
                     &control_clone,
-                    &control_socket,
+                    control_socket,
                     peer,
                     &crypto,
                     &mut cursor_delivery,
                 );
                 sync_audio_stream(
                     &control_clone,
-                    &control_socket,
+                    control_socket,
                     peer,
                     &crypto,
                     &mut audio_delivery,
@@ -460,7 +494,7 @@ fn run(launch: SingleRendererLaunch) {
         if awaiting_keyframe {
             if let Some(peer) = host_peer {
                 request_idr_debounced(
-                    &control_socket,
+                    control_socket,
                     peer,
                     &crypto,
                     &mut recovery_gate,
@@ -486,7 +520,7 @@ fn run(launch: SingleRendererLaunch) {
                 (network_rtt != LATENCY_UNKNOWN).then_some(network_rtt),
                 std::time::Instant::now(),
                 |body| {
-                    send_viewer_command(&control_socket, peer, body, &crypto);
+                    send_viewer_command(control_socket, peer, body, &crypto);
                 },
             );
             if nack_outcome.sent_messages > 0 {
@@ -524,7 +558,7 @@ fn run(launch: SingleRendererLaunch) {
                     elapsed_ms,
                 );
                 send_receiver_feedback(
-                    &control_socket,
+                    control_socket,
                     peer,
                     &crypto,
                     &renderer_stats,
@@ -536,7 +570,7 @@ fn run(launch: SingleRendererLaunch) {
             // Pointer samples run at 2x stream FPS (180Hz for 90fps) and
             // never wait behind the media socket's fragment queue.
             if input_worker.is_none() {
-                flush_input(&control_socket, peer, &crypto, &control_clone);
+                flush_input(control_socket, peer, &crypto, &control_clone);
             }
             let probe_due =
                 crypto.is_established() && last_latency_probe.elapsed() >= LATENCY_PROBE_INTERVAL;
@@ -550,35 +584,42 @@ fn run(launch: SingleRendererLaunch) {
                 &mut control_health,
                 next_probe_sequence,
                 media_since_previous_probe,
-                |control_health| loop {
-                    match control_socket.recv_from(&mut control_buf) {
-                        Ok((received, source)) if source == peer => {
-                            let _ = crate::renderer::control_ingress::consume_control_datagram(
-                                &crypto,
-                                &mut control_buf[..received],
-                                |packet| {
-                                    consume_viewer_response(
-                                        packet,
-                                        control_health,
-                                        &control_clone,
-                                        &mut renderer_stats,
-                                    )
-                                },
-                            );
-                        }
-                        Ok((_received, source)) => {
-                            log_info!(
-                                "rejected control_clone datagram from unexpected peer {source}"
-                            );
-                        }
-                        Err(ref error) if error.kind() == std::io::ErrorKind::WouldBlock => break,
-                        Err(error) => {
-                            log_info!("UDP control_clone receive error: {error}");
-                            break;
+                |control_health| {
+                    let Some(dedicated) = control_mode.dedicated() else {
+                        return;
+                    };
+                    loop {
+                        match dedicated.recv_from(&mut control_buf) {
+                            Ok((received, source)) if source == peer => {
+                                let _ = crate::renderer::control_ingress::consume_control_datagram(
+                                    &crypto,
+                                    &mut control_buf[..received],
+                                    |packet| {
+                                        consume_viewer_response(
+                                            packet,
+                                            control_health,
+                                            &control_clone,
+                                            &mut renderer_stats,
+                                        )
+                                    },
+                                );
+                            }
+                            Ok((_received, source)) => {
+                                log_info!(
+                                    "rejected control_clone datagram from unexpected peer {source}"
+                                );
+                            }
+                            Err(ref error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                                break
+                            }
+                            Err(error) => {
+                                log_info!("UDP control_clone receive error: {error}");
+                                break;
+                            }
                         }
                     }
                 },
-                |sequence| send_latency_probe(&control_socket, peer, &crypto, sequence),
+                |sequence| send_latency_probe(control_socket, peer, &crypto, sequence),
             );
             if control_clone.stop.load(Ordering::Relaxed) {
                 continue;
@@ -616,7 +657,7 @@ fn run(launch: SingleRendererLaunch) {
                     );
                 }
                 send_receiver_feedback(
-                    &control_socket,
+                    control_socket,
                     peer,
                     &crypto,
                     &renderer_stats,
@@ -647,7 +688,7 @@ fn run(launch: SingleRendererLaunch) {
                 Ok(Some(packet)) => packet,
                 Ok(None) => {
                     RenderHealthRuntime {
-                        control_socket: &control_socket,
+                        control_socket: control_socket,
                         host_peer,
                         crypto: &crypto,
                         control: &control_clone,
@@ -723,7 +764,7 @@ fn run(launch: SingleRendererLaunch) {
                             present_completed_frames(
                                 expired_frames,
                                 expired_count,
-                                &control_socket,
+                                control_socket,
                                 &crypto,
                                 fps,
                                 &control_clone,
@@ -739,7 +780,7 @@ fn run(launch: SingleRendererLaunch) {
                         }
                     }
                     RenderHealthRuntime {
-                        control_socket: &control_socket,
+                        control_socket: control_socket,
                         host_peer,
                         crypto: &crypto,
                         control: &control_clone,
@@ -831,7 +872,7 @@ fn run(launch: SingleRendererLaunch) {
                 if tcp_control_addr.is_none() {
                     recovery_gate = RecoveryRequestGate::default();
                     request_idr_debounced(
-                        &control_socket,
+                        control_socket,
                         peer,
                         &crypto,
                         &mut recovery_gate,
@@ -864,12 +905,12 @@ fn run(launch: SingleRendererLaunch) {
                     .resize_recovery_suppressed_until_us
                     .store(0, Ordering::Relaxed);
                 recovery_gate = RecoveryRequestGate::default();
-                request_idr(&control_socket, peer, &crypto);
+                request_idr(control_socket, peer, &crypto);
                 let _ = recovery_gate.should_request(std::time::Instant::now());
                 cursor_delivery.reset();
                 sync_cursor_stream(
                     &control_clone,
-                    &control_socket,
+                    control_socket,
                     peer,
                     &crypto,
                     &mut cursor_delivery,
@@ -877,7 +918,7 @@ fn run(launch: SingleRendererLaunch) {
                 audio_delivery.reset();
                 sync_audio_stream(
                     &control_clone,
-                    &control_socket,
+                    control_socket,
                     peer,
                     &crypto,
                     &mut audio_delivery,
@@ -952,14 +993,14 @@ fn run(launch: SingleRendererLaunch) {
         if let Some(peer) = host_peer {
             sync_cursor_stream(
                 &control_clone,
-                &control_socket,
+                control_socket,
                 peer,
                 &crypto,
                 &mut cursor_delivery,
             );
             sync_audio_stream(
                 &control_clone,
-                &control_socket,
+                control_socket,
                 peer,
                 &crypto,
                 &mut audio_delivery,
@@ -969,7 +1010,7 @@ fn run(launch: SingleRendererLaunch) {
         present_completed_frames(
             completed_frames,
             completed_count,
-            &control_socket,
+            control_socket,
             &crypto,
             fps,
             &control_clone,
@@ -983,7 +1024,7 @@ fn run(launch: SingleRendererLaunch) {
             &mut recovery_gate,
         );
         RenderHealthRuntime {
-            control_socket: &control_socket,
+            control_socket: control_socket,
             host_peer,
             crypto: &crypto,
             control: &control_clone,
@@ -1010,9 +1051,9 @@ fn run(launch: SingleRendererLaunch) {
                 .lock()
                 .unwrap()
                 .push(InputEvent::ReleaseAll);
-            flush_input(&control_socket, peer, &crypto, &control_clone);
+            flush_input(control_socket, peer, &crypto, &control_clone);
             send_viewer_command(
-                &control_socket,
+                control_socket,
                 peer,
                 crate::media_datagram::COMMAND_BYE,
                 &crypto,
@@ -1042,7 +1083,7 @@ fn run(launch: SingleRendererLaunch) {
         let _ = worker.join();
     }
     drop(decoder);
-    drop(control_socket);
+    drop(control_mode);
     drop(socket);
     control_clone.suspended.store(false, Ordering::SeqCst);
     remove_renderer_if_current(&instance_str, &control_clone);

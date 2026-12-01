@@ -391,6 +391,23 @@ describe("control session connect lifecycle", () => {
     expect(calls).toEqual([{ host: "127.0.0.1", port: 6200, token: "e".repeat(64) }]);
   });
 
+  it("tailnet overlay targets skip USB loopback even when USB is attached", async () => {
+    const { getUsbState } = await import("./usb");
+    vi.mocked(getUsbState).mockResolvedValue({ attached: true, controlPort: 6200 });
+
+    const { connect } = await import("./control");
+    const calls: Array<{ host: string; port: number }> = [];
+    vi.mocked(connect).mockImplementation(async (host, port) => {
+      calls.push({ host, port: port ?? 0 });
+      return makeClient();
+    });
+
+    const session = await import("./session");
+    await session.connectHost("100.65.75.77", 7777);
+
+    expect(calls).toEqual([{ host: "100.65.75.77", port: 7777 }]);
+  });
+
   it("a connect that settles after disconnectHost does not resurrect the session", async () => {
     const { connect } = await import("./control");
     const clientA = makeClient();

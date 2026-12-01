@@ -214,6 +214,8 @@ export function ExtensionDisplayCard(props: Props) {
       <Label variant="title">{t.host.extDisplaySection}</Label>
       <Action
         variant="secondary"
+        size="compact"
+        className="self-start"
         busy={busy || pending}
         label={extensionActionLabel(props)}
         onPress={() => props.onOpen()}

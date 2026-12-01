@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "./theme.css";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+@custom-variant web (&:where(:root, :root *));
 @source "../../../packages/ui-tokens/src";
+@source "../../../node_modules/@unikit-bridge/ui/src";
 
 @utility dashboard-rail {
   width: min(100%, 64rem);

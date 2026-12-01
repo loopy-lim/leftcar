@@ -127,7 +127,7 @@ internal class StreamHudController(
     private var lastStaleTotal: Int? = null
     private var terminationHandled = false
     private val terminationPollGate = TerminationPollGate()
-    private val persistentFpsOverlay = PersistentFpsOverlay(activity)
+    private val fpsLabel = if (showDiagnostics) StreamFpsLabel(activity) else null
     private val networkLatencySamples = mutableListOf<Long>()
     private val surfaceReleaseLatencySamples = mutableListOf<Long>()
 
@@ -162,12 +162,12 @@ internal class StreamHudController(
 
     fun attachInputControls(host: FrameLayout) {
         if (inputHost === host) return
-        (inputView?.parent as? LinearLayout)?.removeView(inputView)
+        (inputView?.parent as? StreamControlPill)?.removeView(inputView)
         inputHost?.removeAllViews()
         inputHost = host
         ViewCompat.setOnApplyWindowInsetsListener(host) { view, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.mandatorySystemGestures())
-            view.setPadding(safe.left, 0, safe.right, safe.bottom)
+            view.setPadding(safe.left, safe.top, safe.right, 0)
             insets
         }
         inputView?.let(::mountInputControl)
@@ -182,7 +182,6 @@ internal class StreamHudController(
         // 꺼져 있으면 statsView를 만들지 않아 탭/키 입력의 revealStats도 no-op이다.
         if (showDiagnostics) {
             showStats()
-            persistentFpsOverlay.show()
         }
     }
 
@@ -388,7 +387,7 @@ internal class StreamHudController(
         rebindText = null
         rebindSpinner = null
         rebindRetry = null
-        persistentFpsOverlay.stop()
+        fpsLabel?.update(null)
     }
 
     private fun dp(value: Int): Int =
@@ -427,17 +426,16 @@ internal class StreamHudController(
         inputView?.isFocusable = locked
         inputView?.let { control ->
             inputHost?.removeAllViews()
-            (control.parent as? LinearLayout)?.removeView(control)
+            (control.parent as? StreamControlPill)?.removeView(control)
             mountInputControl(control)
         }
     }
 
     private fun mountInputControl(control: View) {
         val host = inputHost ?: return
-        val row = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL or Gravity.END
-            setPaddingRelative(dp(6), dp(2), dp(6), dp(2))
+        val row = StreamControlPill(activity).apply {
+            setPaddingRelative(dp(4), 0, dp(4), 0)
+            background = badgeBackground(StreamUiTokens.SURFACE).apply { cornerRadius = dp(24).toFloat() }
             if (lastInputStatus == 0) onOpenTouchHelp?.let { open ->
                 val target = dp(StreamUiTokens.MIN_TARGET_DP)
                 addView(ImageButton(activity).apply {
@@ -445,29 +443,50 @@ internal class StreamHudController(
                     setImageResource(R.drawable.ic_stream_help)
                     setColorFilter(StreamUiTokens.INK)
                     setOnClickListener { open() }
-                }, LinearLayout.LayoutParams(target, target).apply { marginEnd = dp(6) })
+                    background = railButtonBackground()
+                }, android.view.ViewGroup.LayoutParams(target, target))
             }
             if (lastInputStatus == 0) addView(control)
             if (lastInputStatus == 1) onOpenShortcuts?.let { open ->
                 addView(Button(activity).apply {
                     text = ViewerStrings.sendShortcut
+                    textSize = StreamUiTokens.BODY_SP * panelScale
+                    setTextColor(StreamUiTokens.INK)
+                    minimumHeight = dp(StreamUiTokens.MIN_TARGET_DP)
+                    background = railButtonBackground()
                     isAllCaps = false
                     setCompoundDrawablesRelativeWithIntrinsicBounds(android.R.drawable.ic_menu_send, 0, 0, 0)
                     setOnClickListener { open() }
                 })
+            }
+            fpsLabel?.let { label ->
+                (label.parent as? StreamControlPill)?.removeView(label)
+                label.setPadding(dp(6), dp(3), dp(6), dp(3))
+                addView(label)
             }
             if (lastInputStatus >= 0) onCloseWindow?.let { close ->
                 val target = dp(StreamUiTokens.MIN_TARGET_DP)
                 addView(ImageButton(activity).apply {
                     contentDescription = ViewerStrings.closeWindow
                     setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+                    setColorFilter(StreamUiTokens.INK)
+                    background = railButtonBackground()
                     setOnClickListener { close() }
-                }, LinearLayout.LayoutParams(target, target))
+                }, android.view.ViewGroup.LayoutParams(target, target))
             }
         }
         host.removeAllViews()
-        host.addView(row, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        host.addView(row, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(2)
+            bottomMargin = dp(2)
+        })
         host.visibility = if (row.childCount > 0) View.VISIBLE else View.GONE
+    }
+
+    private fun railButtonBackground() = android.graphics.drawable.StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_focused), badgeBackground(StreamUiTokens.SUBTLE).apply { setStroke(dp(2), StreamUiTokens.INK) })
+        addState(intArrayOf(android.R.attr.state_pressed), badgeBackground(StreamUiTokens.SUBTLE))
+        addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
     }
 
     private fun showInput() {
@@ -481,8 +500,7 @@ internal class StreamHudController(
         val label = TextView(activity).apply {
             setTextColor(StreamUiTokens.INK)
             textSize = StreamUiTokens.BODY_SP * panelScale
-            val controlWidth = (if (onOpenTouchHelp == null) 36 else 84) + (if (onCloseWindow == null) 0 else StreamUiTokens.MIN_TARGET_DP)
-            maxWidth = (chromeWidth() - dp(controlWidth)).coerceAtLeast(1)
+            maxWidth = (chromeWidth() - dp(48)).coerceAtLeast(1)
             maxLines = 3
             ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -525,7 +543,7 @@ internal class StreamHudController(
             fpsBadgeState = HudFpsBadgeState()
             lastLossTotal = null
             lastStaleTotal = null
-            persistentFpsOverlay.update(null)
+            fpsLabel?.update(null)
             statsView?.text = "FPS --  ENC --/--ms  DEC --ms  NET --/--ms  SKIP -  LOSS -"
             return
         }
@@ -552,7 +570,7 @@ internal class StreamHudController(
         fpsBadgeState = nextHudFpsBadgeState(
             fpsBadgeState, displayedFps, sourceFps, lossDelta, staleDelta, now,
         )
-        persistentFpsOverlay.update(displayedFps, fpsBadgeState.mode)
+        fpsLabel?.update(displayedFps, fpsBadgeState.mode)
         addLatencySample(networkLatencySamples, if (latency == -1L) 0xffff else latency and 0xffff)
         addLatencySample(surfaceReleaseLatencySamples, surfaceReleaseLatency.toLong())
         stats.text = "${persistentFpsText(displayedFps)}  " +
@@ -613,9 +631,9 @@ internal class StreamHudController(
             if (statsPopup === popup && !activity.isFinishing && !activity.isDestroyed) {
                 popup.showAtLocation(
                     activity.window.decorView,
-                    Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
                     0,
-                    streamChromeInsets(activity).top + dp(12),
+                    streamChromeInsets(activity).bottom + dp(8),
                 )
                 revealStats()
             }

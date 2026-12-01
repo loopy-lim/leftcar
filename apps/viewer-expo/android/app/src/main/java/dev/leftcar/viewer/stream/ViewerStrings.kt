@@ -35,19 +35,14 @@ object ViewerStrings {
     val rebindDescription: String
         get() = if (en) "Reconnecting stream" else "화면 공유 재연결 중"
 
-    val inputAllowed: String
-        get() = if (en) "Remote mouse and keyboard input enabled"
-        else "원격 마우스와 키보드 입력 가능"
     val inputLocked: String
         get() = if (en) "Remote input locked" else "원격 마우스와 키보드 입력 잠김"
-    /** 잠김 동안 사라지지 않는 배너 문구. 탭하면 호스트에 허용 요청을
-     * 보낸다(2026-09-21) — 요청의 결정은 여전히 호스트 운용자 몫이다. */
     val inputLockedBanner: String
-        get() = if (en) "Input locked · Tap to request access"
-        else "입력 잠김 · 탭하여 허용 요청"
+        get() = if (en) "Request control"
+        else "조작 허용 요청"
     val inputRequestSent: String
-        get() = if (en) "Request sent · Allow in Leftcar Host"
-        else "요청 전송됨 · Mac의 Leftcar Host에서 허용"
+        get() = if (en) "Approve on the computer"
+        else "컴퓨터에서 허용하세요"
     val inputRequestUnavailable: String
         get() = if (en) "Request unavailable. Open the Viewer, then try again."
         else "요청을 보낼 수 없습니다. 뷰어 앱을 열고 다시 시도해 주세요."
@@ -58,9 +53,6 @@ object ViewerStrings {
         else "요청을 확인하지 못했습니다. 뷰어 앱을 열고 다시 시도해 주세요."
     val inputRequestRetry: String
         get() = if (en) "Tap to retry requesting input access" else "탭하여 입력 허용 요청 재시도"
-    val inputChecking: String
-        get() = if (en) "Checking remote input status" else "원격 입력 상태 확인 중"
-
     val keyBridgeUpdateRequired: String
         get() = if (en) "Update KeyBridge to use the Mac keyboard and mouse handoff."
         else "Mac 키보드·마우스 전환을 사용하려면 KeyBridge를 업데이트하세요."

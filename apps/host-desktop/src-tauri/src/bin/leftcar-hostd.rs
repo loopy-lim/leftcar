@@ -93,7 +93,7 @@ fn main() {
     panel::serve(listener, token, handles);
 }
 
-const USAGE: &str = "usage: leftcar-hostd [--panel-token-file <path>] [--panel-port-file <path>] [--relay <url>]\n\n  --relay  기본 URL(wss://leftcar.ll3.kr)로 릴레이 연결을 띄운다.\n          LEFTCAR_RELAY_URL 환경변수로도 지정할 수 있다.";
+const USAGE: &str = "usage: leftcar-hostd [--panel-token-file <path>] [--panel-port-file <path>] [--relay <url>]\n\n  --relay  기본 URL(wss://relay.leftcar.ll3.kr)로 릴레이 연결을 띄운다.\n          LEFTCAR_RELAY_URL 환경변수로도 지정할 수 있다.";
 
 struct HostdArgs {
     panel_token_file: Option<std::path::PathBuf>,

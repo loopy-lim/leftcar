@@ -16,9 +16,7 @@ use futures_util::{SinkExt, StreamExt};
 use secure_channel::HostIdentity;
 use serde_json::Value;
 use tokio::{net::TcpStream, sync::mpsc};
-use tokio_tungstenite::{
-    connect_async, tungstenite::Message, MaybeTlsStream, WebSocketStream,
-};
+use tokio_tungstenite::{connect_async, tungstenite::Message, MaybeTlsStream, WebSocketStream};
 
 /// DO가 챌린지를 주고받는 상한. 인증 전 연결을 오래 물고 있지 않는다.
 const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
@@ -30,8 +28,25 @@ const PIPE_BUFFER: usize = 64;
 
 type WsStream = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
-/// `--relay <기본 URL>`로 띄운다(wss://leftcar.ll3.kr 또는 로컬 개발의
+/// `--relay <기본 URL>`로 띄운다(wss://relay.leftcar.ll3.kr 또는 로컬 개발의
 /// ws://127.0.0.1:8787). 반환하지 않는다 — 종료는 프로세스 종료다.
+/// 릴레이 hello에 실을 사람이 읽는 호스트 이름. /etc/hostname(맥: scutil 호스트명)이 우선이고, 실패 시 빈 문자열.
+fn host_display_name() -> String {
+    if let Ok(name) = std::fs::read_to_string("/etc/hostname") {
+        let trimmed = name.trim().to_string();
+        if !trimmed.is_empty() {
+            return trimmed;
+        }
+    }
+    if let Ok(name) = std::env::var("HOSTNAME") {
+        let trimmed = name.trim().to_string();
+        if !trimmed.is_empty() {
+            return trimmed;
+        }
+    }
+    String::new()
+}
+
 pub async fn run(base_url: String, identity: Arc<HostIdentity>, control_port: u16) {
     // 트리에 프로바이더가 여럿 있으면 rustls가 자동 선택을 못 한다 — ring으로 못 박는다.
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -58,7 +73,13 @@ async fn serve_once(
     control_port: u16,
 ) -> Result<String, String> {
     let key = to_hex(&identity.public_key());
-    let url = format!("{}/v1/host?key={key}", base_url.trim_end_matches('/'));
+    // https:// → wss:// (ws://는 그대로). 사람은 URL을 https로 적게 마련이다.
+    let normalized = base_url.trim_end_matches('/');
+    let base = match normalized.strip_prefix("https://") {
+        Some(rest) => format!("wss://{rest}"),
+        None => normalized.to_string(),
+    };
+    let url = format!("{base}/v1/host?key={key}");
     let (stream, _response) = connect_async(url)
         .await
         .map_err(|error| format!("connect failed: {error}"))?;
@@ -68,11 +89,14 @@ async fn serve_once(
     let nonce = from_hex(challenge["nonce"].as_str().unwrap_or_default())
         .ok_or("challenge nonce is malformed")?;
     let signature = to_hex(&identity.sign(&nonce));
-    sink.send(Message::text(format!(
-        r#"{{"type":"hello","name":"","signature":"{signature}"}}"#
-    )))
-    .await
-    .map_err(|error| format!("auth send failed: {error}"))?;
+    let hello = serde_json::json!({
+        "type": "hello",
+        "name": host_display_name(),
+        "signature": signature,
+    });
+    sink.send(Message::text(hello.to_string()))
+        .await
+        .map_err(|error| format!("auth send failed: {error}"))?;
 
     let ready = recv_control(&mut read).await?;
     if ready["type"].as_str() != Some("ready") {
@@ -142,8 +166,11 @@ async fn handle_control(
     outbound: &mpsc::Sender<Message>,
     pipes: &mut HashMap<u8, Pipe>,
 ) -> Result<(), String> {
-    let message: Value = serde_json::from_str(text).map_err(|_| "relay sent malformed control".to_string())?;
-    let slot = message["slot"].as_u64().and_then(|slot| u8::try_from(slot).ok());
+    let message: Value =
+        serde_json::from_str(text).map_err(|_| "relay sent malformed control".to_string())?;
+    let slot = message["slot"]
+        .as_u64()
+        .and_then(|slot| u8::try_from(slot).ok());
     if std::env::var("LEFTCAR_RELAY_TRACE").is_ok() {
         eprintln!("leftcar-hostd relay: control {text}");
     }
@@ -161,7 +188,9 @@ async fn handle_control(
                     // 제어 서버에 닿을 수 없으면 그 뷰어 세션만 반려한다.
                     eprintln!("leftcar-hostd relay: slot {slot} pipe failed: {error}");
                     let _ = outbound
-                        .send(Message::text(format!(r#"{{"type":"leave","slot":{slot}}}"#)))
+                        .send(Message::text(format!(
+                            r#"{{"type":"leave","slot":{slot}}}"#
+                        )))
                         .await;
                 }
             }
@@ -220,10 +249,16 @@ fn spawn_pipe(slot: u8, tcp: TcpStream, outbound: &mpsc::Sender<Message>) -> Pip
             }
         }
     });
-    Pipe { inbound: inbound_tx, reader, writer }
+    Pipe {
+        inbound: inbound_tx,
+        reader,
+        writer,
+    }
 }
 
-async fn recv_control(read: &mut futures_util::stream::SplitStream<WsStream>) -> Result<Value, String> {
+async fn recv_control(
+    read: &mut futures_util::stream::SplitStream<WsStream>,
+) -> Result<Value, String> {
     match tokio::time::timeout(AUTH_TIMEOUT, read.next()).await {
         Ok(Some(Ok(Message::Text(text)))) => {
             serde_json::from_str(&text).map_err(|_| "relay sent malformed control".to_string())
@@ -270,7 +305,10 @@ mod tests {
 
     #[test]
     fn relay_url_joins_the_host_path() {
-        let joined = format!("{}/v1/host?key=ab", "ws://127.0.0.1:8787/".trim_end_matches('/'));
+        let joined = format!(
+            "{}/v1/host?key=ab",
+            "ws://127.0.0.1:8787/".trim_end_matches('/')
+        );
         assert_eq!(joined, "ws://127.0.0.1:8787/v1/host?key=ab");
     }
 }

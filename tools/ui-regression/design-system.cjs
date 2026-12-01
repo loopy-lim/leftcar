@@ -24,7 +24,8 @@ const assert = require('node:assert/strict');
         assert.ok(actual.width >= 44 && actual.height >= 44, `${renderer} target is too small`);
         assert.equal(actual.background, actual.expectedBackground, `${renderer}/${theme} action background must resolve from shared tokens`);
         assert.equal(actual.color, actual.expectedColor, `${renderer}/${theme} action text must resolve from shared tokens`);
-        assert.equal(actual.font, '15px');
+        assert.equal(actual.font, '14px');
+        if (renderer === 'viewer') assert.ok(actual.width >= 48 && actual.height >= 48);
         if (renderer === 'viewer') {
           await save.focus();
           assert.equal(await save.evaluate(button => getComputedStyle(button).outlineWidth), '2px', 'native action focus must be visible');

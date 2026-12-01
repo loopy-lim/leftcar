@@ -35,20 +35,20 @@ for (const theme of ["light", "dark"]) {
     return compiled.stylesheet[className].filter(rule => (rule.theme === null || rule.theme === theme) && (rule.focus === null || rule.focus === focused) && rule.disabled !== true && rule.active !== true)
       .flatMap(rule => rule.entries.map(([property, value]) => [property, value(vars)]));
   }));
-  const action = style(actionVariants());
+  const action = style(actionVariants({ target: "touch" }));
   const label = style(actionLabelVariants());
-  const field = style(inputVariants());
+  const field = style(inputVariants({ target: "touch" }));
   const text = style(textVariants());
   const focus = style("focus:outline-2 focus:outline-offset-2 focus:outline-focus", true);
   assert.equal(action.minHeight, 48);
   assert.equal(action.backgroundColor.toLowerCase(), colors[theme].btnPrimaryBg.toLowerCase());
   assert.equal(label.color.toLowerCase(), colors[theme].btnPrimaryText.toLowerCase());
-  assert.equal(label.fontSize, 15);
-  assert.equal(text.fontSize, 15);
-  assert.equal(field.minHeight, 44);
-  assert.equal(style(actionVariants({ size: "compact" })).minHeight, hitTargets.mobileMin);
-  assert.equal(style(actionVariants({ size: "icon" })).height, hitTargets.mobileMin);
-  assert.equal(style(actionVariants({ size: "icon" })).width, hitTargets.mobileMin);
+  assert.equal(label.fontSize, typography.fontSize.base);
+  assert.equal(text.fontSize, typography.fontSize.base);
+  assert.equal(field.minHeight, hitTargets.mobileMin);
+  assert.equal(style(actionVariants({ size: "compact", target: "touch" })).minHeight, hitTargets.mobileMin);
+  assert.equal(style(actionVariants({ size: "icon", target: "touch" })).height, hitTargets.mobileMin);
+  assert.equal(style(actionVariants({ size: "icon", target: "touch" })).width, hitTargets.mobileMin);
   assert.equal(style(textVariants({ variant: "caption" })).fontSize, typography.fontSize.xs);
   assert.equal(focus.outlineWidth, 2);
   assert.equal(focus.outlineColor.toLowerCase(), colors[theme].borderFocus.toLowerCase());

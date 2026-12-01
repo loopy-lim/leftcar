@@ -280,7 +280,7 @@ export default function Hub() {
       <ScrollView
         className="flex-1"
         contentContainerClassName={cn(
-          "mx-auto w-full gap-5 px-4 pb-8 pt-4",
+          "mx-auto w-full gap-3 px-4 pb-5 pt-3",
           wide ? "max-w-4xl" : "max-w-2xl",
         )}
       >

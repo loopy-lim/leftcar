@@ -4,6 +4,7 @@ type StreamLauncherAddressReader = {
   getLocalIpv4Addresses?: () => Promise<string[]>;
 };
 
+/** Best-effort physical LAN IPv4 addresses for ordering host route candidates. */
 export async function readLocalIpv4Addresses(): Promise<string[]> {
   const launcher = NativeModules.StreamLauncher as StreamLauncherAddressReader | undefined;
   if (!launcher?.getLocalIpv4Addresses) return [];

@@ -24,10 +24,6 @@ internal class GestureHintOverlay(
     private val activity: Activity,
     private val onDismissed: () -> Unit,
 ) {
-    companion object {
-        const val PREF_SHOWN = "gesture_hint_shown"
-    }
-
     private var popup: PopupWindow? = null
 
     fun show() {

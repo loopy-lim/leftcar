@@ -8,7 +8,7 @@ Leftcar 제어 평면 릴레이 — Cloudflare Workers(Hono) + 룸 Durable Objec
 ## 회선 규약
 
 ```
-[호스트 leftcar-hostd --relay wss://…]                [뷰어 apps/viewer-nsh]
+[호스트 leftcar-hostd --relay wss://…]                [뷰어 apps/viewer-expo]
         │  WSS GET /v1/host?key=<공개키 hex>                  │ WSS GET /v1/relay/<hostId>
         ▼                                                      ▼
               룸 DO  idFromName(공개키)  ←— D1: hosts(id, pubkey, name)
@@ -30,7 +30,7 @@ bun run --cwd apps/relay-cloudflare dev   # 마이그레이션 적용 + wrangler
 
 로컬 D1 상태는 `.wrangler/`에 쌓인다.
 
-## 배포 (leftcar.ll3.kr)
+## 배포 (relay.leftcar.ll3.kr)
 
 ```sh
 npx wrangler login                                    # 1회
@@ -38,7 +38,7 @@ npx wrangler d1 create leftcar-relay                  # database_id 출력 → w
 bun run --cwd apps/relay-cloudflare deploy            # D1 마이그레이션 + Worker 배포 + 커스텀 도메인
 ```
 
-`routes.pattern`이 `leftcar.ll3.kr`로 되어 있다 — 계정에 `ll3.kr` 존(zoned)이
+`routes.pattern`이 `relay.leftcar.ll3.kr`로 되어 있다 — 계정에 `ll3.kr` 존(zoned)이
 있어야 하고, 없으면 그 줄을 지우고 워커 URL로 접근한다.
 
 ### 임시 프리뷰 배포 (로그인 없이)
@@ -55,21 +55,18 @@ npx wrangler deploy --temporary -c wrangler.preview.jsonc
 주의: `d1 migrations apply <이름> --temporary`는 로컬 상태에 적용된다 — 원격
 프리뷰 DB에는 `--remote`를 꼭 붙인다(2026-11-25 실측, no such table).
 
-호스트: `leftcar-hostd --relay wss://leftcar.ll3.kr` (환경변수
+호스트: `leftcar-hostd --relay wss://relay.leftcar.ll3.kr` (환경변수
 `LEFTCAR_RELAY_URL`로도 지정 가능). 기동 로그의 `relay: online as <hostId>`가
 뷰어에 입력할 8자리 ID다.
-
-뷰어 빌드: `SOCKET_HOSTS="wss://leftcar.ll3.kr/v1/relay/<hostId>" bun run
-package:viewer-nsh`.
 
 ## 제약·향후
 
 - Workers WebSocket은 수신 메시지당 약 1MiB 상한 — 카탈로그·페어링·커서 같은
   제어 명령은 훨씬 작아 문제없고, 대용량 파일 전송 청크는 스텁 전 청킹이
-  필요하다(nsh 뷰어는 카탈로그 전용이라 현재 영향 없음).
-- 릴레이는 계정 로그인·가입이나 계정 연결 코드를 제공하지 않는다. 새 데이터베이스에는 계정 테이블을 만들지 않으며, 기존 운영 데이터베이스의 테이블도 삭제하지 않는다.
-- 릴레이 주소로 연결해도 화면과 원격 입력 권한은 생기지 않는다. 호스트에서 기기를 페어링하고 권한을 각각 승인해야 한다.
-- 등록 스팸 대응 rate limit·audit 로그는 미적용(docs/07 §DDoS 참고).
+  필요하다.
+- 릴레이는 계정 로그인·가입과 연결 코드를 제공하지 않는다. 새 데이터베이스에는 계정 테이블을 만들지 않으며, 기존 운영 데이터베이스의 테이블도 삭제하지 않는다.
+- 릴레이 주소는 연결 경로일 뿐 화면이나 원격 입력을 허용하지 않는다. 호스트에서 페어링된 기기와 화면·입력 권한을 별도로 승인하거나 회수한다.
+- 계정 간 컴퓨터 목록 동기화가 필요해지면 패스키 또는 검증된 인증 제공자를 먼저 구성한다. 이 경우에도 계정 인증과 호스트 권한은 별개로 유지한다.
 
 ## 실증 기록 (2026-11-26)
 

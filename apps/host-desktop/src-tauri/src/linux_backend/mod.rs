@@ -544,6 +544,7 @@ fn process_authenticated_message(
             if session.input_gate.enabled() {
                 if let Some(injector) = &session.injector {
                     if let Err(error) = injector.lock().unwrap().apply(event) {
+                        eprintln!("leftcar: linux input error: {error}");
                         set_session_error(session, error);
                     }
                 }
@@ -553,6 +554,7 @@ fn process_authenticated_message(
             if session.input_gate.enabled() {
                 if let Some(injector) = &session.injector {
                     if let Err(error) = injector.lock().unwrap().apply(event) {
+                        eprintln!("leftcar: linux input error: {error}");
                         set_session_error(session, error);
                     }
                 }

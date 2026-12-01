@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { View } from "react-native";
 import { cn } from "@leftcar/ui-tokens";
 import { displaySizePresets, normalizeCustomSize } from "./display-size";
@@ -25,6 +25,7 @@ export function DisplaySizeCard({
   onResizeSession,
 }: DisplaySizeCardProps) {
   const { t, format } = useAppLanguage();
+  const presetDescriptionId = useId();
   const [width, setWidth] = useState(String(stream?.activeTarget.width ?? ""));
   const [height, setHeight] = useState(
     String(stream?.activeTarget.height ?? ""),
@@ -85,38 +86,34 @@ export function DisplaySizeCard({
         {stream.activeTarget.height} · {stream.activeTarget.fps} FPS
       </Label>
       <View className="flex-row flex-wrap gap-2">
-        {presets.map((preset) => (
-          <View
-            key={`${preset.width}x${preset.height}`}
-            className="min-w-32 grow gap-1"
-          >
-            <Action
-              variant="secondary"
-              label={preset.label}
-              disabled={resizing}
-              className={cn(
-                Number(width) === preset.width &&
-                  Number(height) === preset.height &&
-                  "border-strong bg-active",
-              )}
-              accessibilityState={{
-                selected:
-                  Number(width) === preset.width &&
-                  Number(height) === preset.height,
-              }}
-              accessibilityHint={`${preset.width} × ${preset.height}`}
-              onPress={() => {
-                setWidth(String(preset.width));
-                setHeight(String(preset.height));
-                setError(null);
-                setApplied(false);
-              }}
-            />
-            <Label variant="code" tone="muted" className="text-center">
-              {preset.width} × {preset.height}
-            </Label>
-          </View>
-        ))}
+        {presets.map((preset) => {
+          const key = `${preset.width}x${preset.height}`;
+          const descriptionId = `${presetDescriptionId}-${key}`;
+          const dimensions = `${preset.width} × ${preset.height}`;
+          const selected = Number(width) === preset.width && Number(height) === preset.height;
+          return (
+            <View key={key} className="min-w-32 grow gap-1">
+              <Action
+                variant="secondary"
+                label={preset.label}
+                disabled={resizing}
+                className={cn(selected && "border-strong bg-active")}
+                accessibilityState={{ selected }}
+                accessibilityHint={dimensions}
+                descriptionId={descriptionId}
+                onPress={() => {
+                  setWidth(String(preset.width));
+                  setHeight(String(preset.height));
+                  setError(null);
+                  setApplied(false);
+                }}
+              />
+              <Label nativeID={descriptionId} variant="code" tone="muted" className="text-center">
+                {dimensions}
+              </Label>
+            </View>
+          );
+        })}
       </View>
       <Label tone="muted">{t.viewer.resolutionApplyHint}</Label>
       <View className="flex-row items-center gap-2">

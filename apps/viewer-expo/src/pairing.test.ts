@@ -194,6 +194,9 @@ describe("host endpoint", () => {
   it("roundtrips the selected LAN endpoint for the pairing route", () => {
     const routeEndpoint = formatHostEndpoint("192.168.0.134", 7777);
     expect(parseHostEndpoint(routeEndpoint)).toEqual({ host: "192.168.0.134", port: 7777 });
+    const relay = "wss://relay.example/v1/relay/7VNEZZAV";
+    expect(formatHostEndpoint(relay, 443)).toBe(relay);
+    expect(parseHostEndpoint(formatHostEndpoint(relay, 443))).toEqual({ host: relay, port: 443 });
   });
 
   it("uses the control default port only for an explicit host", () => {

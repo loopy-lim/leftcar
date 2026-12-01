@@ -28,7 +28,7 @@ describe("shared readable theme roles", () => {
 
 it("composes semantic type size with its color without losing either", () => {
   expect(cn("text-caption text-ink", "text-body")).toBe("text-ink text-body");
-  expect(cn("text-body", "text-muted")).toBe("text-body text-muted");
+  expect(cn("text-body", "text-muted-foreground")).toBe("text-body text-muted-foreground");
 });
 
 describe("TEXT_VARIANT_TYPE_ROLES", () => {

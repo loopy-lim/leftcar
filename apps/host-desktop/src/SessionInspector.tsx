@@ -22,7 +22,7 @@ export default function SessionInspector({
   return (
     <div className="space-y-4">
       <section className="space-y-3" aria-label={t.pipelineMetricsTitle}>
-        <h4 className="text-caption text-muted font-semibold">
+        <h4 className="text-caption text-muted-foreground font-semibold">
           {t.pipelineMetricsTitle}
         </h4>
         <SessionPipelineDiagnostics
@@ -35,7 +35,7 @@ export default function SessionInspector({
         className="space-y-3 border-t border-outline pt-4"
         aria-label={t.encoderControlTitle}
       >
-        <h4 className="text-caption text-muted font-semibold">
+        <h4 className="text-caption text-muted-foreground font-semibold">
           {t.encoderControlTitle}
         </h4>
         <div className="grid grid-cols-2 gap-3 min-[768px]:grid-cols-3">

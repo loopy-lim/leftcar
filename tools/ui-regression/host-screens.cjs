@@ -16,11 +16,27 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
         assert.equal(await page.getByText(t.host.inputPermBannerTitle, { exact: true }).count(), 0);
         assert.equal(await page.getByText(t.host.setupScreenStep, { exact: true }).count(), 0);
         await page.evaluate(() => {
-          for (const [command, value] of Object.entries({ get_status: { sessions: [] }, get_input_permission: false, get_screen_permission: false, get_host_platform: 'macos', get_control_port: 7777, get_lan_ip: '192.168.0.42', list_input_requests: [] })) settle(command, value);
+          for (const [command, value] of Object.entries({ get_status: { sessions: [] }, get_input_permission: false, get_screen_permission: false, get_host_platform: 'macos', get_control_port: 7777, get_lan_ip: '192.168.0.42', list_input_requests: [], list_paired_device_state: { revision: 0, devices: [] } })) settle(command, value);
         });
-        await page.getByText(t.host.inputPermBannerTitle, { exact: true }).waitFor();
-        await page.getByText(t.host.setupScreenStep, { exact: true }).waitFor();
+        const screenTitle = page.getByText(t.host.setupScreenStep, { exact: true });
+        const inputTitle = page.getByText(t.host.inputPermBannerTitle, { exact: true });
+        await inputTitle.waitFor();
+        await screenTitle.waitFor();
+        for (const [title, actionName] of [[screenTitle, t.host.openScreenCaptureSettings], [inputTitle, t.host.btnGrantPerm]]) {
+          const notice = page.getByRole('status').filter({ has: title });
+          const frame = await notice.boundingBox();
+          const heading = await title.boundingBox();
+          const action = await notice.getByRole('button', { name: actionName, exact: true }).boundingBox();
+          assert.ok(heading.x - frame.x <= 24, 'permission text is aligned near the start of its banner');
+          assert.ok(action.x + action.width <= frame.x + frame.width, 'permission action stays inside its banner');
+        }
+        await page.setViewportSize({ width: 360, height: 360 });
+        const narrowTitle = await screenTitle.boundingBox();
+        const narrowAction = await page.getByRole('button', { name: t.host.openScreenCaptureSettings, exact: true }).boundingBox();
+        assert.ok(narrowAction.y >= narrowTitle.y + narrowTitle.height, 'required action reflows below its text');
+        assert.ok(narrowAction.x >= 0 && narrowAction.x + narrowAction.width <= 360, 'required action stays visible');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+        await page.setViewportSize({ width: 780, height: 540 });
         const settings = page.getByRole('button', { name: t.host.settingsTitle, exact: true });
         await settings.click();
         const dialog = page.getByRole('dialog', { name: t.host.settingsTitle, exact: true });
@@ -45,6 +61,31 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
       } catch (error) { failures++; console.error(`FAIL Host ${language}/${colorScheme}: ${error.stack}`); }
       finally { await page.close(); }
     }
+    const indicator = await browser.newPage({ viewport: { width: 170, height: 30 } });
+    try {
+      await indicator.clock.install();
+      await indicator.goto(`file://${process.env.UI_TEST_DIR || '/tmp/leftcar-task4-ui'}/index.html?dashboard&lang=en#/indicator`);
+      await indicator.waitForFunction(() => pendingCount('get_streaming_badge') === 1);
+      await indicator.evaluate(() => settle('get_streaming_badge', false));
+      await indicator.waitForFunction(() => pendingCount('plugin:window|hide') === 1);
+      await indicator.evaluate(() => settle('plugin:window|hide', null));
+      assert.equal(await indicator.evaluate(() => pendingCount('plugin:window|show')), 0);
+      await indicator.clock.fastForward(2000);
+      await indicator.waitForFunction(() => pendingCount('get_streaming_badge') === 1);
+      await indicator.evaluate(() => settle('get_streaming_badge', true));
+      await indicator.waitForFunction(() => pendingCount('get_status') === 1);
+      await indicator.evaluate(() => settle('get_status', { sessions: [{ state: 'running' }] }));
+      await indicator.getByText('1 device(s) connected', { exact: true }).waitFor();
+      await indicator.waitForFunction(() => pendingCount('plugin:window|show') === 1);
+      await indicator.evaluate(() => settle('plugin:window|show', null));
+      await indicator.clock.fastForward(2000);
+      await indicator.waitForFunction(() => pendingCount('get_streaming_badge') === 1);
+      await indicator.evaluate(() => settle('get_streaming_badge', false));
+      await indicator.waitForFunction(() => pendingCount('plugin:window|hide') === 1);
+      await indicator.getByText('1 device(s) connected', { exact: true }).waitFor({ state: 'detached' });
+      console.log('PASS actual indicator owns visibility and hides on preference change during a stream');
+    } catch (error) { failures++; console.error(`FAIL Host indicator: ${error.stack}`); }
+    finally { await indicator.close(); }
     const page = await browser.newPage({ viewport: { width: 461, height: 490 }, reducedMotion: 'reduce' });
     try {
       const t = getTranslation('en');
@@ -64,7 +105,19 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
       const connectedStatus = page.getByRole('status').filter({ hasText: t.host.statusViewerConnected });
       assert.equal(await connectedStatus.count(), 1);
       assert.equal(await createCode.count(), 0);
-      assert.equal(await page.getByRole('button', { name: t.host.btnManageDevices }).count(), 1);
+      const manage = page.getByRole('button', { name: t.host.btnManageDevices, exact: true });
+      await manage.click();
+      const manageDialog = page.getByRole('dialog', { name: t.host.btnManageDevices, exact: true });
+      await manageDialog.getByRole('button', { name: t.host.btnCreatePairing, exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => pendingCount('begin_pairing')), 0);
+      await page.keyboard.press('Escape');
+      await manageDialog.waitFor({ state: 'detached' });
+      await page.keyboard.press('Control+p');
+      await manageDialog.waitFor();
+      assert.equal(await page.evaluate(() => pendingCount('begin_pairing')), 0);
+      await page.keyboard.press('Escape');
+      await manageDialog.waitFor({ state: 'detached' });
+      await page.evaluate(() => { while (pendingCount('list_paired_device_state')) settle('list_paired_device_state', { revision: 1, devices: [{ device_id: 'test', connected: true }] }); });
       await page.keyboard.press('Control+r');
       await page.waitForFunction(() => pendingCount('list_paired_device_state') >= 1);
       await page.evaluate(() => new Promise(resolve => {

@@ -1,6 +1,5 @@
 package dev.leftcar.viewer.stream
 
-import android.view.Gravity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -105,15 +104,7 @@ class PersistentFpsOverlayTest {
     }
 
     @Test
-    fun persistentOverlayPolicyIsBottomEndNonInteractiveAndDescribesRoundedRate() {
-        val policy = persistentFpsOverlayPolicy
-
-        assertEquals(Gravity.BOTTOM or Gravity.END, policy.gravity)
-        assertFalse(policy.touchable)
-        assertFalse(policy.focusable)
-        assertFalse(policy.outsideTouchable)
-        assertFalse(policy.animate)
-        assertEquals(0f, policy.elevationDp, 0f)
+    fun fpsLabelDescribesRoundedRate() {
         assertEquals("실제 렌더링 속도 41 FPS", persistentFpsContentDescription(40.6))
         assertEquals("실제 렌더링 속도 -- FPS", persistentFpsContentDescription(null))
     }
@@ -122,18 +113,6 @@ class PersistentFpsOverlayTest {
     fun `fps 접근성 문구는 언어를 따라 영어로 바뀐다`() {
         assertEquals("Actual render rate 41 FPS", persistentFpsContentDescription(40.6, HudFpsBadgeMode.ACTIVE, "en"))
         assertEquals("Actual render rate -- FPS", persistentFpsContentDescription(null, HudFpsBadgeMode.ACTIVE, "en"))
-    }
-
-    @Test
-    fun persistentOverlayRemainsReadableOnAHighDensityXrDisplay() {
-        val policy = persistentFpsOverlayPolicy
-
-        assertTrue(policy.textSizeSp >= 13f)
-        assertTrue(policy.textColorAlpha >= 224)
-        assertTrue(policy.backgroundAlpha >= 128)
-        assertTrue(policy.horizontalPaddingDp >= 8)
-        assertTrue(policy.verticalPaddingDp >= 4)
-        assertTrue(policy.edgeOffsetDp >= 16)
     }
 
     @Test

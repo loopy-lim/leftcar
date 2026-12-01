@@ -19,6 +19,7 @@ import {
   classifyHostAddress,
   clearRecentHosts,
   filterOutHost,
+  findSavedComputer,
   getRecentHosts,
   MAX_RECENT_HOSTS,
   parseRecentHosts,
@@ -38,6 +39,16 @@ beforeEach(() => {
 });
 
 describe("recent-hosts module", () => {
+  it("prefers a direct endpoint and never chooses between multiple aliases", () => {
+    const target = { host: '192.168.0.42', port: 7777 };
+    const first = { host: 'first.local', port: 7777, aliases: [target.host], lastConnected: 3 };
+    const second = { host: 'second.local', port: 7777, aliases: [target.host], lastConnected: 2 };
+    const direct = { ...target, lastConnected: 1 };
+    expect(findSavedComputer([first, second, direct], target)).toBe(direct);
+    expect(findSavedComputer([first, second], target)).toBeUndefined();
+    expect(findSavedComputer([first], target)).toBe(first);
+  });
+
   it("strict persistence propagates a read failure without replacing the list", async () => {
     vi.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error("secure read failed"));
 

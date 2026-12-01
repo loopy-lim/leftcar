@@ -9,13 +9,15 @@ import {
   View,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { ArrowRight, ChevronDown, ChevronUp, CircleHelp, Globe, Laptop, QrCode, Trash2, X } from "lucide-react-native";
 import {
   beginHostSelection,
   isHostSelectionCurrent,
   isRequestContextCurrent,
+  type HostSelection,
   type SessionRequestContext,
   captureRequestContext,
-  connectHost,
+  connectHostWithFallback,
   controlHost,
   controlTarget,
   disconnectHost,
@@ -25,6 +27,9 @@ import {
   isUnauthorizedError,
   type CatalogView,
 } from "../src/control";
+import { ControlRequestError } from "../src/control-error";
+import { LocalizedError } from "../src/localized-error";
+import { readLocalIpv4Addresses } from "../src/local-ips";
 import { DEFAULT_CONTROL_PORT } from "../src/defaults";
 import { handleUnauthorized } from "../src/connect-flow";
 import {
@@ -38,7 +43,9 @@ import {
 import {
   clearRecentHosts,
   getRecentHosts,
+  mergeAdvertisedRoutes,
   removeRecentHost,
+  resolveConnectCandidates,
   saveRecentHostStrict,
   type RecentHostItem,
 } from "../src/recent-hosts";
@@ -56,6 +63,7 @@ import {
   Label,
   Notice,
   Surface,
+  VisualIcon,
 } from "../src/ui/primitives";
 
 interface HostConnectionAction {
@@ -92,6 +100,40 @@ function formatRelativeTime(timestamp: number, language: "ko" | "en"): string {
   }
   const diffDays = Math.floor(diffHours / 24);
   return language === "ko" ? `${diffDays}일 전` : `${diffDays}d ago`;
+}
+
+function isTransientConnectFailure(error: unknown): boolean {
+  if (error instanceof Error && error.name === "AbortError") return false;
+  if (error instanceof LocalizedError) return false;
+  if (error instanceof ControlRequestError) {
+    return error.kind === "transport" || error.kind === "timeout";
+  }
+  return true;
+}
+
+async function connectCandidatesWithRetry(
+  candidates: readonly string[],
+  port: number,
+  selection: HostSelection,
+  signal: AbortSignal,
+  isCurrent: () => boolean,
+): Promise<string | null> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (!isCurrent()) return null;
+    try {
+      return await connectHostWithFallback(candidates, port, {
+        selection,
+        signal,
+      });
+    } catch (error) {
+      if (!isCurrent() || (error instanceof Error && error.name === "AbortError")) {
+        return null;
+      }
+      if (!isTransientConnectFailure(error) || attempt === 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+    }
+  }
+  return null;
 }
 
 function useHostModel() {
@@ -274,7 +316,11 @@ function useHostModel() {
   }, [ip]);
 
   const doConnect = useCallback(
-    async (target: string, port = DEFAULT_CONTROL_PORT) => {
+    async (
+      target: string,
+      port = DEFAULT_CONTROL_PORT,
+      aliases?: readonly string[],
+    ) => {
       connectionAction.current?.controller.abort();
       const action: HostConnectionAction = {
         controller: new AbortController(),
@@ -295,29 +341,26 @@ function useHostModel() {
       setError(null);
       try {
         if (!isTrustedHost(target)) throw new Error(t.viewer.trustedHostError);
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          if (!isCurrent()) return;
-          try {
-            await connectHost(target, port, {
-              selection,
-              signal: action.controller.signal,
-            });
-            break;
-          } catch (e) {
-            if (!isCurrent() || (e instanceof Error && e.name === "AbortError"))
-              return;
-            if (attempt === 2) throw e;
-            await new Promise((resolve) =>
-              setTimeout(resolve, 300 * (attempt + 1)),
-            );
-          }
-        }
-        if (!isCurrent()) return;
+        const candidates = aliases?.length
+          ? resolveConnectCandidates(
+              { host: target, aliases: [...aliases] },
+              await readLocalIpv4Addresses(),
+            )
+          : [target];
+        const connectedHost = await connectCandidatesWithRetry(
+          candidates,
+          port,
+          selection,
+          action.controller.signal,
+          isCurrent,
+        );
+        if (!connectedHost || !isCurrent()) return;
         const context = captureRequestContext();
         if (!context || !isRequestContextCurrent(context)) return;
         action.context = context;
+        let catalog: CatalogView;
         try {
-          await context.client.request<CatalogView>("getCatalog");
+          catalog = await context.client.request<CatalogView>("getCatalog");
         } catch (e) {
           if (!isCurrent() || !isRequestContextCurrent(context)) return;
           if (isUnauthorizedError(e)) {
@@ -325,18 +368,24 @@ function useHostModel() {
               context,
               signal: action.controller.signal,
               beforeNavigate: () => setHasStoredToken(false),
-              navigate: { endpoint: formatHostEndpoint(target, port) },
+              navigate: { endpoint: formatHostEndpoint(connectedHost, port) },
             });
             return;
           }
           throw e;
         }
         if (!isCurrent() || !isRequestContextCurrent(context)) return;
-        const matched = Object.values(found).find((h) => h.host === target);
+        const matched = Object.values(found).find(
+          (h) => h.host === connectedHost || h.host === target,
+        );
+        void mergeAdvertisedRoutes(
+          { host: connectedHost, port },
+          catalog,
+        ).catch(() => undefined);
         // Recent-host persistence is best effort, but its late UI publication and
         // navigation still belong to this exact action and authenticated context.
         const recent = await saveRecentHostStrict(
-          target,
+          connectedHost,
           port,
           matched?.name,
           undefined,
@@ -435,9 +484,11 @@ type HostModel = ReturnType<typeof useHostModel>;
 function HostRow({
   item,
   model,
+  showAddress = true,
 }: {
   item: FoundHost | RecentHostItem;
   model: HostModel;
+  showAddress?: boolean;
 }) {
   const {
     t,
@@ -453,35 +504,39 @@ function HostRow({
   const recent = "lastConnected" in item ? item : null;
   return (
     <View className="flex-row flex-wrap items-center gap-2 border-t border-outline py-2.5">
-      <View className="min-w-32 flex-1 gap-0.5">
-        <Label variant="title" numberOfLines={2}>{item.name || t.common.myComputer}</Label>
-        <Label variant="code" tone="muted" numberOfLines={1} selectable>{endpoint}</Label>
-        {recent && (
-          <Label variant="caption" tone="muted">
-            {interpolate(t.viewer.lastConnected, {
-              time: formatRelativeTime(recent.lastConnected, language),
-            })}
-            {discoveredKeys.has(endpoint) ? ` · ${t.viewer.discoveredNow}` : ""}
-          </Label>
-        )}
+      <View className="min-w-32 flex-1 flex-row items-center gap-3">
+        <VisualIcon icon={Laptop} />
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Label variant="title" numberOfLines={2}>{item.name || endpoint}</Label>
+          {item.name && showAddress && <Label variant="code" tone="muted" selectable>{endpoint}</Label>}
+          {recent && (
+            <Label variant="caption" tone="muted">
+              {discoveredKeys.has(endpoint) ? t.viewer.discoveredNow : interpolate(t.viewer.lastConnected, {
+                time: formatRelativeTime(recent.lastConnected, language),
+              })}
+            </Label>
+          )}
+        </View>
       </View>
       <View className="flex-row items-center gap-1">
         <Action
+          icon={ArrowRight}
           variant="secondary"
           size="compact"
           label={t.common.connect}
           accessibilityLabel={`${t.common.connect}: ${item.name || item.host}, ${endpoint}`}
           busy={connectingTarget === endpoint}
           disabled={busy}
-          onPress={() => void doConnect(item.host, item.port)}
+          onPress={() => void doConnect(item.host, item.port, recent?.aliases)}
         />
         {recent && (
           <Action
             variant="ghost"
             size="icon"
-            label="×"
+            icon={X}
+            label={t.viewer.deleteHost}
             disabled={deleting || busy}
-            accessibilityLabel={`${t.viewer.deleteHost}: ${item.name || item.host}`}
+            accessibilityLabel={`${t.viewer.deleteHost}: ${item.name ? `${item.name}, ` : ""}${endpoint}`}
             onPress={() => void handleRemoveRecentHost(recent)}
           />
         )}
@@ -564,7 +619,8 @@ function RecentSection({ model }: { model: HostModel }) {
         </Label>
         <Action
           variant="ghost"
-          size="compact"
+          size="icon"
+          icon={Trash2}
           busy={deleting}
           onPress={() => void handleClearAllRecent()}
           label={t.viewer.clearRecentHosts}
@@ -572,7 +628,12 @@ function RecentSection({ model }: { model: HostModel }) {
       </View>
       <View>
         {recentHosts.map((item) => (
-          <HostRow key={formatHostEndpoint(item.host, item.port)} item={item} model={model} />
+          <HostRow
+            key={formatHostEndpoint(item.host, item.port)}
+            item={item}
+            model={model}
+            showAddress={recentHosts.some((other) => other !== item && other.name === item.name)}
+          />
         ))}
       </View>
     </Surface>
@@ -584,25 +645,18 @@ function ManualSection({ model }: { model: HostModel }) {
   return (
     <Surface className="gap-3">
       <Action
-        variant="secondary"
+        icon={QrCode}
         onPress={() => router.push("/pairing")}
         label={t.viewer.btnQrConnect}
       />
       <Action
         variant="ghost"
         className="self-start"
+        icon={manualOpen ? ChevronUp : ChevronDown}
         accessibilityState={{ expanded: manualOpen }}
         onPress={() => setManualOpen(!manualOpen)}
         label={t.viewer.manualTitle}
-      >
-        <Label
-          tone="muted"
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          {manualOpen ? "▴" : "▾"}
-        </Label>
-      </Action>
+      />
       {manualOpen ? (
         <View className="gap-3">
           <Label tone="muted">{t.viewer.manualDesc}</Label>
@@ -624,8 +678,8 @@ function ManualSection({ model }: { model: HostModel }) {
               <Action
                 variant="ghost"
                 size="icon"
-                label="×"
-                accessibilityLabel={t.common.cancel}
+                icon={X}
+                label={t.common.cancel}
                 onPress={() => setIp("")}
               />
             ) : null}
@@ -648,18 +702,11 @@ function ConnectionHelp({ model }: { model: HostModel }) {
       <Action
         variant="ghost"
         className="self-start"
+        icon={CircleHelp}
         accessibilityState={{ expanded: showTroubleshoot }}
         onPress={() => setShowTroubleshoot(!showTroubleshoot)}
         label={t.viewer.troubleshootTitle}
-      >
-        <Label
-          tone="muted"
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          {showTroubleshoot ? "▴" : "▾"}
-        </Label>
-      </Action>
+      />
       {showTroubleshoot ? (
         <View className="gap-4">
           {[
@@ -692,7 +739,7 @@ export default function Host() {
     <SafeArea className="flex-1 bg-canvas" edges={["left", "right", "bottom"]}>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-4xl gap-5 px-4 pb-8 pt-4"
+        contentContainerClassName="mx-auto w-full max-w-4xl gap-3 px-4 pb-5 pt-3"
         keyboardShouldPersistTaps="handled"
       >
         {model.busy ? (
@@ -720,15 +767,15 @@ export default function Host() {
             />
           </Notice>
         ) : null}
-        <View className={cn("gap-6", wide && "flex-row items-start")}>
-          <View className={cn("min-w-0 gap-6", wide && "flex-1")}>
+        <View className={cn("gap-4", wide && "flex-row items-start")}>
+          <View className={cn("min-w-0 gap-3", wide && "flex-1")}>
             <RecentSection model={model} />
             <DiscoverySection model={model} />
           </View>
-          <View className={cn("min-w-0 gap-4", wide && "w-72 shrink-0 border-l border-outline pl-5")}>
+          <View className={cn("min-w-0 gap-3", wide && "w-72 shrink-0 border-l border-outline pl-4")}>
             <ManualSection model={model} />
             <ConnectionHelp model={model} />
-            <Action variant="ghost" size="compact" className="self-start" onPress={() => router.push("/account")} label={t.viewer.remoteHelpTitle} />
+            <Action icon={Globe} variant="ghost" size="compact" className="self-start" onPress={() => router.push("/account")} label={t.viewer.remoteHelpTitle} />
             {model.hasStoredToken && (
               <Surface className="gap-1 border-t border-outline pt-3">
                 <Label variant="caption" tone="muted">{t.viewer.rememberTitle}</Label>

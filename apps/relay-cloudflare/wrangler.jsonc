@@ -31,7 +31,7 @@
   ],
   "routes": [
     {
-      "pattern": "leftcar.ll3.kr",
+      "pattern": "relay.leftcar.ll3.kr",
       "custom_domain": true
     }
   ]

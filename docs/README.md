@@ -39,6 +39,7 @@ Full Space의 SpatialPanel은 더 자유로운 3D 배치를 제공하지만 다�
 | 부록 | [Apple 화면 공유 비교 기준](apple-screen-sharing-baseline.md) | Apple UX·성능 기준과 Leftcar의 차이는 무엇인가 |
 | 부록 | [macOS 지속 전체 화면 캡처](macos-persistent-capture.md) | 선택기 없는 VNC 캡처의 승인·서명·fallback 경계 |
 | 부록 | [Windows 원격 Host 구현과 검증](windows-remote-host.md) | Windows 캡처·인코딩·입력·패키징에서 무엇이 구현되고 무엇이 미검증인가 |
+| 부록 | [원격 테스트 환경 세팅 절차](remote-testing-setup.md) | 임의의 머신·기기로 각 역할의 원격 검증 환경을 어떤 순서로 구성하는가 |
 
 결정 기록:
 

@@ -49,9 +49,9 @@ class StreamActivityPresentationTest {
                 }
                 layout(if (split) 1100 else 640, if (split) 660 else 420)
                 assertEquals(View.VISIBLE, surfaces.controls.visibility)
-                val videoArea = (root as android.widget.LinearLayout).getChildAt(0)
+                val videoArea = (root as android.widget.LinearLayout).getChildAt(1)
                 assertTrue(videoArea.height > 0)
-                assertEquals(videoArea.bottom, surfaces.controls.top)
+                assertEquals(surfaces.controls.bottom, videoArea.top)
                 assertEquals(split, surfaces.right != null)
                 val hud = ReflectionHelpers.getField<StreamHudController>(activity, "hud")
                 val button = ReflectionHelpers.getField<View>(hud, "inputView")
@@ -63,9 +63,9 @@ class StreamActivityPresentationTest {
                 shadowOf(Looper.getMainLooper()).idleFor(300, TimeUnit.MILLISECONDS)
                 layout(root.width, root.height)
                 assertEquals(View.VISIBLE, surfaces.controls.visibility)
-                assertEquals(videoArea.bottom, surfaces.controls.top)
+                assertEquals(surfaces.controls.bottom, videoArea.top)
                 assertFalse(button.isShown)
-                val actions = surfaces.controls.getChildAt(0) as android.widget.LinearLayout
+                val actions = surfaces.controls.getChildAt(0) as StreamControlPill
                 assertEquals(ViewerStrings.closeWindow, actions.getChildAt(1).contentDescription)
                 val shortcut = actions.getChildAt(0) as android.widget.Button
                 assertEquals(ViewerStrings.sendShortcut, shortcut.text)

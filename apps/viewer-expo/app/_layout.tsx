@@ -4,12 +4,13 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { UnikitThemeProvider, useUnikitTheme } from "@unikit-bridge/ui";
 import { useAppTheme, typography } from "../src/theme";
 import { LanguageProvider, useAppLanguage } from "../src/i18n";
-import { initializeRustra } from "../src/rustra";
+import { initializeUnikit } from "../src/unikit";
 import { diagnosticsRecorder } from "../src/diagnostics-recorder";
 
-initializeRustra();
+initializeUnikit();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -79,7 +80,7 @@ function NavigationStack() {
           }}
         />
         <Stack.Screen
-          name="rustra-proof"
+          name="unikit-proof"
           options={{
             title: "UniKit Bridge",
             headerBackTitle: t.common.back,
@@ -89,12 +90,27 @@ function NavigationStack() {
     </>
   );
 }
+function UnikitThemeSync({ mode }: { mode: "light" | "dark" }) {
+  const { setColorScheme } = useUnikitTheme();
+
+  useEffect(() => {
+    setColorScheme(mode);
+  }, [mode, setColorScheme]);
+
+  return null;
+}
+
 export default function RootLayout() {
+  const { mode } = useAppTheme();
+
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>
-        <NavigationStack />
-      </LanguageProvider>
+      <UnikitThemeProvider defaultColorScheme={mode}>
+        <UnikitThemeSync mode={mode} />
+        <LanguageProvider>
+          <NavigationStack />
+        </LanguageProvider>
+      </UnikitThemeProvider>
     </QueryClientProvider>
   );
 }
