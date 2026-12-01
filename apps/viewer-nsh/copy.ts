@@ -9,7 +9,7 @@ export const copy = {
       "stop": "정지"
     },
     "viewer": {
-      "activeStreamsSection": "현재 공유 중인 화면",
+      "activeStreamsSection": "열려 있는 화면",
       "btnConnectAction": "연결하기",
       "btnSettings": "설정",
       "connectedHostLabel": "연결된 컴퓨터:",
@@ -52,7 +52,7 @@ export const copy = {
       "stop": "Stop"
     },
     "viewer": {
-      "activeStreamsSection": "Active Screen Streams",
+      "activeStreamsSection": "Open displays",
       "btnConnectAction": "Connect",
       "btnSettings": "Settings",
       "connectedHostLabel": "Connected Computer:",
