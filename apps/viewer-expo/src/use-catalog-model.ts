@@ -97,6 +97,12 @@ import { NativeSettingsController, type NativeSettingsKey } from "./native-setti
 
 const launcher = NativeModules.StreamLauncher as StreamLauncher | undefined;
 
+function useCatalogConnection() {
+  const connection = useSyncExternalStore(subscribeConnectionChanged, controlClient, controlClient);
+  const context = useSyncExternalStore(subscribeConnectionChanged, captureRequestContext, captureRequestContext);
+  return { connection, context, connected: Boolean(connection), connectionRoute: connection && context ? context.route : undefined, localAddress: connection?.localAddress };
+}
+
 export function useCatalogModel() {
   // 오류 문구는 발생 시점 언어를 따른다 — 훅 t를 넣으면 언어 전환마다
   // 장기 콜백 신원이 흔들리므로 모듈 저장소에서 직접 읽는다.
@@ -131,10 +137,8 @@ export function useCatalogModel() {
     useState<EncoderExperimentId>("auto");
   const [udpSettingsDirty, setUdpSettingsDirty] = useState(false);
   const udpPreferenceRevision = useRef(0);
-  const connection = useSyncExternalStore(subscribeConnectionChanged, controlClient, controlClient);
-  const context = useSyncExternalStore(subscribeConnectionChanged, captureRequestContext, captureRequestContext);
+  const { connection, context, connected, connectionRoute, localAddress } = useCatalogConnection();
   const host = context ? `${context.target.host}:${context.target.port}` : "";
-  const connected = connection !== null;
   const nativeSettings = useMemo(() => new NativeSettingsController(), [host]);
   const nativeSettingsStatus = useSyncExternalStore(
     nativeSettings.subscribe, nativeSettings.getSnapshot, nativeSettings.getSnapshot,
@@ -1224,6 +1228,8 @@ export function useCatalogModel() {
     handleSwitchSessionSource,
     host,
     endpoint: context?.target,
+    connectionRoute,
+    localAddress,
     connected,
     launchingIndex,
     loading,

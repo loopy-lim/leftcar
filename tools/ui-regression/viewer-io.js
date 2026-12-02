@@ -25,6 +25,7 @@ export const io = {
   nativeListeners: new Map(),
   discoveryStarts: 0,
   discoveryStops: 0,
+  previews: [],
 };
 export const NativeModules = {
   StreamLauncher: {
@@ -34,6 +35,9 @@ export const NativeModules = {
     setOpusAudio(id, enabled) {
       if (!io.deferAudio) return Promise.resolve();
       return new Promise((resolve, reject) => io.audioRequests.push({ id, enabled, resolve, reject }));
+    },
+    captureStreamPreview(id, generation) {
+      return new Promise(resolve => io.previews.push({ id, generation, resolve }));
     },
     async getDecoderCapabilityHint() { return { maxInstances: 4 }; },
     setBalancedPresentation(id, balanced) {

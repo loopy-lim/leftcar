@@ -45,6 +45,7 @@ export interface SessionRequestContext {
   readonly client: ControlClient;
   readonly target: HostEndpoint;
   readonly selectionGeneration: number;
+  readonly route: "usb" | "network" | "relay";
   /** Verified network identity; null for the endpoint-bound USB path. */
   readonly identity: string | null;
   /** Exact token incarnation cached by this socket. */
@@ -169,7 +170,7 @@ async function openControl(
   port: number,
   signal?: AbortSignal,
   transport: "auto" | "wifi" = "auto",
-): Promise<{ client: ControlClient; credential: StoredCredential | null; identity: string | null }> {
+): Promise<Pick<SessionRequestContext, "client" | "credential" | "identity" | "route">> {
   const endpoint = { host: target, port };
   // 릴레이 주소(wss://…/v1/relay/<id>)는 워커 경유로 열린다 — USB 폴백과
   // QR 엔드포인트 자격 증명 대신 릴레이 호스트 ID 기준 저장소를 쓴다.
@@ -182,7 +183,7 @@ async function openControl(
         void rememberRelayPinnedHostKey(hostId, key);
       },
     });
-    return { client, credential: null, identity: client.hostKey ?? null };
+    return { client, credential: null, identity: client.hostKey ?? null, route: "relay" };
   }
   const allowUsbLoopback = transport === "auto" && classifyHostAddress(target) !== "overlay";
   const usb = allowUsbLoopback ? await getUsbState() : { attached: false, controlPort: 0 };
@@ -196,7 +197,7 @@ async function openControl(
         1500,
         async () => credential?.token ?? null,
       );
-      return { client: usbClient, credential, identity: null };
+      return { client: usbClient, credential, identity: null, route: "usb" };
     } catch {
       assertNotAborted(signal);
       // 루프백 실패는 네트워크 경로로 이어 시도한다.
@@ -240,7 +241,7 @@ async function openControl(
       await rememberPinnedHostKey(target, port, verifiedHostKey, signal);
     }
     credentialPromise = Promise.resolve(credential);
-    return { client: networkClient, credential, identity: verifiedHostKey };
+    return { client: networkClient, credential, identity: verifiedHostKey, route: "network" };
   } catch (error) {
     networkClient.close();
     throw error;
@@ -281,6 +282,7 @@ export async function connectHost(
       client: c,
       target: { host, port },
       selectionGeneration: selection.generation,
+      route: opened.route,
       identity: opened.identity,
       credential: opened.credential,
     };
@@ -367,6 +369,7 @@ export async function reconnectHost(
         client: c,
         target: origin.target,
         selectionGeneration: origin.selectionGeneration,
+        route: opened.route,
         identity: opened.identity,
         credential: opened.credential,
       };

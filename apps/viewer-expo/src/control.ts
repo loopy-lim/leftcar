@@ -272,6 +272,7 @@ export interface ReconfigureStreamOutput {
 export interface ControlClient {
   /** Numeric peer from the connected socket, including MagicDNS resolution. */
   readonly remoteAddress?: string;
+  readonly localAddress?: string;
   request<T>(command: string, args?: unknown, onWritten?: () => void): Promise<T>;
   close(): void;
   /** 서버가 서명으로 증명한 호스트 공개키(b64url). 평문(루프백) 모드면 없다. */
@@ -389,6 +390,9 @@ export function connect(
         destroy: () => socket.destroy(),
         on: (event, listener) => {
           socket.on(event, listener as never);
+        },
+        get localAddress() {
+          return socket.localAddress;
         },
         get remoteAddress() {
           return socket.remoteAddress;
@@ -527,6 +531,7 @@ interface ControlSocketHandle {
   on(event: "error", listener: (error: unknown) => void): unknown;
   on(event: "close", listener: () => void): unknown;
   readonly remoteAddress?: string | null;
+  readonly localAddress?: string | null;
 }
 
 type SocketOpener = (handlers: SocketHandlers) => ControlSocketHandle;
@@ -727,6 +732,7 @@ function connectVia(
       },
       hostKey: clientHostKey,
       remoteAddress: socket.remoteAddress ?? undefined,
+      localAddress: socket.localAddress ?? undefined,
     });
 
     /** 한 줄의 평문 JSON을 응답 매칭으로 처리한다. */

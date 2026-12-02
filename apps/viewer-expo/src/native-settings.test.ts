@@ -34,7 +34,7 @@ let selected: SessionRequestContext;
 beforeEach(() => {
   selected = {
     client: { request: vi.fn(), close: vi.fn(), whenClosed: vi.fn(), hostKey: null },
-    target: { host: "host-a", port: 7777 }, selectionGeneration: 1,
+    target: { host: "host-a", port: 7777 }, selectionGeneration: 1, route: "network",
     identity: null, credential: null,
   };
   vi.mocked(captureRequestContext).mockImplementation(() => selected);

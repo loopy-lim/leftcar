@@ -54,7 +54,7 @@ beforeEach(() => {
       hostKey: null,
     },
     target: { host: "host-a", port: 7777 },
-    selectionGeneration: 1,
+    selectionGeneration: 1, route: "network",
     identity: null,
     credential: null,
   };

@@ -6,12 +6,10 @@ import type {
   ExtendedDisplayPosition,
   ExtendedDisplayStatus,
 } from "./control";
-import type { ThemeTokens } from "./theme";
-import { Action, Field, Label, Notice, Surface } from "./ui/primitives";
+import { Action, Field, Label, Notice } from "./ui/primitives";
 
 type Props = {
   t: TranslationSchema;
-  colors: ThemeTokens;
   exists: boolean;
   pending: boolean;
   busy: boolean;
@@ -210,8 +208,7 @@ export function ExtensionDisplayCard(props: Props) {
   const { t, exists, pending, busy, configurable, status } = props;
   const [settings, setSettings] = useState(false);
   return (
-    <Surface variant="card" className="gap-3">
-      <Label variant="title">{t.host.extDisplaySection}</Label>
+    <View className="gap-3">
       <Action
         variant="secondary"
         size="compact"
@@ -254,6 +251,6 @@ export function ExtensionDisplayCard(props: Props) {
           onPress={props.onRemove}
         />
       ) : null}
-    </Surface>
+    </View>
   );
 }

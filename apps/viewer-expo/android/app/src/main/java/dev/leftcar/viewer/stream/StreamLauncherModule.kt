@@ -381,6 +381,19 @@ class StreamLauncherModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun isWifiLocalAddress(localAddress: String, promise: Promise) {
+        val manager = reactApplicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        promise.resolve(runCatching {
+            manager.allNetworks.any { network ->
+                val capabilities = manager.getNetworkCapabilities(network)
+                capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
+                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                    manager.getLinkProperties(network)?.linkAddresses?.any { it.address.hostAddress == localAddress } == true
+            }
+        }.getOrDefault(false))
+    }
+
+    @ReactMethod
     fun getDecoderCapabilityHint(promise: Promise) {
         val hint = runCatching { SplitDecoderCapability.readHint() }.getOrNull()
         val result = com.facebook.react.bridge.Arguments.createMap()
@@ -503,6 +516,18 @@ class StreamLauncherModule(reactContext: ReactApplicationContext) :
                 activityRegistry.current(instanceId)?.reportInputRequestResult(generation, requestId, error)
             }
             promise.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun captureStreamPreview(instanceId: String, generation: String, promise: Promise) {
+        reactApplicationContext.runOnUiQueueThread {
+            val activity = activityRegistry.focusable(instanceId, generation)
+            if (activity == null) promise.resolve(null)
+            else activity.capturePreview(instanceId, generation, {
+                activityRegistry.focusable(instanceId, generation) === activity &&
+                    liveStreams[instanceId]?.generation?.toString() == generation
+            }, promise::resolve)
         }
     }
 

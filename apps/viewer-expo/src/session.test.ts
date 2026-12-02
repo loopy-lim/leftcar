@@ -388,6 +388,7 @@ describe("control session connect lifecycle", () => {
     const session = await import("./session");
     await session.connectHost("10.0.0.5", 7777);
 
+    expect(session.captureRequestContext()?.route).toBe("usb");
     expect(calls).toEqual([{ host: "127.0.0.1", port: 6200, token: "e".repeat(64) }]);
   });
 
@@ -405,6 +406,7 @@ describe("control session connect lifecycle", () => {
     const session = await import("./session");
     await session.connectHost("100.65.75.77", 7777);
 
+    expect(session.captureRequestContext()?.route).toBe("network");
     expect(calls).toEqual([{ host: "100.65.75.77", port: 7777 }]);
   });
 

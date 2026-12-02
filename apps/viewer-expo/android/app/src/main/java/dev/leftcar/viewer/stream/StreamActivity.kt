@@ -166,6 +166,30 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
     private var xrRatioGeneration = 0L
     private var xrCreationInFlight: Job? = null
     private var ownershipGeneration: Long = 0L
+    private var previewBinding = 0L
+    private var previewFrameBaseline = 0L
+    private var previewPending = false
+
+    private fun renderedFrames(): Long = ViewerNative.streamStats(instanceId).let {
+        if (it == -1L) -1L else it and ((1L shl 28) - 1)
+    }
+
+    internal fun capturePreview(id: String, generation: String, ownsWindow: () -> Boolean, complete: (String?) -> Unit) {
+        val surfaces = streamSurfaces ?: return complete(null)
+        val surfaceGeneration = surfaceLifecycle.currentGeneration
+        val binding = previewBinding
+        fun current(): Boolean = !released && !isFinishing && !isDestroyed && !terminationHandled &&
+            instanceId == id && id == "src-$port" && ownershipGeneration.toString() == generation && ownsWindow() &&
+            previewBinding == binding && surfaceLifecycle.currentGeneration == surfaceGeneration &&
+            surfaceLifecycle.isAttached && surfaces === streamSurfaces && surfaces.allValid() &&
+            (window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE) == 0
+        if (previewPending || !current() || renderedFrames() <= previewFrameBaseline) return complete(null)
+        previewPending = true
+        StreamPreviewCapture.capture(surfaces, ::current) {
+            previewPending = false
+            complete(it)
+        }
+    }
 
     private fun applyXrPreferredAspectRatio(force: Boolean = false) {
         if (!packageManager.hasSystemFeature("android.software.xr.api.spatial")) return
@@ -433,6 +457,8 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
         } else {
             -1
         }
+        previewBinding++
+        if (result == 0) previewFrameBaseline = renderedFrames().coerceAtLeast(0)
         surfaceLifecycle.confirmAttached(result == 0)
         inputLanguageMonitor.reset()
         if (result == 0) {
@@ -1919,6 +1945,8 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
                 balancedPresentation,
             )
         }
+        previewBinding++
+        if (res == 0) previewFrameBaseline = renderedFrames().coerceAtLeast(0)
         surfaceLifecycle.confirmAttached(res == 0)
         inputLanguageMonitor.reset()
         if (res == 0) {

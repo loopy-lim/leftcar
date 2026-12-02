@@ -16,12 +16,11 @@ import {
   RefreshControl,
   ScrollView,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { ArrowLeftRight, ChevronDown, ChevronUp, FolderOpen, Keyboard, MonitorPlay, RefreshCw, Scaling, Settings, Square, X } from "lucide-react-native";
+import { ArrowLeftRight, ChevronDown, ChevronUp, Network, FolderOpen, Globe, Keyboard, Laptop, Monitor, MonitorPlay, PanelsTopLeft, RefreshCw, Scaling, Settings, Square, Usb, UsersRound, Wifi, X } from "lucide-react-native";
 import { cn, interpolate } from "@leftcar/ui-tokens";
 import type { DisplayInfo } from "../src/control";
 import { captureRequestContext, isRequestContextCurrent } from "../src/session";
@@ -35,12 +34,9 @@ import {
 } from "../src/usb";
 import { STREAM_PROFILES } from "../src/stream-profile";
 import { UdpStabilityControls } from "../src/UdpStabilityControls";
-import { resolveInitialStreamTarget } from "../src/streaming-policy";
-import {
-  resolveStreamMaximum,
-  resolveViewerProfileId,
-  type ViewerProfileSelection,
-} from "../src/viewer-preferences";
+import { CatalogDisplays } from "../src/CatalogDisplays";
+import StreamPreview from "../src/StreamPreview";
+import type { ViewerProfileSelection } from "../src/viewer-preferences";
 import type { ActiveStream } from "../src/catalog-model-types";
 import type { NativeSettingsKey } from "../src/native-settings";
 import { useCatalogModel } from "../src/use-catalog-model";
@@ -657,9 +653,7 @@ function UsbTransportStatus() {
     !error
   )
     return null;
-  if (state.attached && !error) {
-    return <Label variant="caption" tone="muted" accessibilityLiveRegion="polite">{t.viewer.usbAttached}</Label>;
-  }
+  if (state.attached && !error) return null;
   return (
     <Notice>
       <Label>
@@ -679,82 +673,6 @@ function UsbTransportStatus() {
       ) : null}
       {error ? <Label accessibilityRole="alert">{error}</Label> : null}
     </Notice>
-  );
-}
-
-function DisplayMiniature({ display }: { display: DisplayInfo }) {
-  const ratio = Math.max(
-    0.35,
-    Math.min(3, display.width / Math.max(1, display.height)),
-  );
-  const width = Math.min(36, 24 * ratio);
-  const height = width / ratio;
-  return (
-    <View
-      className="h-10 w-12 shrink-0 items-center justify-center rounded-lg border border-outline bg-surface"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <View
-        className="rounded border border-strong bg-subtle"
-        style={{ width, height }}
-      />
-      <View className="mt-1 h-0.5 w-4 rounded-full bg-strong" />
-    </View>
-  );
-}
-
-function DisplayRow({
-  display,
-  model,
-}: {
-  display: DisplayInfo;
-  model: CatalogModel;
-}) {
-  const { t } = useAppLanguage();
-  const { width } = useWindowDimensions();
-  const hasStreams = model.streams.length > 0;
-  const narrowRail = hasStreams && width >= 840 && width < 1000;
-  const inlineAction = width >= 360 && !narrowRail;
-  const switching = model.switchingSession !== null;
-  const launching = model.launchingIndex === display.index;
-  const profile =
-    STREAM_PROFILES.find(
-      (p) => p.id === resolveViewerProfileId(model.profileId, display),
-    ) ?? STREAM_PROFILES[0];
-  const size = resolveInitialStreamTarget(
-    display,
-    model.streamingPriority,
-    resolveStreamMaximum(display, model.profileId),
-    {
-      externalRoute: model.externalMediaRoute,
-      panelShortSide: model.panelShortSide,
-    },
-  );
-  return (
-    <View className={cn("gap-1 border-b border-outline py-2", inlineAction && "flex-row items-center justify-between gap-3")}>
-      <View className={cn("min-w-0 flex-row items-center gap-3", inlineAction && "flex-1")}>
-        <DisplayMiniature display={display} />
-        <View className="min-w-0 flex-1 gap-1">
-          <Label variant="title" numberOfLines={2}>{display.name}</Label>
-          <Label variant="caption" tone="muted">
-            {size.width} × {size.height} · {profile.fps} FPS
-            {display.index === 0 ? ` · ${t.viewer.primaryDisplay}` : ""}
-          </Label>
-        </View>
-      </View>
-      <Action
-        variant={display === model.displays[0] && !hasStreams ? "primary" : "secondary"}
-        icon={MonitorPlay}
-        size="compact"
-        className={inlineAction ? "self-center" : "self-start"}
-        busy={launching}
-        disabled={!model.connected || model.launchingIndex !== null || switching}
-        accessibilityLabel={`${hasStreams ? t.viewer.openNewWindow : t.common.open}: ${display.name}`}
-        label={t.common.open}
-        onPress={() => void model.openDisplay(display)}
-      />
-    </View>
   );
 }
 
@@ -793,7 +711,7 @@ function ActiveStreamCard({
         <View className="min-w-0 flex-1 gap-1">
           <Label variant="title" numberOfLines={2}>{stream.sourceName}</Label>
           <Label variant="code" tone="muted">
-            {stream.activeTarget.width} × {stream.activeTarget.height} · {stream.activeTarget.fps} FPS · {transportBadgeLabel(stream.mediaTransport)}
+            {stream.activeTarget.width} × {stream.activeTarget.height} · {stream.activeTarget.fps} FPS · {transportBadgeLabel(stream.mediaTransport, t.viewer.networkRoute)}
           </Label>
         </View>
       </View>
@@ -823,6 +741,7 @@ function ActiveStreamCard({
           label={t.common.stop}
         />
       </View>
+      <StreamPreview stream={stream} />
       {focusError && <Notice tone="error"><Label>{t.viewer.focusScreenFailed}</Label></Notice>}
       {stopError ? (
         <Notice tone="error">
@@ -936,14 +855,14 @@ function CatalogErrorNotice({ model }: { model: CatalogModel }) {
     <Notice tone="error">
       <View className="gap-2">
         <Label>{message}</Label>
-        <Action
-          variant="secondary"
-          size="compact"
-          className="self-start"
-          busy={model.refreshing}
-          onPress={model.host ? model.handleRefresh : () => router.replace("/host")}
-          label={model.host ? t.common.retry : t.viewer.btnFindHost}
-        />
+        <View className="flex-row flex-wrap items-center gap-1">
+          <Action
+            variant="secondary" size="compact" busy={model.refreshing}
+            onPress={model.host ? model.handleRefresh : () => router.replace("/host")}
+            label={model.host ? t.common.retry : t.viewer.btnFindHost}
+          />
+          {!model.connected && Boolean(model.host) && <Action icon={ArrowLeftRight} variant="ghost" size="compact" onPress={() => router.push("/host")} label={t.viewer.btnChangeHost} />}
+        </View>
       </View>
     </Notice>
   );
@@ -965,18 +884,43 @@ function CatalogHostIdentity({ host, port }: HostEndpoint) {
   return <Label variant={name ? "title" : "code"} numberOfLines={1} selectable>{name ?? formatHostEndpoint(host, port)}</Label>;
 }
 
-function CatalogHeader({
-  model,
-  openSettings,
-}: {
-  model: CatalogModel;
-  openSettings: () => void;
-}) {
+function useCatalogRoute(model: CatalogModel) {
+  const { t } = useAppLanguage();
+  const route = model.connectionRoute;
+  const local = model.localAddress;
+  const wifi = useQuery({
+    queryKey: ["catalog-wifi-address", local, model.endpoint?.host],
+    enabled: route === "network" && Boolean(local),
+    queryFn: async () => Boolean(local && await NativeModules.StreamLauncher?.isWifiLocalAddress?.(local)),
+    retry: false,
+  });
+  if (route === "usb") return { icon: Usb, name: "USB" };
+  if (route === "relay") return { icon: Globe, name: t.viewer.relayRoute };
+  if (route === "network" && wifi.data) return { icon: Wifi, name: "Wi-Fi" };
+  return { icon: Network, name: route ? t.viewer.networkRoute : null };
+}
+
+function CatalogRoute({ model }: { model: CatalogModel }) {
+  const { t } = useAppLanguage();
+  const [info, setInfo] = useState(false);
+  const { icon, name } = useCatalogRoute(model);
+  return <>
+    <Action icon={icon} variant="ghost" size="icon" onPress={() => setInfo(true)} label={name ? `${t.viewer.connectionInfo}: ${name}` : t.viewer.connectionInfo} />
+    <Sheet visible={info} title={t.viewer.connectionInfo} onClose={() => setInfo(false)}>
+      {name && <Label>{name}</Label>}
+      {model.endpoint && <Label variant="code" selectable>{formatHostEndpoint(model.endpoint.host, model.endpoint.port)}</Label>}
+      <Action icon={ArrowLeftRight} variant="secondary" onPress={() => { setInfo(false); router.push("/host"); }} label={t.viewer.btnChangeHost} />
+    </Sheet>
+  </>;
+}
+
+function CatalogHeader({ model, openSettings }: { model: CatalogModel; openSettings: () => void }) {
   const { t } = useAppLanguage();
   return (
     <>
-      <View className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-outline pb-4">
-        <View className="min-w-36 flex-1 gap-1">
+      <View className="flex-row flex-wrap items-center gap-x-2">
+        <VisualIcon icon={Laptop} size={18} />
+        <View className="min-w-24 flex-1">
           {model.endpoint && <CatalogHostIdentity key={model.host} {...model.endpoint} />}
           <View className="flex-row items-center gap-1.5">
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className={cn("size-2 rounded-full", model.connected ? "bg-live" : "bg-strong")} />
@@ -990,13 +934,7 @@ function CatalogHeader({
           </View>
         </View>
         <View className="flex-row flex-wrap items-center gap-1">
-          <Action
-            icon={ArrowLeftRight}
-            variant="ghost"
-            size="compact"
-            onPress={() => router.push("/host")}
-            label={t.viewer.btnChangeHost}
-          />
+          <CatalogRoute model={model} />
           <Action
             icon={Settings}
             variant="ghost"
@@ -1007,6 +945,7 @@ function CatalogHeader({
         </View>
       </View>
       <CatalogErrorNotice model={model} />
+      <UsbTransportStatus />
       <CatalogSettingsNotice model={model} openSettings={openSettings} />
     </>
   );
@@ -1016,7 +955,7 @@ function DisplayListHeader({ model }: { model: CatalogModel }) {
   return (
     <View className="flex-row items-center justify-between gap-2">
       <Label variant="title" className="flex-1">
-        {model.streams.length ? t.viewer.availableWindowsTitle : t.viewer.displaysSectionTitle}
+        {t.viewer.availableWindowsTitle}
       </Label>
       <Action
         icon={RefreshCw}
@@ -1076,10 +1015,8 @@ function AvailableDisplays({ displays, model }: { displays: DisplayInfo[]; model
   if (!model.host || (!displays.length && model.displays.length)) return null;
   return (
     <View className="gap-1">
-      <DisplayListHeader model={model} />
-      {displays.length ? displays.map((display) => (
-        <DisplayRow key={display.sourceId || display.index} display={display} model={model} />
-      )) : <DisplayListEmpty model={model} />}
+      {model.streams.length > 0 && <DisplayListHeader model={model} />}
+      {displays.length ? <CatalogDisplays displays={displays} model={model} /> : <DisplayListEmpty model={model} />}
     </View>
   );
 }
@@ -1092,27 +1029,26 @@ function CatalogTools({
   openFiles: () => void;
 }) {
   const { t } = useAppLanguage();
+  const [extension, setExtension] = useState(false);
   return (
-    <View className="gap-3">
-      {model.connected && (
-        <View className="items-start gap-1">
-          <Action icon={FolderOpen} variant="ghost" size="compact" onPress={openFiles} label={t.viewer.sectionFileTransfer} />
-          <Action icon={Keyboard} variant="ghost" size="compact" onPress={() => router.push("/input-sharing")} label={t.km.title} />
-        </View>
-      )}
-      <ExtensionSection model={model} />
-      <UsbTransportStatus />
+    <View className="shrink-0 items-start pt-3">
+      <View accessibilityRole="toolbar" accessibilityLabel={t.viewer.catalogTools} className="max-w-full flex-row flex-wrap items-center gap-x-0.5 rounded-lg bg-subtle p-1">
+        <Action icon={FolderOpen} variant="ghost" size="compact" className="max-w-full px-1.5" onPress={openFiles} label={t.viewer.sectionFileTransfer} />
+        <Action icon={Keyboard} variant="ghost" size="compact" className="max-w-full px-1.5" onPress={() => router.push("/input-sharing")} label={t.viewer.inputSharingTool} />
+        {model.extensionSupported && <Action icon={PanelsTopLeft} variant="ghost" size="compact" className="max-w-full px-1.5" label={t.viewer.extendDisplayTool} onPress={() => setExtension(true)} />}
+      </View>
+      <Sheet visible={extension} title={t.host.extDisplaySection} onClose={() => setExtension(false)}>
+        {extension && <ExtensionSection model={model} />}
+      </Sheet>
     </View>
   );
 }
 function ExtensionSection({ model }: { model: CatalogModel }) {
   const { t } = useAppLanguage();
-  const { colors } = useAppTheme();
   if (!model.extensionSupported) return null;
   return (
     <ExtensionDisplayCard
       t={t}
-      colors={colors}
       exists={Boolean(model.extensionDisplay)}
       pending={model.extensionRemovalPending}
       busy={model.extensionOperation !== null}
@@ -1133,7 +1069,7 @@ export default function Catalog() {
   const { t } = useAppLanguage();
   const { colors } = useAppTheme();
   const model = useCatalogModel();
-  const wide = useIsWideLayout();
+  const [tab, setTab] = useState<"screens" | "workspaces">("screens");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const pullRefresh = async () => {
@@ -1161,12 +1097,12 @@ export default function Catalog() {
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const hasStreams = model.streams.length > 0;
-  const displays = <AvailableDisplays displays={availableDisplays} model={model} />;
+  const wide = useIsWideLayout();
   return (
-    <SafeArea className="flex-1 bg-canvas" edges={["left", "right", "bottom"]}>
+    <SafeArea className={cn("flex-1 bg-canvas", wide ? "p-6" : "p-4")} edges={["left", "right", "bottom"]}>
       <ScrollView
-        className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-6xl gap-3 px-4 pb-5 pt-3"
+        className="min-h-0 flex-1"
+        contentContainerClassName="gap-3"
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -1177,17 +1113,20 @@ export default function Catalog() {
         }
       >
         <CatalogHeader model={model} openSettings={openSettings} />
-        <View className={cn("gap-4", wide && "flex-row items-start gap-5")}>
-          <View className={cn("min-w-0 gap-3", wide && "flex-1")}>
-            {hasStreams && <ActiveStreams model={model} onResolution={setResolutionSession} />}
-            {(!wide || !hasStreams) && displays}
+        <View className="flex-row flex-wrap items-center justify-between gap-1">
+          <View accessibilityRole="tablist" className="max-w-full flex-row flex-wrap items-center self-start rounded-lg bg-subtle p-1">
+            {([['screens', Monitor, t.viewer.screensTab], ['workspaces', UsersRound, t.viewer.workspacesTab]] as const).map(([key, icon, label]) => (
+              <Action key={key} icon={icon} label={label} size="compact" variant={tab === key ? "secondary" : "ghost"} className={tab === key ? "bg-surface" : undefined} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} onPress={() => setTab(key)} />
+            ))}
           </View>
-          <View className={cn("min-w-0 gap-3", wide && "border-l border-outline pl-4", wide && (hasStreams ? "flex-1" : "w-80 shrink-0"))}>
-            {wide && hasStreams && displays}
-            <CatalogTools model={model} openFiles={() => setFilesOpen(true)} />
-          </View>
+          {tab === "screens" && !hasStreams && <Action icon={RefreshCw} variant="ghost" size="icon" label={t.common.refresh} disabled={!model.host || model.refreshing || model.loading} onPress={model.handleRefresh} />}
         </View>
+        {tab === "screens" ? <View className="gap-2">
+          {hasStreams && <ActiveStreams model={model} onResolution={setResolutionSession} />}
+          <AvailableDisplays displays={availableDisplays} model={model} />
+        </View> : <Surface variant="inset"><Label tone="muted">{model.connected ? t.viewer.workspacesUnavailable : t.viewer.notConnectedError}</Label></Surface>}
       </ScrollView>
+      {model.connected && <CatalogTools model={model} openFiles={() => setFilesOpen(true)} />}
       <Sheet
         visible={settingsOpen}
         title={t.viewer.settingsTitle}

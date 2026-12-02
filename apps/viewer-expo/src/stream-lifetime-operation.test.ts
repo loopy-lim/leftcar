@@ -50,7 +50,7 @@ function context(host: string, generation: number): SessionRequestContext {
   return {
     client,
     target: { host, port: 7777 },
-    selectionGeneration: generation,
+    selectionGeneration: generation, route: "network",
     identity: null,
     credential: null,
   };

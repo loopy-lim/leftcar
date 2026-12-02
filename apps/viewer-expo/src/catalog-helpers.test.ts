@@ -130,7 +130,7 @@ describe("requestWithReconnect 미연결 오류", () => {
     const context = {
       client: { request: vi.fn(async () => { throw unauthorized; }), close: vi.fn(), whenClosed: vi.fn(), hostKey: null },
       target: { host: "10.0.0.1", port: 7777 },
-      selectionGeneration: 7,
+      selectionGeneration: 7, route: "network" as const,
       identity: null,
       credential: null,
     };
@@ -152,7 +152,7 @@ it("source permission denial gives an actionable Host review and retry message",
 it("a retained window starts a fresh operation after reconnecting to the same Host, while old operations stay cancelled", async () => {
   let requests = 0;
   const client = { request: async <T>() => { requests += 1; return "accepted" as T; }, close: vi.fn(), whenClosed: vi.fn(), hostKey: null };
-  const context = { client, target: { host: "10.0.0.1", port: 7777 }, selectionGeneration: 10,
+  const context = { client, target: { host: "10.0.0.1", port: 7777 }, selectionGeneration: 10, route: "network" as const,
     identity: null, credential: null };
   vi.mocked(controlHost).mockReturnValue("10.0.0.1:7777");
   vi.mocked(captureRequestContext).mockReturnValue(context);
@@ -172,7 +172,7 @@ it("a retained window uses its selected target while the connected badge is clea
   let requests = 0;
   const request = async <T>() => { requests += 1; return "accepted" as T; };
   const context = { client: { request, close: vi.fn(), whenClosed: vi.fn(), hostKey: null },
-    target: {host: "10.0.0.1", port: 7777}, selectionGeneration: 13, identity: null, credential: null };
+    target: {host: "10.0.0.1", port: 7777}, selectionGeneration: 13, route: "network" as const, identity: null, credential: null };
   vi.mocked(controlHost).mockReturnValue("");
   vi.mocked(captureRequestContext).mockReturnValue(context);
   await expect(requestForCurrentSelection("10.0.0.1:7777")("getCatalog")).resolves.toBe("accepted");
@@ -193,7 +193,7 @@ describe("transport replay admission", () => {
     const failure = new ControlRequestError("control connection closed", "transport");
     const origin: SessionRequestContext = {
       client: { request: vi.fn(async () => { throw failure; }), close: vi.fn(), whenClosed: vi.fn(), hostKey: null },
-      target: { host: "10.0.0.1", port: 7777 }, selectionGeneration: 22, identity: null, credential: null,
+      target: { host: "10.0.0.1", port: 7777 }, selectionGeneration: 22, route: "network", identity: null, credential: null,
     };
     const replacement: SessionRequestContext = { ...origin, client: { ...origin.client,
       request: async <T>() => ({ accepted: true }) as T } };
