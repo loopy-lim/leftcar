@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getTranslation } from "@leftcar/ui-tokens";
 import { SystemAlertBanners } from "./components/SystemAlertBanners";
+import { DesktopModes } from "./components/DesktopModes";
 import FileShareCard from "./components/FileShareCard";
 import SessionPipelineDiagnostics from "./SessionPipelineDiagnostics";
 import SessionEncoderDiagnostics from "./SessionEncoderDiagnostics";
@@ -25,6 +26,15 @@ const session: SessionRow = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Host user-visible safety states", () => {
+  it("offers both desktop roles when idle, without duplicating the sharing action during a stream", () => {
+    const idle = renderToStaticMarkup(<DesktopModes language="en" t={t} onShare={() => {}} />);
+    expect(idle).toContain(t.host.desktopShare);
+    expect(idle).toContain(t.host.desktopConnect);
+    const streaming = renderToStaticMarkup(<DesktopModes language="en" t={t} />);
+    expect(streaming).not.toContain(t.host.desktopShare);
+    expect(streaming).toContain(t.host.desktopConnect);
+  });
+
   it("announces a pending quality change beside its disabled controls", () => {
     const html = renderToStaticMarkup(<QualityOverride session={session} qualitySupported qualityPercent={40} qualityBusy language="en" onSetQuality={async () => {}} />);
     expect(html).toContain('role="status"');

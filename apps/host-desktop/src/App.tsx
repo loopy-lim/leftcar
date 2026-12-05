@@ -19,12 +19,8 @@ import { useHostStatus } from "./hooks/useHostStatus";
 import { useSessionActions } from "./hooks/useSessionActions";
 import { DashboardHeader, type ThemeMode } from "./components/DashboardHeader";
 import { DashboardFooter } from "./components/DashboardFooter";
-import { IdleStudioView } from "./components/IdleStudioView";
-import { StreamsListView } from "./components/StreamsListView";
-import {
-  SystemAlertBanners,
-  TerminationBanner,
-} from "./components/SystemAlertBanners";
+import { DashboardWorkspace } from "./components/DashboardWorkspace";
+import { SystemAlertBanners } from "./components/SystemAlertBanners";
 import { DashboardModals } from "./modals/DashboardModals";
 
 function readSavedThemeMode(): ThemeMode {
@@ -292,41 +288,22 @@ function Dashboard() {
   const { copiedToast, copyText } = useCopyToast();
   const t = getTranslation(language);
 
-  const {
-    sessions,
-    devices,
-    inputRequests,
-    terminationNotice,
-    dismissTerminationNotice,
-    error,
-    ready,
-    inputPermission,
-    screenPermission,
-    platform,
-    controlPort,
-    lanIp,
-    refresh,
-  } = useHostStatus(t, language);
-
+  const status = useHostStatus(t, language);
+  const { sessions, devices, error, ready, inputPermission, screenPermission, platform, controlPort, lanIp, refresh } = status;
+  const actions = useSessionActions(t, refresh);
   const {
     inputActionError,
     stopError,
     setInputActionError,
     inputBusy,
-    qualityBusy,
     actionsBusy,
-    actionErrors,
-    retrySessionAction,
     pendingStopSession,
     setPendingStopSession,
     openAccessibilitySettings,
     requestInputPermission,
-    toggleSessionInput,
-    setSessionQuality,
     forceStopSession,
-  } = useSessionActions(t, refresh);
+  } = actions;
 
-  const [showInspector, setShowInspector] = useState(false);
   const [pairingMode, setPairingMode] = useState<"create" | "manage" | null>(null);
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -477,41 +454,14 @@ function Dashboard() {
           />
         )}
 
-        {isStreaming ? (
-          <StreamsListView
-            sessions={sessions}
-            inputPermission={inputPermission}
-            inputBusy={inputBusy}
-            showInspector={showInspector}
-            inputRequestSessions={inputRequests.map(
-              (request) => request.session,
-            )}
-            t={t}
-            onToggleInspector={() => setShowInspector((prev) => !prev)}
-            onToggleInput={toggleSessionInput}
-            onSetQuality={setSessionQuality}
-            qualityBusy={qualityBusy}
-            actionsBusy={actionsBusy}
-            actionErrors={actionErrors}
-            onRetryAction={retrySessionAction}
-            onForceStop={setPendingStopSession}
-          />
-        ) : (
-          <IdleStudioView
-            screenReady={ready && (platform !== "macos" || screenPermission)}
-            deviceState={deviceState}
-            t={t}
-            onOpenPairing={() => setPairingMode("create")}
-          />
-        )}
-        {terminationNotice && (
-          <TerminationBanner
-            notice={terminationNotice}
-            language={language}
-            t={t}
-            onDismiss={dismissTerminationNotice}
-          />
-        )}
+        <DashboardWorkspace
+          status={status}
+          actions={actions}
+          deviceState={deviceState}
+          language={language}
+          t={t}
+          onOpenPairing={() => setPairingMode("create")}
+        />
       </main>
 
       <DashboardFooter

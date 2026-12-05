@@ -42,6 +42,8 @@ pub mod window_metrics;
 pub mod windows_backend;
 pub mod wire;
 
+mod desktop_viewer;
+
 use bootstrap::{local_lan_ip, tailscale_ip, warm_display_catalog};
 use std::sync::Arc;
 use tauri::menu::{Menu, MenuItem};
@@ -198,8 +200,11 @@ pub fn run() {
     ensure_debug_dev_server_available();
     // Tauri와 무관한 기동 순서는 bootstrap 한 벌을 사이드카(leftcar-hostd)와
     // 공유한다 — 실패 대화상자만 Tauri 앱의 몫이다.
-    let services =
-        bootstrap::start_host_services().unwrap_or_else(|message| fatal_startup_error(message));
+    #[cfg(target_os = "linux")]
+    let services = bootstrap::start_host_services_with_backend(desktop_viewer::capture_backend);
+    #[cfg(not(target_os = "linux"))]
+    let services = bootstrap::start_host_services();
+    let services = services.unwrap_or_else(|message| fatal_startup_error(message));
     let warmup_backend = services.warmup_backend.clone();
 
     tauri::Builder::default()
@@ -208,6 +213,8 @@ pub fn run() {
             get_status,
             list_input_requests,
             get_host_platform,
+            desktop_viewer::desktop_viewer_available,
+            desktop_viewer::open_desktop_viewer,
             get_control_port,
             get_lan_ip,
             get_input_permission,
@@ -254,6 +261,11 @@ pub fn run() {
             set_wan_access
         ])
         .setup(move |app| {
+            app.manage(desktop_viewer::LaunchGate::default());
+            #[cfg(target_os = "linux")]
+            if let Some(window) = app.get_webview_window("main") {
+                window.set_title("Leftcar")?;
+            }
             // 클립보드 접근은 플러그인의 Rust API로 한다(U5). pbcopy/pbpaste는
             // 이 주입이 없는 환경의 폴백일 뿐이다.
             services
