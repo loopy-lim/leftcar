@@ -48,6 +48,12 @@ pub struct HostServices {
 
 /// 기동 순서 한 벌. 실패 메시지는 기존 `run()`의 것을 그대로 쓴다.
 pub fn start_host_services() -> Result<HostServices, String> {
+    start_host_services_with_backend(platform_backend)
+}
+
+pub(crate) fn start_host_services_with_backend(
+    backend: impl FnOnce() -> Result<SharedBackend, String>,
+) -> Result<HostServices, String> {
     let normal_data = dirs::data_dir();
     let profile = state_profile::StateProfile::from_environment(normal_data.as_deref())?;
     if profile.is_benchmark() {
@@ -58,7 +64,7 @@ pub fn start_host_services() -> Result<HostServices, String> {
             .file(".source-grants.lock")
             .ok_or("Host state directory unavailable")?,
     )?;
-    let backend = platform_backend()?;
+    let backend = backend()?;
     let warmup_backend = backend.clone();
     // 호스트 정체 키: QR과 핸드셰이크 서명의 뿌리. 최초 기동에서 생성·영속된다.
     let identity = Arc::new(identity::load_or_create(
@@ -186,7 +192,7 @@ fn platform_backend() -> Result<SharedBackend, String> {
 }
 
 #[cfg(target_os = "linux")]
-fn platform_backend() -> Result<SharedBackend, String> {
+pub(crate) fn platform_backend() -> Result<SharedBackend, String> {
     Ok(Arc::new(crate::linux_backend::LinuxBackend::new()?))
 }
 
