@@ -47,9 +47,7 @@ impl PanelClient {
     ///에서 EOF로 드러난다.
     pub fn connect(port: u16, token: &str) -> Result<Self, String> {
         let stream = TcpStream::connect(("127.0.0.1", port)).map_err(|error| {
-            format!(
-                "패널 포트 {port} 연결 실패: {error} — leftcar 호스트가 실행 중인지 확인하세요"
-            )
+            format!("패널 포트 {port} 연결 실패: {error} — leftcar 호스트가 실행 중인지 확인하세요")
         })?;
         let _ = stream.set_nodelay(true);
         // SO_RCVTIMEO/SO_SNDTIMEO는 소켓 단위 옵션이라 복제 전에 걸면
@@ -100,23 +98,21 @@ impl PanelClient {
             })?;
 
         let mut raw = Vec::new();
-        let read =
-            crate::panel::read_capped_line(&mut self.reader, &mut raw, MAX_RESPONSE_BYTES)
-                .map_err(|error| match error {
-                    // 서버가 토큰 불일치로 즉시 닫을 때 아직 못 읽은 요청이 버퍼에
-                    // 남아 있으면 우아한 FIN 대신 RST가 온다 — EOF와 같은 의미다.
-                    crate::panel::LineError::Io(error) => match error.kind() {
-                        std::io::ErrorKind::ConnectionReset
-                        | std::io::ErrorKind::BrokenPipe => connection_closed(),
-                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => {
-                            timed_out()
-                        }
-                        _ => format!("패널 응답 읽기 실패: {error}"),
-                    },
-                    crate::panel::LineError::TooLong => format!(
-                        "패널 응답이 {MAX_RESPONSE_BYTES} 바이트 상한을 넘었습니다"
-                    ),
-                })?;
+        let read = crate::panel::read_capped_line(&mut self.reader, &mut raw, MAX_RESPONSE_BYTES)
+            .map_err(|error| match error {
+            // 서버가 토큰 불일치로 즉시 닫을 때 아직 못 읽은 요청이 버퍼에
+            // 남아 있으면 우아한 FIN 대신 RST가 온다 — EOF와 같은 의미다.
+            crate::panel::LineError::Io(error) => match error.kind() {
+                std::io::ErrorKind::ConnectionReset | std::io::ErrorKind::BrokenPipe => {
+                    connection_closed()
+                }
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => timed_out(),
+                _ => format!("패널 응답 읽기 실패: {error}"),
+            },
+            crate::panel::LineError::TooLong => {
+                format!("패널 응답이 {MAX_RESPONSE_BYTES} 바이트 상한을 넘었습니다")
+            }
+        })?;
         if read == 0 {
             return Err(connection_closed());
         }
@@ -322,11 +318,8 @@ mod tests {
         let dir = TempDir::new("ok");
         std::fs::write(dir.0.join("panel-port"), "41234\n").unwrap();
         std::fs::write(dir.0.join("panel-token"), "  secret42 \n").unwrap();
-        let (port, token) = discover(
-            &dir.0.join("panel-token"),
-            &dir.0.join("panel-port"),
-        )
-        .unwrap();
+        let (port, token) =
+            discover(&dir.0.join("panel-token"), &dir.0.join("panel-port")).unwrap();
         assert_eq!(port, 41234);
         assert_eq!(token, "secret42");
     }
@@ -334,20 +327,12 @@ mod tests {
     #[test]
     fn discover_rejects_missing_and_malformed_files() {
         let dir = TempDir::new("bad");
-        let error = discover(
-            &dir.0.join("panel-token"),
-            &dir.0.join("panel-port"),
-        )
-        .unwrap_err();
+        let error = discover(&dir.0.join("panel-token"), &dir.0.join("panel-port")).unwrap_err();
         assert!(error.contains("토큰 파일"), "{error}");
 
         std::fs::write(dir.0.join("panel-token"), "secret").unwrap();
         std::fs::write(dir.0.join("panel-port"), "not-a-port").unwrap();
-        let error = discover(
-            &dir.0.join("panel-token"),
-            &dir.0.join("panel-port"),
-        )
-        .unwrap_err();
+        let error = discover(&dir.0.join("panel-token"), &dir.0.join("panel-port")).unwrap_err();
         assert!(error.contains("유효한 포트"), "{error}");
     }
 }

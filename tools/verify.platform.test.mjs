@@ -83,11 +83,11 @@ test('doctor follows Bun releases compatible with the packageManager baseline', 
   try {
     for (const accepted of [baseline, `${major}.${minor}.${patch + 2}`, `${major}.${minor + 5}.0`]) {
       state.bun = accepted;
-      expect(diagnose('js', { platform: 'darwin' })).toBe(true);
+      expect(diagnose('rust', { platform: 'linux' })).toBe(true);
     }
     for (const rejected of [`${major}.${minor}.${Math.max(0, patch - 1)}`, `${major}.${Math.max(0, minor - 1)}.9`, `${major + 1}.0.0`, 'not-a-version']) {
       state.bun = rejected;
-      expect(diagnose('js', { platform: 'darwin' })).toBe(false);
+      expect(diagnose('rust', { platform: 'linux' })).toBe(false);
     }
   } finally { state.bun = null; }
 });

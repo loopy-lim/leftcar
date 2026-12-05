@@ -146,8 +146,9 @@ fn panel_dir_from_env(
     match os {
         PanelOs::Linux => None,
         PanelOs::Mac => tmp_dir.map(|base| std::path::PathBuf::from(base).join("leftcar")),
-        PanelOs::Windows => local_app_data
-            .map(|base| std::path::PathBuf::from(base).join("leftcar")),
+        PanelOs::Windows => {
+            local_app_data.map(|base| std::path::PathBuf::from(base).join("leftcar"))
+        }
     }
 }
 
@@ -841,12 +842,22 @@ mod tests {
     fn panel_dir_falls_back_per_platform() {
         // 리눅스는 XDG가 없으면 발견 불가 — 명시적 경로를 쓰게 한다.
         assert_eq!(
-            panel_dir_from_env(PanelOs::Linux, None, Some(std::ffi::OsStr::new("/tmp")), None),
+            panel_dir_from_env(
+                PanelOs::Linux,
+                None,
+                Some(std::ffi::OsStr::new("/tmp")),
+                None
+            ),
             None
         );
         // macOS는 유저별 TMPDIR로.
         assert_eq!(
-            panel_dir_from_env(PanelOs::Mac, None, Some(std::ffi::OsStr::new("/var/folders/T/")), None),
+            panel_dir_from_env(
+                PanelOs::Mac,
+                None,
+                Some(std::ffi::OsStr::new("/var/folders/T/")),
+                None
+            ),
             Some(std::path::PathBuf::from("/var/folders/T/").join("leftcar"))
         );
         assert_eq!(panel_dir_from_env(PanelOs::Mac, None, None, None), None);
