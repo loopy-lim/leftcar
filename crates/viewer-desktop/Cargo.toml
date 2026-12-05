@@ -1,0 +1,23 @@
+[package]
+name = "viewer-desktop"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+viewer-app-core = { path = "../viewer-app-core" }
+leftcar_viewer = { package = "android-viewer", path = "../../native/android-viewer" }
+viewer-decoder = { path = "../viewer-decoder" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+rand = "0.10"
+base64 = "0.22"
+
+[dev-dependencies]
+secure-channel = { path = "../secure-channel" }
+fec-core = { path = "../fec-core" }
+
+[[bin]]
+name = "leftcar-viewer-smoke"
+path = "src/bin/leftcar-viewer-smoke.rs"

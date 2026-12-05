@@ -8,8 +8,11 @@
 //! writes a minimal SPS/PPS/IDR set that all Android AVC decoders accept.
 //! Real streams come from the host encoder over adb push.
 
-use std::io::{Read, Write};
+#[cfg(target_os = "android")]
+use std::io::Read;
+use std::io::Write;
 
+#[cfg(target_os = "android")]
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 2 {
@@ -34,6 +37,128 @@ fn main() {
     run(&data);
 }
 
+#[cfg(not(target_os = "android"))]
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    match args.as_slice() {
+        [flag] if flag == "--gen" => Ok(std::io::stdout().write_all(minimal_stream())?),
+        [flag, path] if flag == "--desktop" => {
+            let mut decoder = viewer_decoder::OpenH264Decoder::open()?;
+            desktop_decode(&std::fs::read(path)?, false, |au, pts| decoder.decode(au, pts))
+        }
+        #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+        [flag, path] if flag == "--desktop-nvdec" => {
+            let data = std::fs::read(path)?;
+            let hevc = viewer_decoder::split_annexb(&data).iter().find_map(|n| match n.bytes {
+                [0x40 | 0x42, 1..=7, ..] => Some(true),
+                [header, ..] if header & 0x9f == 7 => Some(false),
+                _ => None,
+            }).ok_or("missing AVC SPS or HEVC VPS/SPS")?;
+            let mut decoder = viewer_decoder::NvdecDecoder::open()?;
+            let aus = desktop_aus(&data, hevc);
+            let mut frames = 0;
+            let mut elapsed = std::time::Duration::ZERO;
+            for (i, au) in aus.iter().map(Some).chain(std::iter::once(None)).enumerate() {
+                let start = std::time::Instant::now();
+                let batch = match au {
+                    Some(au) => decoder.decode(au, i as i64 * 1_000_000 / 60)?,
+                    None => decoder.drain()?,
+                };
+                elapsed += start.elapsed();
+                for f in batch {
+                    frames += 1;
+                    println!("DECODED {frames} {}x{} pts={}", f.width, f.height, f.pts_us);
+                }
+            }
+            println!("SUMMARY frames={frames} decode_ms={:.3}", elapsed.as_secs_f64() * 1000.);
+            if frames == 0 { return Err("no decoded frames".into()); }
+            Ok(())
+        }
+        _ => Err("usage: decode_harness --desktop <input.264> | --desktop-nvdec <Annex-B file> (Linux LP64) | --gen".into()),
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn desktop_decode(
+    data: &[u8],
+    hevc: bool,
+    mut decode: impl FnMut(
+        &[u8],
+        i64,
+    ) -> Result<
+        Vec<viewer_decoder::DecodedFrame>,
+        viewer_decoder::DesktopDecodeError,
+    >,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::time::{Duration, Instant};
+    let mut frames = 0;
+    let mut elapsed = Duration::ZERO;
+    for (i, au) in desktop_aus(data, hevc).iter().enumerate() {
+        let start = Instant::now();
+        let decoded = decode(au, i as i64 * 1_000_000 / 60)?;
+        elapsed += start.elapsed();
+        for f in decoded {
+            frames += 1;
+            println!("DECODED {frames} {}x{} pts={}", f.width, f.height, f.pts_us);
+        }
+    }
+    println!(
+        "SUMMARY frames={frames} decode_ms={:.3}",
+        elapsed.as_secs_f64() * 1000.
+    );
+    if frames == 0 {
+        return Err("no decoded frames".into());
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "android"))]
+fn desktop_aus(data: &[u8], hevc: bool) -> Vec<Vec<u8>> {
+    let mut aus = Vec::new();
+    let mut current = Vec::new();
+    let mut has_slice = false;
+    for nal in viewer_decoder::split_annexb(data) {
+        let (slice, prefix, header_offset) = if hevc {
+            let kind = (nal.bytes[0] >> 1) & 63;
+            (kind < 32, matches!(kind, 32..=35 | 39), 2)
+        } else {
+            let kind = nal.bytes[0] & 31;
+            (matches!(kind, 1 | 5), matches!(kind, 6..=9 | 14..=18), 1)
+        };
+        let first_slice = slice
+            && nal
+                .bytes
+                .get(header_offset)
+                .is_some_and(|header| header & 0x80 != 0);
+        if has_slice && (first_slice || prefix) {
+            aus.push(std::mem::take(&mut current));
+            has_slice = false;
+        }
+        current.extend_from_slice(&[0, 0, 0, 1]);
+        current.extend_from_slice(nal.bytes);
+        has_slice |= slice;
+    }
+    if !current.is_empty() {
+        aus.push(current);
+    }
+    aus
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+#[test]
+fn frames_multislice_pictures_and_associates_prefixes_with_next_picture() {
+    let stream = [
+        &[
+            0, 0, 0, 1, 0x67, 0x42, 0, 0, 0, 1, 0x65, 0x80, 0, 0, 0, 1, 0x65, 0x40,
+        ][..],
+        &[0, 0, 0, 1, 0x41, 0x80, 0, 0, 0, 1, 0x41, 0x20],
+        &[
+            0, 0, 0, 1, 0x09, 0xf0, 0, 0, 0, 1, 0x67, 0x42, 0, 0, 0, 1, 0x65, 0x80,
+        ],
+    ];
+    assert_eq!(desktop_aus(&stream.concat(), false), stream);
+}
+
 /// Baseline SPS/PPS + one IDR slice for 64x64. Fields are valid baseline
 /// (profile_idc=66, level 10); decoders tolerate QP-only slices.
 fn minimal_stream() -> &'static [u8] {
@@ -51,6 +176,7 @@ fn minimal_stream() -> &'static [u8] {
     ]
 }
 
+#[cfg(target_os = "android")]
 fn run(data: &[u8]) {
     // Split into access units by IDR boundaries (simplified AU framing:
     // SPS+PPS+IDR = one AU; each non-IDR slice = one AU).
@@ -159,6 +285,7 @@ fn run(data: &[u8]) {
 
 /// F-03 device evidence: `count` concurrent hardware decoder instances decode
 /// the same golden stream simultaneously (docs/02 F-03, docs/08 H08).
+#[cfg(target_os = "android")]
 fn multi_decode(path: &str, count: usize) {
     let mut data = Vec::new();
     if let Err(e) = std::fs::File::open(path).and_then(|mut f| f.read_to_end(&mut data)) {
@@ -221,8 +348,10 @@ fn multi_decode(path: &str, count: usize) {
 }
 
 /// Shared AU extraction used by both run() and multi_decode().
+#[cfg(target_os = "android")]
 type ConfigAndAus = ((Vec<u8>, Vec<u8>), Vec<Vec<u8>>);
 
+#[cfg(target_os = "android")]
 fn frame_stream(data: &[u8]) -> Option<ConfigAndAus> {
     let nals = viewer_decoder::split_annexb(data);
     if nals.is_empty() {

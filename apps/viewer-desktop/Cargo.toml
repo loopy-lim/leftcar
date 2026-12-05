@@ -1,0 +1,22 @@
+[package]
+name = "leftcar-viewer"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "leftcar-viewer"
+path = "src/main.rs"
+
+[dependencies]
+viewer-desktop = { path = "../../crates/viewer-desktop" }
+viewer-decoder = { path = "../../crates/viewer-decoder" }
+viewer-app-core = { path = "../../crates/viewer-app-core" }
+eframe = { version = "0.33", features = ["wgpu"] }
+egui = "0.33"
+mdns-sd = "0.11"
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+keymap = { path = "../../crates/keymap" }
