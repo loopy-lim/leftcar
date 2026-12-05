@@ -258,10 +258,66 @@ jobs:
           path: ${{ runner.temp }}/android-internal-manifest.json
           if-no-files-found: error
 
+  build-linux:
+    name: Linux Host (deb + AppImage)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Tag must match the Host bundle version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test "${GITHUB_REF_NAME#v}" = "$(jq -r .version apps/host-desktop/src-tauri/tauri.conf.json)"
+      - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          workspaces: apps/host-desktop/src-tauri
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.21.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.1
+      - name: Tauri Linux build libraries (AppImage tooling needs libfuse2)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+      - run: bun install --frozen-lockfile
+      - name: Verified internal Linux packaging (deb, AppImage, manifest)
+        env:
+          LEFTCAR_BUILD_RECEIPTS: ${{ runner.temp }}/leftcar-receipts
+        run: bun run build host-linux-internal
+      - name: Stage packages under their release names
+        run: |
+          manifest="$(find "$RUNNER_TEMP/leftcar-receipts" -name host-linux-internal-manifest.json | head -1)"
+          version="$(jq -r .artifactMetadata.version "$manifest")"
+          test "$version" != null
+          mkdir -p "$RUNNER_TEMP/asset"
+          jq -r '.artifactBuildPaths[] | select(.role=="host-deb" or .role=="host-appimage") | .role + " " + .buildPath' "$manifest" |
+            while read -r role path; do
+              case "$role" in
+                host-deb) cp "$path" "$RUNNER_TEMP/asset/Leftcar-Host-${version}_amd64.deb" ;;
+                host-appimage) cp "$path" "$RUNNER_TEMP/asset/Leftcar-Host-${version}_amd64.AppImage" ;;
+              esac
+            done
+          cp "$manifest" "$RUNNER_TEMP/host-linux-internal-manifest.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-host-packages
+          path: ${{ runner.temp }}/asset/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: host-linux-internal-manifest
+          path: ${{ runner.temp }}/host-linux-internal-manifest.json
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub Release
-    needs: [build-macos, build-windows, build-android]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-macos, build-windows, build-android, build-linux]
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.build-macos.result == 'success' && needs.build-windows.result == 'success' && needs.build-android.result == 'success' &&
+      (needs.build-linux.result == 'success' || vars.LEFTCAR_RELEASE_LINUX != 'true')
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -270,14 +326,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - name: Download build artifacts from this run
+      - name: Download build artifacts (Linux packages only when LEFTCAR_RELEASE_LINUX is true)
         env:
           GH_TOKEN: ${{ github.token }}
+          LEFTCAR_RELEASE_LINUX: ${{ vars.LEFTCAR_RELEASE_LINUX }}
         run: |
           mkdir -p "$RUNNER_TEMP/assets"
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
-            --name macos-host-zip --name windows-host-setup --name android-viewer-apk \
-            -D "$RUNNER_TEMP/assets"
+          names="macos-host-zip windows-host-setup android-viewer-apk"
+          if [ "$LEFTCAR_RELEASE_LINUX" = "true" ]; then names="$names linux-host-packages"; fi
+          args=""; for name in $names; do args="$args --name $name"; done
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" $args -D "$RUNNER_TEMP/assets"
       - name: Compose release assets with checksums
         run: |
           mkdir -p "$RUNNER_TEMP/dist"

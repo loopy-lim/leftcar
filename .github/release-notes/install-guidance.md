@@ -37,6 +37,20 @@
 - 브라우저가 `.exe`를 위험 파일로 표시할 수 있다. 마찬가지로 서명
   경로(코드 서명 인증서 구매)를 열면 사라지는 경고다.
 
+### Linux (`Leftcar-Host-*_amd64.deb`, `Leftcar-Host-*_amd64.AppImage`)
+
+- 서명되지 않은 내부 후보 빌드다. 무결성은 `SHA256SUMS.txt`로만 확인할 수 있다.
+- 화면을 **공유하는** Linux 컴퓨터에는 Hyprland·sway 등 wlr 프로토콜을 제공하는
+  Wayland 컴포지터가 필요하다. GNOME(Mutter)과 X11에서의 화면 공유는 지원하지 않는다.
+- `sudo apt install ./Leftcar-Host-*_amd64.deb`로 설치하고 앱 메뉴에서 **Leftcar**를 연다.
+  AppImage도 실행하면 같은 앱이 열린다. FUSE 없이 실행하려면 `--appimage-extract-and-run`을 붙인다.
+- Leftcar에서 **내 화면 공유** 또는 **다른 컴퓨터에 연결**을 선택한다. 화면 공유가 지원되지 않는
+  Linux 세션에서는 화면 보기로 바로 들어간다.
+- NVIDIA 하드웨어 가속을 사용할 수 없으면 H.264 소프트웨어 폴백에 시스템 `openh264`가 필요하다
+  (deb 의존성에는 포함되어 있지 않다).
+- 실제 Android 뷰어 수용이 끝나기 전 단계라, 저장소 변수 `LEFTCAR_RELEASE_LINUX`를
+  `true`로 두지 않으면 공개 릴리스에는 올라가지 않는다.
+
 ### Android 뷰어 (`Leftcar-Viewer-*.apk`)
 
 - APK는 이 저장소의 내부 디버그 키로 서명된다(기존 설치와 같은 키라

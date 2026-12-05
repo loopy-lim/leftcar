@@ -8,3 +8,19 @@ NVENC 작업(위 섹션) 이후 남았던 세 가지 기존 상태를 같은 세
 - **아키텍처 검사 기존 위반 32건**: 커밋된 km 입력 모듈이 체커 스트리밍 규칙(네트워크는 Rust, import 화이트리스트)과 미정합이었고 km 계획 문서가 "별도 후속"으로 남겨둔 상태였다. 프로젝트의 기정 패턴(문서화된 경로 한정 예외 — StreamActivity XR 코루틴, KeyBridge 어댑터, Opus nio 선례)대로 `tools/architecture-check/ts.ts`에 km 디렉터리 한정 예외를 추가: (a) km main/test 소스의 소켓·암호·nio·Shizuku·HiddenApiBypass·org.json import, (b) km 모듈의 자체 TCP 소켓(호스트 Rust km 세션과의 고주파 채널이 설계 경계), (c) KeyBridge AIDL 바인딩 사이트로 KmKeyBridgeLease를 문서와 함께 명시. `architecture-check: TS/Kotlin rules clean` 도달, 체커 자체 테스트 3/3.
 - **결과**: `cargo test -- --test-threads=1` = **400/400 전부 통과**(리눅스에서 최초), clippy -D warnings 통과, `bun run test:architecture` 통과.
 - **한계**: 이번 체커 변경은 TS 측만이다 — cargo 측 미러 구현이 km을 별도 스캔한다면 후속 대조가 필요하다(현재 `bun run test:architecture`가 실행하는 것은 TS 측).
+
+## Linux Host 내부 패키지(deb · AppImage) 산출과 실행 — 2026-12-05
+
+사용자 요청 "리눅스도 데스크탑처럼 설치할 수 있게"에 따라 Linux Host를 deb와 AppImage로 포장하는 경로를 추가했다. 등급: E3(빌드 산출·manifest 검증) + E5 일부(같은 머신 Hyprland에서 패키지 바이너리 실행·창 표시·CLI 상태 확인). 실기기 뷰어 수용은 아니다.
+
+- **빌드 경로**: `bun run build host-linux-internal`(`tools/build.mjs`)이 `tauri.linux.conf.json`으로 `tauri build --bundles deb,appimage --target x86_64-unknown-linux-gnu`를 돌리고 `host-linux-internal-manifest.json`을 남긴다. `doctor`에 `host-linux` 범위(pkg-config webkit2gtk-4.1·gtk+-3.0·ayatana-appindicator3-0.1·librsvg-2.0)를, `build.host-plan.mjs`에 Linux 플랜을, `release-inputs.mjs`에 `host-linux-internal` 스코프(`internal-unsigned`)를 추가했다.
+- **번들러 제약 두 가지(빌드 스크립트가 흡수)**: linuxdeploy는 type-2 AppImage라 `libfuse2` 없이는 실행되지 않는다 → `APPIMAGE_EXTRACT_AND_RUN=1`. 번들 안의 `strip`이 `.relr.dyn`(SHT_RELR)을 모른다 → `NO_STRIP=1`(배포판 라이브러리는 이미 strip됨: webkit2gtk 98.8MB 동일).
+- **대상 검사**: `inspectTargetArtifact`가 deb 안 `usr/bin/leftcar-host-desktop`을 `ar p` + `tar -xOf`로 꺼내 ELF 머신(62=x86_64)을 확인하고, AppImage는 런타임 ELF 헤더를 확인한다. `dpkg`가 없는 머신에서도 동작한다.
+- **실측(Arch, Hyprland 0.56, bun 1.4.1(npx)·rustc 1.99.1)**:
+  - `bun tools/doctor.mjs host-linux` → `OK Tauri Linux libraries ... webkit2gtk-4.1 2.54.1`
+  - `bun run build host-linux-internal` → `Finished 2 bundles`: `Leftcar Host_0.1.14_amd64.deb`(4,241,296 B), `Leftcar Host_0.1.14_amd64.AppImage`(108,014,072 B). manifest `target={linux,x64,x86_64-unknown-linux-gnu}`, `signing.classification=internal-unsigned`, `releaseInputs.status=blocked`(INTERNAL_SCOPE 등 내부 스코프 차단).
+  - `bun tools/release-manifest.mjs verify <manifest>` → `Manifest source hash and all current artifact hashes verified`
+  - deb 데이터: `usr/bin/leftcar-cli`, `usr/bin/leftcar-host-desktop`, 아이콘, `.desktop`; `Depends: libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0`.
+  - 실행(bwrap로 `${XDG_RUNTIME_DIR}/leftcar`와 `XDG_DATA_HOME`을 격리해 다른 개발 인스턴스 상태를 보존): deb 바이너리와 AppImage `AppRun` 모두 Hyprland에 "Leftcar Host" 창을 띄우고(`hyprctl clients`, mapped=true) `display catalog warm: 1 display(s)`, 제어 서버·mDNS·패널 파일을 남겼다. `leftcar-cli status` → `플랫폼 linux / LAN IP 192.168.0.7 / 제어 포트 <port> / 세션 없음`.
+- **CI·릴리스**: `ci.yml` `linux-host` 잡(ubuntu: Tauri Linux 라이브러리 설치 → Host crate `cargo test`/`clippy`). 패키지 빌드는 `release.yml` `build-linux` 잡이 한다 — 0.1.15 배포 준비 커밋(d9e2c22)의 영역별 검증 구조(설치 파일은 Release 워크플로에서만)에 맞춰 리베이스했다. `release.yml` `build-linux` 잡은 태그마다 패키지를 만들고, `publish`는 저장소 변수 `LEFTCAR_RELEASE_LINUX=true`일 때만 공개 자산에 포함한다(실뷰어 수용 전 공개 안정판 아님).
+- **한계**: 미서명. GNOME(Mutter)·X11 미지원. 소프트웨어 폴백용 `openh264`는 deb 의존성에 없다(배포판별 패키지명이 다름). deb `Description`이 `(none)`이다(tauri.conf.json에 해당 키 없음). 이 머신의 시스템 bun이 1.4.1 핀과 달라(1.4.3) `npx bun@1.4.1`로 진입했다 — 환경 문제이며 저장소 변경은 아니다. CI 실행은 푸시 후 확인해야 한다.

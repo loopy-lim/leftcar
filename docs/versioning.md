@@ -29,6 +29,7 @@ GitHub API `/repos/loopy-lim/leftcar/releases/latest` 조회 기준 최신 공�
 | 배포 키 Android | `bun run build android-release` | 별도 키 설정 필요. 서명 성공만으로 기존 설치 업데이트·실기기 수용·게시 완료 아님 |
 | 내부 macOS | `bun run build host-macos-internal` | 실제 seal 확인, 기본 ad-hoc. `LEFTCAR_HOST_SIGNING_IDENTITY` 지정 시 shim 포함 번들 전체 서명을 팀·보안 타임스탬프·hardened runtime으로 검증. 공증·게시는 하지 않음 |
 | 공증 macOS | `zsh tools/release-macos-notarize.zsh <signed.app> <zip>` | 서명된 번들을 공증·스테이플하고 격리 속성을 붙인 ZIP 해제본을 `spctl`이 Notarized Developer ID로 받아들이는지 확인 |
+| 내부 Linux | `bun run build host-linux-internal` | deb + AppImage, 패키지 안 주 바이너리와 AppImage 런타임의 ELF 대상 검사. 미서명, 실뷰어 수용 전 내부 후보 |
 | Windows | Windows CI/Windows의 Tauri build | 실제 산출물/서명·GPU·설치·업데이트 근거를 별도 보관 |
 
 빌드 결과의 표시 버전뿐 아니라 실제 APK/Info.plist의 식별자·버전, 서명 인증서·seal, ABI, 내장 JS/native를 검증한다. 내부 서명 키는 새로 만들지 않고 기존 시험 키를 명시해 사용하며 비밀 값은 로그·receipt에 기록하지 않는다.
@@ -42,10 +43,14 @@ GitHub API `/repos/loopy-lim/leftcar/releases/latest` 조회 기준 최신 공�
 ```text
 bun run release:preflight -- --scope android-internal --json
 bun run release:preflight -- --scope host-macos-internal --json
+bun run release:preflight -- --scope host-linux-internal --json
 bun run build android-internal
 bun run build host-macos-internal
+bun run build host-linux-internal
 bun run release:manifest -- verify /absolute/path/build-manifest.json
 ```
+
+Linux 패키지는 Release 워크플로(`release.yml`의 `build-linux` 잡)가 태그 또는 수동 실행 때 만든다. `ci.yml`의 `linux-host` 잡은 Linux에서만 컴파일되는 Host 백엔드의 테스트·clippy만 돌린다. 공개 릴리스 목록에는 저장소 변수 `LEFTCAR_RELEASE_LINUX`를 `true`로 둘 때만 함께 올라간다. Linux Host의 실제 뷰어 수용([지원 범위](completion-and-support.md))이 끝나기 전까지는 내부 후보다.
 
 preflight는 component 버전·Android ABI/Rust target·필수 capture shim 심볼·lockfile·Gradle 배포 checksum과 의존성 관측을 검사한다. 내부 빌드가 가능하다는 `internalBuildable`과 공개 배포 가능한 `distributionReady`를 구분한다. 내부 scope는 구조가 맞으면 빌드 준비를 통과할 수 있지만, 남은 취약점·알 수 없는 라이선스·미완료 검사·서명 때문에 공개 배포 상태는 false일 수 있다. `android-release` scope는 공개 준비가 미완료이면 실패한다.
 

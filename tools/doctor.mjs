@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 export const root = resolve(import.meta.dirname, '..');
 const require = createRequire(join(root, 'apps/viewer-expo/package.json'));
 export function diagnose(scope = 'all', { platform = process.platform } = {}) {
-  if (!['all','js','android','host-macos','windows','rust'].includes(scope)) throw new Error(`Unknown doctor scope: ${scope}`);
+  if (!['all','js','android','host-macos','host-linux','windows','rust'].includes(scope)) throw new Error(`Unknown doctor scope: ${scope}`);
   let failures = 0;
   const check = (label, fn) => { try { console.log(`OK ${label}: ${fn()}`); } catch (e) { failures++; console.error(`MISSING ${label}: ${e.message}`); } };
   const version = (cmd, args=['--version']) => execFileSync(cmd,args,{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
@@ -40,6 +40,14 @@ export function diagnose(scope = 'all', { platform = process.platform } = {}) {
     let debugKeyReady=false;try {debugKeyReady=statSync(debugKey).isFile();}catch{}
     console.log(debugKeyReady?'INFO existing debug/internal signing file available (certificate checked during packaging)':'NOTE debug/internal APK packaging needs an existing app/debug.keystore or absolute LEFTCAR_INTERNAL_DEBUG_KEYSTORE; no automatic key creation');
     check('Android Rust target', () => {if(!version('rustup',['target','list','--installed']).includes('aarch64-linux-android'))throw new Error('rustup target add aarch64-linux-android');return 'aarch64-linux-android';});
+  }
+  if (scope==='host-linux' || (scope==='all' && platform==='linux')) {
+    if (platform !== 'linux') check('Linux Host platform', () => { throw new Error('host-linux checks require Linux'); });
+    else check('Tauri Linux libraries (webkit2gtk-4.1, GTK3, ayatana-appindicator, librsvg)', () => {
+      const missing=['webkit2gtk-4.1','gtk+-3.0','ayatana-appindicator3-0.1','librsvg-2.0'].filter(module=>{try{version('pkg-config',['--modversion',module]);return false}catch{return true}});
+      if(missing.length)throw new Error(`pkg-config modules missing: ${missing.join(', ')} (Debian/Ubuntu: libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev; Arch: webkit2gtk-4.1 gtk3 libayatana-appindicator librsvg)`);
+      return `webkit2gtk-4.1 ${version('pkg-config',['--modversion','webkit2gtk-4.1'])}`;
+    });
   }
   if (scope==='host-macos' || (scope==='all' && platform==='darwin')) {
     if (platform !== 'darwin') check('macOS Host platform', () => { throw new Error('host-macos checks require macOS'); });

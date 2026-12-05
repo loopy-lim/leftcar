@@ -12,6 +12,7 @@ vi.mock('node:child_process', async importOriginal => ({
     if (command === 'node') return 'v22.21.1';
     if (command === 'rustc') return `rustc ${readFileSync(join(root, 'rust-toolchain.toml'), 'utf8').match(/channel = "([^"]+)"/)[1]} fixture`;
     if (command === 'rustup') return 'x86_64-pc-windows-msvc';
+    if (command === 'pkg-config') return '2.54.1';
     if (command === '/usr/bin/xcrun') throw new Error('Swift absent in platform fixture');
     throw new Error(`Unexpected command ${command}`);
   },
@@ -90,4 +91,17 @@ test('doctor follows Bun releases compatible with the packageManager baseline', 
       expect(diagnose('rust', { platform: 'linux' })).toBe(false);
     }
   } finally { state.bun = null; }
+});
+
+test('Linux Host scope checks the Tauri Linux libraries only on Linux', () => {
+  calls.length = 0;
+  expect(diagnose('host-linux', { platform: 'linux' })).toBe(true);
+  expect(calls.filter(([command]) => command === 'pkg-config').map(([, args]) => args)).toEqual([
+    ['--modversion', 'webkit2gtk-4.1'], ['--modversion', 'gtk+-3.0'], ['--modversion', 'ayatana-appindicator3-0.1'], ['--modversion', 'librsvg-2.0'],
+    ['--modversion', 'webkit2gtk-4.1'],
+  ]);
+  expect(calls.map(([command]) => command)).not.toContain('/usr/bin/xcrun');
+  calls.length = 0;
+  expect(diagnose('host-linux', { platform: 'darwin' })).toBe(false);
+  expect(calls.map(([command]) => command)).not.toContain('pkg-config');
 });
