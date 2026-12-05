@@ -16,4 +16,4 @@ name = "decode_harness"
 path = "src/bin/decode_harness.rs"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-# host builds link nothing from mediandk
+libloading = "0.8"

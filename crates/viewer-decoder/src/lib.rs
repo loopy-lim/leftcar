@@ -9,9 +9,15 @@
 
 mod android;
 mod annex_b;
+#[cfg(not(target_os = "android"))]
+mod desktop;
 
 pub use android::*;
 pub use annex_b::*;
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+pub use desktop::NvdecDecoder;
+#[cfg(not(target_os = "android"))]
+pub use desktop::{DecodedFrame, DesktopDecodeError, OpenH264Decoder};
 
 // -- host-side tests (pure parser) ----------------------------------------------
 

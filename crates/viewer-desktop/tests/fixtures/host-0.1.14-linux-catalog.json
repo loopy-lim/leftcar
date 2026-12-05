@@ -1,0 +1,41 @@
+{
+  "captureBackends": [
+    {
+      "hint": "권장 · Wayland 화면 복사 + NVENC 하드웨어 HEVC/H.264(소프트웨어 폴백)",
+      "id": "wlrootsScreencopy",
+      "label": "wlroots Screencopy"
+    }
+  ],
+  "displays": [
+    {
+      "height": 1080,
+      "index": 0,
+      "name": "HDMI-A-3",
+      "sourceId": "linux:output:HDMI-A-3",
+      "width": 1920
+    }
+  ],
+  "encoderExperiments": [
+    {
+      "hint": "호스트가 사용 가능한 인코더 경로를 선택합니다.",
+      "id": "auto",
+      "label": "자동",
+      "requiresReconnect": true
+    }
+  ],
+  "inputAllowed": true,
+  "mediaHost": "192.0.2.7",
+  "platform": "linux",
+  "reconfigureEncoderExperiment": true,
+  "reconfigureSource": true,
+  "tailscaleHost": "100.64.0.1",
+  "udpStabilityCapabilities": {
+    "adaptivePacing": true,
+    "burstDatagramOptions": [2, 4, 8, 16],
+    "fecParityOptions": [2, 4],
+    "profiles": ["auto", "responsive", "balanced", "stable"],
+    "requiresReconnect": true,
+    "version": 1
+  },
+  "virtualDisplayControl": false
+}
