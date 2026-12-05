@@ -2,10 +2,8 @@ name: Release
 
 # 공개 저장소의 GitHub 러너에서 macOS Host ZIP, Windows NSIS 설치 파일,
 # 기존 내부 디버그 키로 서명한 Android APK를 만든다.
-# tag push(v*)일 때만 GitHub Release를 만들어 올리고, workflow_dispatch는 빌드
-# 산출물을 워크플로 아티팩트로만 남긴다(릴리즈 리허설용). 설치 안내는 macOS
-# 서명 상태에 맞춰 publish 잡이 고른다.
-# 로컬 Mac의 키체인으로 서명·공증하려면 CONTRIBUTING.md의 절차를 따른다.
+# 태그에서만 GitHub Release를 만든다. macOS가 미공증이면 초안으로 남기며,
+# 수동 실행은 워크플로 아티팩트만 만든다.
 
 on:
   push:
@@ -266,6 +264,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -294,16 +293,22 @@ jobs:
             if [ -n "$tag_notes" ]; then printf '%s\n\n' "$tag_notes"; fi
             node tools/release-notes.mjs .github/release-notes/install-guidance.md --macos "$MACOS_SIGNING"
           } > "$RUNNER_TEMP/notes.md"
-      - name: Create or update the release
+      - name: Create the release without overwriting existing assets
         env:
           GH_TOKEN: ${{ github.token }}
+          MACOS_SIGNING: ${{ needs.build-macos.outputs.signing }}
+        shell: bash
         run: |
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/dist"/* --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/dist"/* \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "Leftcar $GITHUB_REF_NAME" \
-              --latest \
-              --notes-file "$RUNNER_TEMP/notes.md"
+            echo "Release already exists. Leaving its assets unchanged."
+            exit 0
           fi
+          case "$MACOS_SIGNING" in
+            notarized) visibility=(--latest) ;;
+            ad-hoc) visibility=(--draft) ;;
+            *) echo "Unknown macOS signing mode: $MACOS_SIGNING" >&2; exit 1 ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/dist"/* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag "${visibility[@]}" \
+            --title "Leftcar $GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md"

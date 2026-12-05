@@ -71,7 +71,7 @@ zsh tools/release-macos-notarize.zsh "$SIGNED_APP" "$OUTPUT_ZIP"
 
 로컬 인증서와 `notarytool store-credentials` 프로필은 Mac에만 둔다. 공개 저장소에 개인 Mac 러너를 등록하지 않는다. 브랜치 조건이나 러너 라벨은 외부 기여 코드의 러너 접근을 차단하지 못한다. 키를 내보내지 않고 자동화하려면 신뢰된 워크플로만 실행할 별도 비공개 릴리스 저장소가 필요하다.
 
-GitHub 호스팅 Release는 Apple 시크릿이 없으면 ad-hoc ZIP을 만든다. 로컬 공증 ZIP을 공개 배포할 때는 같은 태그의 macOS ZIP과 `SHA256SUMS.txt`를 함께 교체하고, `bun tools/release-notes.mjs .github/release-notes/install-guidance.md --macos notarized`로 만든 설치 안내로 갱신한다. 다른 플랫폼 자산은 그대로 둔다.
+GitHub 호스팅 Release는 Apple 시크릿이 없으면 ad-hoc ZIP을 만들어 릴리스를 초안으로 남긴다. 같은 태그에서 만든 로컬 공증 ZIP으로 교체하고 전체 자산의 `SHA256SUMS.txt`를 다시 계산한다. `bun tools/release-notes.mjs .github/release-notes/install-guidance.md --macos notarized`로 설치 안내를 갱신한다. 초안에서 받은 자산을 검증하고 나서 게시한다. 다른 플랫폼 자산은 그대로 둔다.
 
 호스팅 러너에서 자동 서명하는 대안은 Apple 개인키를 GitHub에 맡겨야 하므로 기본 설정에서는 사용하지 않는다. 아래 도구의 `--dry-run`은 `.p12`를 만들어 비대화형 서명만 검증한다. 이 옵션 없이 실행하면 Apple 시크릿을 등록한다.
 
