@@ -73,7 +73,20 @@ t=10.1s ui_frames=60 ... cpu_one_core_pct=15 rss_mb=220
 | M2 | macOS 빌드·실행, VideoToolbox 검증 | Tailscale로 범위가 제한된 소스 아카이브 전송 성공. 원격 T3가 격리 작업 트리 작업을 거부해 Mac 실행·설치는 미검증 |
 | P1 | deb·AppImage에서 하나의 `Leftcar` 진입점으로 공유와 화면 보기 선택. 보기 창은 내부 렌더러로 열고, 지원되지 않는 공유 환경에서는 보기로 진입. Cargo 산출물과 deb 내부 파일 대조 | 격리 Linux에서 각 패키지의 단일 앱 항목, 연결 코드 창, 보기 창 재열기, 앱 종료 시 함께 닫힘 확인. 비지원 캡처 경로의 중복 실행 차단은 격리 프로세스 테스트 통과. 서명·공개 배포 없음 |
 
-### 2.5 남은 위험
+### 2.5 리뷰 결과와 남은 일 (2026-12-06)
+
+엔진·디코더는 세 번의 독립 리뷰와 수정을 거쳤고, 마지막 확인 리뷰에서 8건 중 6건 FIXED·2건 PARTIAL 판정을 받았다. 리뷰가 남긴 것과 그 밖에 열려 있는 일은 아래와 같다.
+
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| 입력 재전송 소진 미통지 | P2 잔여 | 공유 스케줄러(`native/android-viewer/src/input_protocol.rs`)가 재전송 한도에 닿으면 대기 입력을 `ReleaseAll`로 바꾸는데, 엔진이 이를 호출자에게 알리지 않는다(`crates/viewer-desktop/src/media.rs`). 256칸 초과는 막혔고 이 경로는 기존 스케줄러 동작이다. |
+| NVDEC `Drop` 연속 실패 | P2 잔여 | `flush()`가 두 번 연속 실패해도 CUDA 컨텍스트를 해제해 해제가 확인되지 않은 채 끝날 수 있다(`crates/viewer-decoder/src/desktop/nvdec.rs`). 첫 실패 뒤 성공하는 경로는 테스트로 확인했다. |
+| B-frame EOF 드레인 16/16 | 미확인 | 수정 레인은 16/16을 보고했지만 리뷰어가 쓴 release 하네스가 다른 체크아웃 빌드여서 독립 확인되지 않았다. 다음 빌드에서 `/tmp/leftcar-c6-bframes.264`로 재확인한다. |
+| macOS에서 드러난 세 가지 | 수정 대기 | Homebrew openh264 2.7.0은 인코더 `iStride[2]`도 검사한다(테스트 인코더가 `[w, w/2, 0, 0]`이면 `EncodeFrame` 실패). `libopenh264.dylib` bare 이름은 Homebrew 경로를 찾지 못한다(`LEFTCAR_OPENH264_PATH` 필요). 마지막 슬라이스 뒤에 비-VCL NAL(SEI/AUD)이 오는 호출에서 openh264가 그림을 버린다 — 하네스 AU 분할기가 SEI를 앞 P 프레임에 붙이면 VT 인코더 스트림에서 GOP마다 1프레임을 잃는다. |
+| Mac Host 기본(HEVC) | Linux만 | macOS Host는 HEVC를 먼저 보낸다. NVDEC이 있는 Linux 뷰어는 재생하고, 그 외에는 "이 빌드는 H.264만 디코딩합니다"로 종료한다. macOS용 VideoToolbox 디코더와 macOS 통합 셸은 Mac 레인에 남아 있고, 코드 전달은 리눅스 머신의 SSH 공개키 등록 뒤 가능하다. |
+| 통합 앱 macOS 적용 | 대기 | "내 화면 공유 / 다른 컴퓨터에 연결"은 Linux 패키지만 해당한다. |
+
+### 2.6 남은 위험
 
 - 역방향 키 표의 정확성(한글 IME는 `Text` 이벤트로 보내고 키 코드는 물리 키 기준).
 - Linux Host 입력 자동 허용은 컴포저터 가상 입력 글로벌이 있을 때만 켜지므로 UI는 `LCS1`/`LCA1.enabled`를 보고 입력 컨트롤을 열어야 한다.
