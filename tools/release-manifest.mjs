@@ -1,7 +1,7 @@
 import {sha256, validateSourceBinding} from './release-source.mjs';
 export {sha256, validateSourceBinding} from './release-source.mjs';
-import { readFile, lstat, readdir, readlink, writeFile } from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
+import { readFile, lstat, readdir, readlink, writeFile, open } from 'node:fs/promises';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { join, resolve, isAbsolute } from 'node:path';
 import {bindArtifactReleaseInputs,validateReleaseInputs} from './release-inputs.mjs';
 export async function hashPath(path) {
@@ -45,8 +45,70 @@ export async function sourceSnapshot(root) {
     exclusions:sourceExclusions.map(String), files, sha256:sha256(JSON.stringify(files)) };
 }
 // Target claims are independent of the machine executing the build.
+function elfHeader(bytes) {
+  if (bytes.length < 20 || bytes.subarray(0,4).toString('hex') !== '7f454c46' || bytes[4] !== 2 || bytes[5] !== 1) throw new Error('Artifact is not a little-endian 64-bit ELF');
+  return { elfClass: 64, elfMachine: bytes.readUInt16LE(18) };
+}
+// Package members are read without dpkg: `ar` prints the member and tar streams
+// one entry to stdout, with the decompression flag its extension implies.
+function debMember(deb, pattern) {
+  const name = execFileSync('ar', ['t', deb], { encoding:'utf8' }).split('\n').find(entry => pattern.test(entry));
+  if (!name) throw new Error(`Debian package member ${pattern} missing`);
+  return { name, bytes: execFileSync('ar', ['p', deb, name], { maxBuffer: 1024 * 1024 * 1024 }) };
+}
+function tarFlags(member) {
+  const compression = { gz: '-z', zst: '--zstd', xz: '-J', bz2: '-j' };
+  return member.endsWith('.tar') ? [] : [compression[member.slice(member.lastIndexOf('.') + 1)]];
+}
+function tarEntry(archive, flags, wanted) {
+  const listing = spawnSync('tar', [...flags, '-tf', '-'], { input: archive, encoding:'utf8', maxBuffer: 16 * 1024 * 1024 });
+  if (listing.status !== 0) throw new Error('Cannot list Debian package data archive');
+  const entry = listing.stdout.split('\n').find(name => name.replace(/^\.\//, '') === wanted);
+  if (!entry) throw new Error(`Debian package does not contain ${wanted}`);
+  const extracted = spawnSync('tar', [...flags, '-xOf', '-', entry], { input: archive, maxBuffer: 1024 * 1024 * 1024 });
+  if (extracted.status !== 0) throw new Error(`Cannot read Debian package entry ${wanted}`);
+  return extracted.stdout;
+}
+export function debInstalledFile(deb, path) {
+  const data = debMember(deb, /^data\.tar(?:\.(?:gz|zst|xz|bz2))?$/);
+  return tarEntry(data.bytes, tarFlags(data.name), path);
+}
+export function debMainBinary(deb, binaryName) {
+  return debInstalledFile(deb, `usr/bin/${binaryName}`);
+}
+export function debControl(deb) {
+  const control = debMember(deb, /^control\.tar(?:\.(?:gz|zst|xz|bz2))?$/);
+  const fields = {};
+  for (const line of tarEntry(control.bytes, tarFlags(control.name), 'control').toString('utf8').split('\n')) {
+    const match = line.match(/^([A-Za-z-]+):\s*(.*)$/);
+    if (match && !(match[1] in fields)) fields[match[1]] = match[2];
+  }
+  return fields;
+}
 export async function inspectTargetArtifact(artifact, target) {
   if (!target?.platform || !target?.architecture || !target?.triple) throw new Error('Explicit target platform/architecture/triple required');
+  if (target.platform === 'linux') {
+    const machine = target.architecture === 'x64' ? 62 : 183;
+    if (!['x64','arm64'].includes(target.architecture) || target.triple !== (target.architecture === 'x64' ? 'x86_64-unknown-linux-gnu' : 'aarch64-unknown-linux-gnu')) throw new Error('Inconsistent Linux target');
+    if (artifact.role === 'host-deb') {
+      const bytes = debMainBinary(artifact.path, target.mainBinaryName);
+      const header = elfHeader(bytes);
+      if (header.elfMachine !== machine) throw new Error('Artifact ELF does not match Linux target');
+      return { elf: { ...header, sha256: sha256(bytes), bytes: bytes.length } };
+    }
+    if (artifact.role === 'host-appimage') {
+      const handle = await open(artifact.path, 'r');
+      try {
+        const runtime = Buffer.alloc(64);
+        const { bytesRead } = await handle.read(runtime, 0, 64, 0);
+        if (bytesRead < 64) throw new Error('AppImage runtime header is truncated');
+        const header = elfHeader(runtime);
+        if (header.elfMachine !== machine || runtime.subarray(8, 11).toString('latin1') !== 'AI\x02') throw new Error('Artifact is not an AppImage of the Linux target');
+        return { appImageRuntime: header };
+      } finally { await handle.close(); }
+    }
+    return null;
+  }
   if (target.platform === 'android') {
     if (target.architecture !== 'arm64' || target.abi !== 'arm64-v8a' || target.triple !== 'aarch64-linux-android') throw new Error('Unsupported or inconsistent Android target');
     if (artifact.role !== 'viewer-apk' && !artifact.role.startsWith('native-')) return null;

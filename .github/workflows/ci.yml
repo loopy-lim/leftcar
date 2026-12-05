@@ -199,6 +199,67 @@ jobs:
           path: apps/host-desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
 
+  linux-host:
+    name: Linux Host (Wayland capture, NVENC/OpenH264, deb + AppImage)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          workspaces: apps/host-desktop/src-tauri
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.21.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.1
+      - name: Tauri Linux build libraries (AppImage tooling needs libfuse2)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf desktop-file-utils
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+      - run: bun install --frozen-lockfile
+      - name: Linux Viewer engine and app tests
+        run: |
+          desktop-file-validate apps/host-desktop/src-tauri/leftcar.desktop
+          cargo test -p viewer-desktop -p viewer-decoder -p leftcar-viewer --locked
+          cargo clippy -p viewer-desktop -p viewer-decoder -p leftcar-viewer --all-targets --locked -- -D warnings
+      - name: Linux host unit and control tests (first platform that compiles linux_backend)
+        run: cargo test --manifest-path apps/host-desktop/src-tauri/Cargo.toml --locked
+      - name: Linux host clippy
+        run: cargo clippy --manifest-path apps/host-desktop/src-tauri/Cargo.toml --tests --locked -- -D warnings
+      - name: Verified internal Linux packaging (deb, AppImage, manifest)
+        env:
+          LEFTCAR_BUILD_RECEIPTS: ${{ runner.temp }}/leftcar-receipts
+        run: bun run build host-linux-internal
+      - name: Stage packages under their release names
+        run: |
+          manifest="$(find "$RUNNER_TEMP/leftcar-receipts" -name host-linux-internal-manifest.json | head -1)"
+          version="$(jq -r .artifactMetadata.version "$manifest")"
+          test "$version" != null
+          mkdir -p "$RUNNER_TEMP/asset"
+          jq -r '.artifactBuildPaths[] | select(.role=="host-deb" or .role=="host-appimage") | .role + " " + .buildPath' "$manifest" |
+            while read -r role path; do
+              case "$role" in
+                host-deb) cp "$path" "$RUNNER_TEMP/asset/Leftcar-Host-${version}_amd64.deb" ;;
+                host-appimage) cp "$path" "$RUNNER_TEMP/asset/Leftcar-Host-${version}_amd64.AppImage" ;;
+              esac
+            done
+          cp "$manifest" "$RUNNER_TEMP/host-linux-internal-manifest.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-host-packages
+          path: ${{ runner.temp }}/asset/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: host-linux-internal-manifest
+          path: ${{ runner.temp }}/host-linux-internal-manifest.json
+          if-no-files-found: error
+
   device-evidence-placeholder:
     name: Device evidence (E5-E7) — pending
     runs-on: ubuntu-latest

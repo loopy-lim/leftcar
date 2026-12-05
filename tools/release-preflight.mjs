@@ -2,7 +2,7 @@ import {fileURLToPath} from 'node:url';
 import {benchmarkProfile} from './benchmark-profile.mjs';
 import {collectReleaseInputs,releaseScopes} from './release-inputs.mjs';
 const args=process.argv.slice(2).filter(x=>x!=='--');
-const usage='bun run release:preflight -- --scope <android-debug|android-internal|android-release|host-macos-internal> [--json]';
+const usage='bun run release:preflight -- --scope <android-debug|android-internal|android-release|host-macos-internal|host-linux-internal> [--json]';
 if(args.includes('--help'))console.log(usage);
 else {
  try {

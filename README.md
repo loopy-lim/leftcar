@@ -63,6 +63,7 @@ Leftcar는 Mac 또는 Windows PC의 화면을 Android 휴대폰과 태블릿에�
 - 우선 대상 호스트: macOS
 - 두 번째 대상 호스트: Windows (구현 있음; 이번 변경의 Windows 빌드·실기 수용 미검증)
 - Linux Host: 개발 후보 (2026-11-01). Wayland(wlroots 계열, Hyprland 실측) wlr-screencopy 캡처 + NVENC 하드웨어 H.264(2026-11-02, 소프트웨어 OpenH264 자동 폴백) + wlr 가상 포인터/키보드 입력. 1080p60 인코더 스루풋 실측 avg 5.4ms(예산 16.6ms 이내). 실기기 Viewer 수용은 미실행 — [구현 계획](docs/plans/2026-11-01-linux-host.md), [NVENC 계획](docs/plans/2026-11-02-linux-nvenc-60fps.md)
+- Linux Host 패키지(2026-12-05, 내부 후보): `bun run build host-linux-internal`로 x64 deb와 AppImage를 만든다. `ci.yml`의 `linux-host` 잡이 main마다 빌드해 워크플로 아티팩트로 남기고, 공개 릴리스에는 저장소 변수 `LEFTCAR_RELEASE_LINUX=true`일 때만 올라간다. GNOME(Mutter)·X11은 미지원이고 소프트웨어 폴백에는 시스템 `openh264`가 필요하다 — [버전·업데이트 안내](docs/versioning.md), [개발 환경](docs/dev-environment.md)
 - 우선 대상 뷰어: arm64 Android 휴대폰, 태블릿 및 대화면 기기
 
 ## 보안(요약)
@@ -122,6 +123,14 @@ Windows x64 Host는 Windows 머신에서 다음 명령으로 current-user NSIS �
 ```text
 bun run --cwd apps/host-desktop tauri build
 ```
+
+Linux x64용 Leftcar 내부 후보 deb와 AppImage를 만든다.
+
+```text
+bun run build host-linux-internal
+```
+
+deb를 설치했거나 AppImage를 실행했다면 **Leftcar** 하나에서 **내 화면 공유** 또는 **다른 컴퓨터에 연결**을 선택한다. 연결하면 원격 화면이 같은 앱의 별도 창에 열린다. 화면 공유가 지원되지 않는 Linux 세션에서는 화면 보기로 바로 들어간다.
 
 ### 로컬 검증 명령
 

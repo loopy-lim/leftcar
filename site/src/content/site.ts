@@ -11,6 +11,7 @@ export const SITE_CONTENT = {
     items: [
       { title: 'Mac', status: 'Apple Silicon · Host ZIP' },
       { title: 'Windows', status: 'x64 · Host EXE (실기기 검증 별도)' },
+      { title: 'Linux', status: 'x64 · Host deb/AppImage (Wayland, 내부 후보)' },
       { title: 'Android', status: 'arm64 · Viewer APK' },
     ],
     supportLink: { label: '지원 범위와 검증 상태 보기', url: `${repo}/blob/main/docs/completion-and-support.md` },

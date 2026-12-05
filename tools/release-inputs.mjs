@@ -2,7 +2,7 @@ import {readFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {sha256,isSha256,validateSourceSnapshot} from './release-source.mjs';
 import {collectDependencyInventory,lockfiles} from './release-dependencies.mjs';
-export const releaseScopes=['android-debug','android-internal','android-release','host-macos-internal'];
+export const releaseScopes=['android-debug','android-internal','android-release','host-macos-internal','host-linux-internal'];
 export const gradleDistribution={version:'9.3.1',sha256:'b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06',provenance:'https://services.gradle.org/distributions/gradle-9.3.1-bin.zip.sha256'};
 const configPaths=['package.json','apps/viewer-expo/package.json','apps/viewer-expo/app.config.ts','apps/host-desktop/src-tauri/Cargo.toml','apps/host-desktop/src-tauri/tauri.conf.json','apps/host-desktop/src-tauri/src/ffi.rs','apps/viewer-expo/android/app/build.gradle','apps/viewer-expo/android/gradle.properties','apps/viewer-expo/android/gradle/wrapper/gradle-wrapper.properties','.cargo/config.toml'];
 const requireValue=(value,message)=>{if(!value)throw new Error(message);return value;};
@@ -38,6 +38,7 @@ function readiness(inputs,signing=null) {
  if(inputs.scope==='android-release' && !(signing?.verified===true&&signing.classification==='configured-release-key'&&signing.debugCertificate===false&&signing.certificateSha256?.length))blockers.push({code:'DISTRIBUTION_SIGNING_UNVERIFIED'});
  return {internalBuildable:true,distributionReady:blockers.length===0,status:blockers.length?'blocked':'ready',blockers};
 }
+const signingRequirement=scope=>scope==='android-release'?'configured-release-key':scope==='host-macos-internal'?'internal-local-signing':scope==='host-linux-internal'?'internal-unsigned':'debug-or-internal-key';
 export async function collectReleaseInputs(root,scope,options={}) {
  requireValue(releaseScopes.includes(scope),'Unsupported release scope');
  const source=options.source??await (await import('./release-manifest.mjs')).sourceSnapshot(root);validateSourceSnapshot(source);
@@ -56,7 +57,7 @@ export async function collectReleaseInputs(root,scope,options={}) {
  };
  const gradleWrapper={version:match(wrapper,/gradle-([\d.]+)-bin.zip/,'Gradle version'),distributionSha256:match(wrapper,/^distributionSha256Sum=([a-f0-9]{64})$/m,'Gradle distribution checksum'),distributionUrl:match(wrapper,/^distributionUrl=(.+)$/m,'Gradle distribution URL').replaceAll('\\:',':'),validateDistributionUrl:/^validateDistributionUrl=true$/m.test(wrapper)};
  const inventory=await collectDependencyInventory(root,scope,options);
- const inputs={schema:1,scope,sourceCommit:source.commit,sourceSha256:source.sha256,components,gradleWrapper,configurationInputs:Object.entries(files).map(([path,text])=>({path,sha256:sha256(text)})).sort((a,b)=>a.path.localeCompare(b.path,'en')),signingRequirement:scope==='android-release'?'configured-release-key':scope==='host-macos-internal'?'internal-local-signing':'debug-or-internal-key',...inventory,evidence:'Configuration, source and dependency observations only; not cryptographic build attestation or installation, device, capture, stream, stability, notarization or publication acceptance.'};
+ const inputs={schema:1,scope,sourceCommit:source.commit,sourceSha256:source.sha256,components,gradleWrapper,configurationInputs:Object.entries(files).map(([path,text])=>({path,sha256:sha256(text)})).sort((a,b)=>a.path.localeCompare(b.path,'en')),signingRequirement:signingRequirement(scope),...inventory,evidence:'Configuration, source and dependency observations only; not cryptographic build attestation or installation, device, capture, stream, stability, notarization or publication acceptance.'};
  const result=sealReleaseInputs({...inputs,...readiness(inputs)});validateReleaseInputs(result,source);return result;
 }
 export function validateReleaseInputs(inputs,source) {
@@ -98,20 +99,24 @@ export function validateReleaseInputs(inputs,source) {
   if(v.status==='pass')requireValue(v.toolVersion&&v.findings.length===0&&v.warnings.length===0&&path!==null,'Invalid passing vulnerability outcome');
   if(v.status==='findings')requireValue(v.findings.length+v.warnings.length>0,'Empty vulnerability findings');
  }
- requireValue(inputs.signingRequirement===(inputs.scope==='android-release'?'configured-release-key':inputs.scope==='host-macos-internal'?'internal-local-signing':'debug-or-internal-key'),'Signing scope mismatch');
+ requireValue(inputs.signingRequirement===signingRequirement(inputs.scope),'Signing scope mismatch');
  const expected=readiness(inputs,inputs.artifactSigning??null);
  for(const key of ['internalBuildable','distributionReady','status','blockers'])requireValue(JSON.stringify(inputs[key])===JSON.stringify(expected[key]),'Inconsistent release readiness');
  return expected;
 }
 export function bindArtifactReleaseInputs(inputs,{source,target,artifactMetadata,signing,profile=null,artifacts,versions}) {
  validateReleaseInputs(inputs,source);
- const host=inputs.scope==='host-macos-internal',a=inputs.components.viewerAndroid,h=inputs.components.host;
- requireValue(target?.platform===(host?'darwin':'android'),'Release artifact target/scope mismatch');
+ const macos=inputs.scope==='host-macos-internal',linux=inputs.scope==='host-linux-internal',host=macos||linux,a=inputs.components.viewerAndroid,h=inputs.components.host;
+ requireValue(target?.platform===(macos?'darwin':linux?'linux':'android'),'Release artifact target/scope mismatch');
  requireValue(versions?.host===h.cargoVersion&&versions.expoConfig===inputs.components.expo.version&&versions.android?.versionName===a.versionName&&versions.android.versionCode===a.versionCode,'Manifest component versions mismatch');
  requireValue(artifactMetadata?.identifier===(host?(profile?.hostIdentifier??h.identifier):(profile?.viewerPackage??a.applicationId)),'Missing or mismatched artifact identifier');
  requireValue(artifactMetadata.version===(host?h.cargoVersion:a.versionName)&& (host||artifactMetadata.versionCode===a.versionCode),'Artifact component version mismatch');
- requireValue(Array.isArray(artifacts)&&artifacts.some(x=>x.role===(host?'host-bundle':'viewer-apk')),'Required release artifact missing');
- if(host) {
+ requireValue(Array.isArray(artifacts)&&artifacts.some(x=>x.role===(macos?'host-bundle':linux?'host-deb':'viewer-apk')),'Required release artifact missing');
+ if(linux) {
+  requireValue(artifacts.some(x=>x.role==='host-appimage'),'AppImage artifact missing');
+  requireValue(['x64','arm64'].includes(target.architecture)&&target.triple===(target.architecture==='x64'?'x86_64-unknown-linux-gnu':'aarch64-unknown-linux-gnu'),'Release Linux target mismatch');
+  requireValue(signing?.classification==='internal-unsigned'&&signing.notarized===false,'Invalid internal Linux Host signing');
+ }else if(macos) {
   requireValue(['internal-ad-hoc','internal-configured-local-signing'].includes(signing?.classification)&&signing.notarized===false,'Invalid internal Host signing');
   requireValue(artifacts.some(x=>x.role==='native-shim'),'Bundled shim artifact missing');
  }else {

@@ -37,6 +37,7 @@
 | 뷰어 진단 기록·내보내기(2026-10-19) | 배터리·thermal 15초 샘플과 세션·크래시 이벤트를 앱 내부에 기록([보안 문서 §16](07-security-privacy.md)), 설정 화면에서 요약 확인 후 Downloads로 사용자 내보내기. Galaxy XR 기기 꺼짐 원인 규명용([구현 계획](plans/2026-10-19-viewer-diagnostics.md)). 2026-10-20 확장: 표면 릴리스 간격(`release_gap_*`)·thermal 인지 자원 상한 이벤트([계획](plans/2026-10-20-thermal-cadence-rendezvous-plan.md)) | 내부 빌드 전용. 실기기 수집·내보내기·파일 회수는 미실행 |
 | Linux Host(2026-11-01 개발 후보) | Wayland(wlroots 계열) 전용: wlr-screencopy 캡처, NVENC 하드웨어 H.264(2026-11-02, OpenH264 소프트웨어 자동 폴백), wlr 가상 포인터/키보드 입력, UDP 미디어만. USB/AOAP·오디오·가상 디스플레이·커튼·NAK 링은 미구현([계획](plans/2026-11-01-linux-host.md), [NVENC](plans/2026-11-02-linux-nvenc-60fps.md)) | 컴파일·단위·호스트 측 스트림 스모크(HW/SW/auto)·1080p60 인코더 스루풋은 Hyprland 0.56 실측 통과. 실제 Android Viewer 페어링·영상·입력 수용은 미실행 |
 | Linux·iOS·자체 인터넷 relay·Full Space | iOS·relay·Full Space는 현재 안정화 범위 밖 | 이번 작업에서 추가하지 않음 |
+| Linux Host 패키지(2026-12-05 내부 후보) | `bun run build host-linux-internal` → x64 deb + AppImage + manifest(패키지 안 주 바이너리·AppImage 런타임 ELF 대상 검사). `ci.yml` `linux-host` 잡이 Linux 백엔드 테스트·clippy·패키지를 main마다 실행. 공개 릴리스 게시는 저장소 변수 `LEFTCAR_RELEASE_LINUX=true`로 옵트인 | 미서명. 실제 뷰어 영상·입력 수용(아래 Linux Host 행)이 끝나기 전에는 공개 안정판이 아니다 |
 
 | Host / Viewer | 전송·프로필 | 소스·빌드 수준 | 현재 후보의 실제 수용 |
 | --- | --- | --- | --- |
