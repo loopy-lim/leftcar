@@ -7,6 +7,7 @@ import { cargoTargetDirectory, hostBuildPlan } from './build.host-plan.mjs';
 import { benchmarkProfile } from './benchmark-profile.mjs';
 import { sourceSnapshot, createManifest, hashPath } from './release-manifest.mjs';
 import {collectReleaseInputs,classifyAndroidSigning} from './release-inputs.mjs';
+import {signShim,verifyBundleSignatures} from './release-signing.mjs';
 const args=process.argv.slice(2).filter(a=>a!=='--');
 const scope=args[0];
 if(!['android-debug','android-internal','android-release','host-macos-internal'].includes(scope))throw new Error('Usage: bun run build <android-debug|android-internal|android-release|host-macos-internal>');
@@ -25,6 +26,7 @@ const run=(cmd,args,cwd=root,env=buildEnv)=>{
  const result=spawnSync(cmd,args,{cwd,env,encoding:'utf8',stdio:'inherit'});
  if(result.error||result.status!==0)throw new Error(`${cmd} failed (${result.status})`);
 };
+const signingRun=(cmd,args)=>spawnSync(cmd,args,{cwd:root,env:buildEnv,encoding:'utf8'});
 if(!host && scope!=='android-release') {
   const override=process.env.LEFTCAR_INTERNAL_DEBUG_KEYSTORE;
   const key=override??join(root,'apps/viewer-expo/android/app/debug.keystore');
@@ -46,9 +48,13 @@ if(host){
  const hostPlan=hostBuildPlan(cargoTargetDirectory(hostCrate,buildEnv),execFileSync('rustc',['-vV'],{env:buildEnv,encoding:'utf8'}),profile?.hostProductName||'Leftcar Host');
  buildEnv.CARGO_TARGET_DIR=hostPlan.targetDirectory;
  buildTarget=hostPlan.targetTriple;
+ const signingIdentity=process.env.LEFTCAR_HOST_SIGNING_IDENTITY || '-';
  const shim=join(root,'native/macos-capture-shim/libleftcar_capture.dylib');
  run('zsh',['tools/build-macos-capture-shim.zsh','library',shim]);
- const config={...(profile?{identifier:profile.hostIdentifier,productName:profile.hostProductName}:{}),bundle:{macOS:{signingIdentity:process.env.LEFTCAR_HOST_SIGNING_IDENTITY || '-'}}};
+ // Tauri copies the shim as an opaque resource and never signs it. Sign it here,
+ // before bundling, so the bundle seals signed bytes that library validation accepts.
+ signShim(shim,{identity:signingIdentity,run:signingRun});
+ const config={...(profile?{identifier:profile.hostIdentifier,productName:profile.hostProductName}:{}),bundle:{macOS:{signingIdentity}}};
  const configFile=join(receipts,'host-profile-config.json');await writeFile(configFile,JSON.stringify(config,null,2));
  run('bun',['run','tauri','build','--config','src-tauri/tauri.macos.conf.json','--config',configFile,'--bundles','app','--ci',...hostPlan.targetArguments,'--','--locked'],join(root,'apps/host-desktop'));
  const app=hostPlan.bundlePath;
@@ -61,8 +67,9 @@ if(host){
  artifacts=[{role:'host-bundle',path:app},{role:'native-shim',path:bundled}];
  const seal=spawnSync('/usr/bin/codesign',['-dvv',app],{encoding:'utf8'});
  if(seal.status!==0)throw new Error('Cannot inspect Host signing');
- signing={classification:process.env.LEFTCAR_HOST_SIGNING_IDENTITY?'internal-configured-local-signing':'internal-ad-hoc',notarized:false,
+ signing={classification:signingIdentity!=='-'?'internal-configured-local-signing':'internal-ad-hoc',notarized:false,
    details:(seal.stderr??'').split('\n').filter(line=>/^(Signature=|Authority=|TeamIdentifier=|CDHash=|Identifier=)/.test(line))};
+ if(signingIdentity!=='-')signing.code=await verifyBundleSignatures(app,{identity:signingIdentity,run:signingRun});
 }else{
  buildTarget='aarch64-linux-android';
  const release=scope!=='android-debug';

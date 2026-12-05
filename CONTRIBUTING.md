@@ -3,7 +3,7 @@
 ## 개발 환경
 
 - Rust **1.99.1**: 저장소의 `rust-toolchain.toml` 사용, rustfmt·clippy 포함
-- Bun **1.4.1**: 설치와 JS/TS 스크립트의 기본 진입점
+- Bun: 설치와 JS/TS 스크립트의 기본 진입점. `package.json`의 `packageManager`(**1.4.1**)가 CI 기준 버전이며 `bun run doctor`는 호환되는 상위 릴리스(1.4.3 등)도 통과시킨다
 - Node **22.21.1**: CI 기준. Expo/React Native와 Gradle 플러그인의 요구 버전은 `bun run doctor`로 확인
 - JDK **17**(`JAVA_HOME`), Android SDK(`ANDROID_HOME` 또는 `ANDROID_SDK_ROOT`), NDK **27.1.12297006**, `cargo-ndk` **4.1.2**, Rust 대상 `aarch64-linux-android`·`x86_64-linux-android`(생성 Rustra 모듈의 두 ABI). 앱 APK의 기본 ABI는 arm64다.
 - macOS Host: Xcode 명령줄 도구의 Swift와 저장소에 선언된 Tauri CLI
@@ -53,7 +53,33 @@ bun run build host-macos-internal
 bun run release:manifest -- verify /absolute/path/build-manifest.json
 ```
 
-내부 Android 빌드는 기존 `apps/viewer-expo/android/app/debug.keystore`를 사용한다. 다른 위치의 기존 키를 사용할 때는 `LEFTCAR_INTERNAL_DEBUG_KEYSTORE`에 절대 경로를 지정한다. 키가 없으면 빌드를 시작하기 전에 실패하며 자동 생성하거나 복사하지 않는다. 공개 배포용 키는 `android-release`의 별도 설정이다. macOS 내부 빌드는 로컬 서명과 공증 여부를 manifest에 구분해 기록하며 공개 배포를 수행하지 않는다.
+내부 Android 빌드는 기존 `apps/viewer-expo/android/app/debug.keystore`를 사용한다. 다른 위치의 기존 키를 사용할 때는 `LEFTCAR_INTERNAL_DEBUG_KEYSTORE`에 절대 경로를 지정한다. 키가 없으면 빌드를 시작하기 전에 실패하며 자동 생성하거나 복사하지 않는다. 공개 배포용 키는 `android-release`의 별도 설정이다. macOS 내부 빌드는 기본 ad-hoc으로 서명하고 로컬 서명과 공증 여부를 manifest에 구분해 기록하며 공개 배포를 수행하지 않는다.
+
+### macOS 로컬 공증
+
+검토한 릴리스 태그 또는 커밋의 깨끗한 체크아웃에서 실행한다. `SIGNED_APP`에는 빌드 manifest의 `host-bundle` 경로가 가리키는 앱을 **복사한 경로**를 지정한다. 스테이플이 원본 번들의 manifest 해시를 깨뜨리지 않도록 하기 위해서다.
+
+```bash
+export APPLE_SIGNING_IDENTITY="Developer ID Application: Name (TEAMID)"
+export APPLE_KEYCHAIN_PROFILE="my-notary-profile"
+LEFTCAR_HOST_SIGNING_IDENTITY="$APPLE_SIGNING_IDENTITY" bun run build host-macos-internal
+# 빌드된 번들을 복사한 뒤 실제 경로와 릴리스 버전을 지정한다.
+zsh tools/release-macos-notarize.zsh "$SIGNED_APP" "$OUTPUT_ZIP"
+```
+
+`LEFTCAR_HOST_SIGNING_IDENTITY`를 주면 캡처 shim을 번들링 전에, 실행 파일과 번들을 Tauri가 같은 인증서로 서명하고, 빌드가 번들 안 모든 Mach-O의 팀·보안 타임스탬프·hardened runtime을 검증한다(Tauri와 `codesign --deep`은 `Contents/Resources`의 shim을 서명하지 않는다). 공증·스테이플·Gatekeeper 평가는 빌드와 분리된 `release-macos-notarize.zsh`가 수행하며 CI와 로컬 리허설이 같은 경로를 쓴다. 스테이플은 번들 바이트를 바꾸므로 빌드 manifest의 `host-bundle` 해시는 스테이플 전 번들 기준이다.
+
+로컬 인증서와 `notarytool store-credentials` 프로필은 Mac에만 둔다. 공개 저장소에 개인 Mac 러너를 등록하지 않는다. 브랜치 조건이나 러너 라벨은 외부 기여 코드의 러너 접근을 차단하지 못한다. 키를 내보내지 않고 자동화하려면 신뢰된 워크플로만 실행할 별도 비공개 릴리스 저장소가 필요하다.
+
+GitHub 호스팅 Release는 Apple 시크릿이 없으면 ad-hoc ZIP을 만든다. 로컬 공증 ZIP을 공개 배포할 때는 같은 태그의 macOS ZIP과 `SHA256SUMS.txt`를 함께 교체하고, `bun tools/release-notes.mjs .github/release-notes/install-guidance.md --macos notarized`로 만든 설치 안내로 갱신한다. 다른 플랫폼 자산은 그대로 둔다.
+
+호스팅 러너에서 자동 서명하는 대안은 Apple 개인키를 GitHub에 맡겨야 하므로 기본 설정에서는 사용하지 않는다. 아래 도구의 `--dry-run`은 `.p12`를 만들어 비대화형 서명만 검증한다. 이 옵션 없이 실행하면 Apple 시크릿을 등록한다.
+
+```bash
+zsh tools/release-apple-secrets.zsh --repo <owner/name> --identity "Developer ID Application: Name (TEAMID)" \
+  --key <private-key.pem> --cert <certificate.pem> --ca <developer-id-ca.pem> \
+  --api-key <AuthKey_KEYID.p8> --issuer <issuer-uuid> [--dry-run]
+```
 
 빌드는 저장소 밖에 manifest와 실제 산출물을 보관한다. 소스 해시와 패키지 안의 네이티브 일치를 확인해도 설치·OS 권한·실기기 성능까지 확인된 것은 아니다. 비교 시험은 별도 `LEFTCAR_BENCHMARK_PROFILE`과 전용 절대 `LEFTCAR_BENCHMARK_ROOT`를 사용한다. 일반 설치본의 앱 데이터나 자격 저장소를 시험 상태로 재사용하지 않는다.
 

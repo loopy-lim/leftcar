@@ -56,8 +56,8 @@
   빌드 절차(`bun install --frozen-lockfile` → `cargo test` → `clippy -D warnings` →
   `tauri build`). 첫 셋업에 Rust MSVC + VS Build Tools + bun이 필요하다.
 - 산출 경로 B — 가져오기: 리눅스 교차 산출(NSIS 인스톨러, 레시피는
-  [plans/2026-11-12-windows-host-exe.md](plans/2026-11-12-windows-host-exe.md)) 또는 CI
-  `windows-host` 아티팩트를 전송해 설치. current-user 설치라 관리자 권한 불필요,
+  [plans/2026-11-12-windows-host-exe.md](plans/2026-11-12-windows-host-exe.md)) 또는 Release
+  워크플로 수동 실행의 `windows-host-setup` 아티팩트를 전송해 설치. current-user 설치라 관리자 권한 불필요,
   미서명이라 SmartScreen "추가 정보→실행" 절차가 예상된다.
 - 설치 후 제어는 `%LOCALAPPDATA%\leftcar` 패널의 `leftcar-cli`.
 - 실측 체크리스트는 [windows-remote-host.md](windows-remote-host.md) 물리 수용 8항목

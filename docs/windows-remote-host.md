@@ -63,7 +63,7 @@ cargo clippy --manifest-path apps/host-desktop/src-tauri/Cargo.toml --tests -- -
 bun run --cwd apps/host-desktop tauri build
 ```
 
-CI의 `windows-host` job은 동일한 테스트와 clippy를 실행한 뒤 unsigned NSIS `*-setup.exe`를 artifact로 올린다. 설치 모드는 current-user라서 관리자 권한을 요구하지 않는다. 공개 배포에는 별도의 Windows code-signing gate가 필요하다.
+CI의 Windows 잡은 같은 테스트와 clippy만 실행한다. unsigned NSIS `*-setup.exe`는 Release 워크플로(태그 push 또는 수동 실행)가 `windows-host-setup` 아티팩트로 올린다. 설치 모드는 current-user라서 관리자 권한을 요구하지 않는다. 공개 배포에는 별도의 Windows code-signing gate가 필요하다.
 
 macOS에서 가능한 소스 수준 검증:
 

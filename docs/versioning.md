@@ -16,7 +16,7 @@
 
 GitHub API `/repos/loopy-lim/leftcar/releases/latest` 조회 기준 최신 공개판은 [v0.1.10](https://github.com/loopy-lim/leftcar/releases/tag/v0.1.10)(2026-09-21 공개)이며, `Leftcar-Viewer-0.1.10.apk`(25,744,586 bytes)와 `Leftcar-Host-0.1.10-macOS-arm64.zip`(3,158,146 bytes)을 제공한다. Windows 파일은 없다. 이번에는 릴리스 metadata만 조회했으며 해당 파일의 다운로드·서명·설치·업데이트를 재검증하지 않았다.
 
-현재 Host 소스는 0.1.13이고 Viewer Android 설정도 0.1.13/17로 함께 올랐다(릴리즈 태그가 Host 버전과 Viewer versionName 양쪽과 일치해야 release.yml이 통과한다). 2026-11-21부터 릴리스 산출은 `.github/workflows/release.yml`이 공개 저장소의 무료 러너(macOS/Windows/Linux)에서 만들어 GitHub Release에 올린다. macOS는 `bun run build host-macos-internal`, 뷰어는 `bun run build android-internal` 검증 파이프라인을 그대로 실행하며, APK는 기존 설치와 같은 내부 디버그 키로 서명한다. 키 파일은 저장소에 두지 않고 GitHub Actions 시크릿 `LEFTCAR_INTERNAL_DEBUG_KEYSTORE_BASE64`로만 전달한다. Apple/Windows 상용 서명 시크릿을 넣으면 공증/코드 서명 단계가 자동으로 켜진다(없으면 ad-hoc/unsigned 산출 + 설치 안내, `.github/release-notes/install-guidance.md`).
+현재 Host 소스는 0.1.13이고 Viewer Android 설정도 0.1.13/17로 함께 올랐다(릴리즈 태그가 Host 버전과 Viewer versionName 양쪽과 일치해야 release.yml이 통과한다). 2026-11-21부터 릴리스 산출은 `.github/workflows/release.yml`이 공개 저장소의 무료 러너(macOS/Windows/Linux)에서 만들어 GitHub Release에 올린다. macOS는 `bun run build host-macos-internal`, 뷰어는 `bun run build android-internal` 검증 파이프라인을 그대로 실행하며, APK는 기존 설치와 같은 내부 디버그 키로 서명한다. 키 파일은 저장소에 두지 않고 GitHub Actions 시크릿 `LEFTCAR_INTERNAL_DEBUG_KEYSTORE_BASE64`로만 전달한다. Apple 시크릿이 없는 워크플로 실행은 ad-hoc ZIP과 그에 맞는 설치 안내를 만든다. Apple 키를 GitHub에 올리지 않고 공증하려면 [로컬 공증 절차](../CONTRIBUTING.md#macos-로컬-공증)를 사용한다. Windows 상용 서명 시크릿을 넣으면 코드 서명 단계가 자동으로 켜진다.
 
 과거 2026-09-13 **v0.1.4 파일 검사 기록**: 당시 APK를 내려받아 `aapt2 dump badging`과 `apksigner verify --print-certs`로 확인한 값은 package `leftcar.ll3.kr`, versionCode `3`, versionName `0.1.4`, 인증서 DN `CN=Android Debug, O=Android, C=US`다. APK SHA-256은 `3dade6eb378b54a60ca674335dd8d260fe5ecc8b0195ce9ba238dd99939e96fe`, 공개 인증서 SHA-256은 `dd0f47dc0791450eac89ac2d304930d642ff32ad888a618a1992a6225f3b9655`다. 파일 검사만 수행했으며 설치·업데이트는 실행하지 않았다.
 
@@ -27,7 +27,8 @@ GitHub API `/repos/loopy-lim/leftcar/releases/latest` 조회 기준 최신 공�
 | 내부 Android | `bun run build android-internal` | release 최적화/내장 JS, 기존 debug key로 서명. 내부 시험용 |
 | 개발 Android | `bun run build android-debug` | 개발 서버 의존 여부를 manifest에서 확인. 독립 공개판 아님 |
 | 배포 키 Android | `bun run build android-release` | 별도 키 설정 필요. 서명 성공만으로 기존 설치 업데이트·실기기 수용·게시 완료 아님 |
-| 내부 macOS | `bun run build host-macos-internal` | 실제 seal 확인, 기본 ad-hoc. 공증이나 게시를 수행하지 않음 |
+| 내부 macOS | `bun run build host-macos-internal` | 실제 seal 확인, 기본 ad-hoc. `LEFTCAR_HOST_SIGNING_IDENTITY` 지정 시 shim 포함 번들 전체 서명을 팀·보안 타임스탬프·hardened runtime으로 검증. 공증·게시는 하지 않음 |
+| 공증 macOS | `zsh tools/release-macos-notarize.zsh <signed.app> <zip>` | 서명된 번들을 공증·스테이플하고 격리 속성을 붙인 ZIP 해제본을 `spctl`이 Notarized Developer ID로 받아들이는지 확인 |
 | Windows | Windows CI/Windows의 Tauri build | 실제 산출물/서명·GPU·설치·업데이트 근거를 별도 보관 |
 
 빌드 결과의 표시 버전뿐 아니라 실제 APK/Info.plist의 식별자·버전, 서명 인증서·seal, ABI, 내장 JS/native를 검증한다. 내부 서명 키는 새로 만들지 않고 기존 시험 키를 명시해 사용하며 비밀 값은 로그·receipt에 기록하지 않는다.
