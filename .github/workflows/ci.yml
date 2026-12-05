@@ -1,24 +1,199 @@
 name: CI
 
-# H03 skeleton: PR fast lane + main lane. Device jobs are placeholders that
-# surface E-level evidence gaps in job summaries (never green-washed).
+# 바뀐 영역에 필요한 잡만 돌려 러너 시간을 줄인다. 같은 브랜치에 새 커밋이
+# 들어오면 진행 중인 실행을 취소하고, 문서·사이트 전용 push는 실행하지
+# 않는다. macOS 러너(분당 비용이 Linux의 10배)에는 macOS가 필요한 검사만
+# 남기고 범용 Rust 검사는 Linux에서 돌린다. NSIS 설치 파일은 Release
+# 워크플로(태그 또는 수동 실행)에서만 만든다.
+# 기기 증거(E5–E7)는 요약에 격차로만 적히며 CI가 주장하지 않는다.
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'site/**'
+      - '**/*.md'
+      - 'LICENSE'
+      - '.github/release-notes/**'
+      - '.github/workflows/deploy-pages.yml'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'site/**'
+      - '**/*.md'
+      - 'LICENSE'
+      - '.github/release-notes/**'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
 
-# Minimal token scope: every job only reads sources and uploads artifacts.
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  rust-fast:
-    name: Rust (fmt, clippy, tests)
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      macos: ${{ steps.filter.outputs.macos }}
+      android: ${{ steps.filter.outputs.android }}
+      windows: ${{ steps.filter.outputs.windows }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            rust:
+              - 'apps/**'
+              - 'crates/**'
+              - 'native/**'
+              - 'tools/architecture-check/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.cargo/**'
+              - 'rust-toolchain.toml'
+              - '.github/workflows/ci.yml'
+            macos:
+              - 'apps/host-desktop/**'
+              - 'crates/**'
+              - 'native/**'
+              - 'tools/build*'
+              - 'tools/dev-host-macos.zsh'
+              - 'tools/verify*'
+              - 'tools/doctor.mjs'
+              - 'tools/release-signing.mjs'
+              - 'tools/test-media-interop.mjs'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.cargo/**'
+              - 'rust-toolchain.toml'
+              - 'package.json'
+              - 'bun.lock'
+              - '.github/workflows/ci.yml'
+            android:
+              - 'apps/viewer-expo/**'
+              - 'crates/**'
+              - 'native/**'
+              - 'packages/**'
+              - 'patches/**'
+              - 'tools/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.cargo/**'
+              - 'rust-toolchain.toml'
+              - 'package.json'
+              - 'bun.lock'
+              - '.github/workflows/ci.yml'
+            windows:
+              - 'apps/host-desktop/**'
+              - 'crates/**'
+              - 'native/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.cargo/**'
+              - 'rust-toolchain.toml'
+              - '.github/workflows/ci.yml'
+
+  ts:
+    name: TypeScript (typecheck, tests, contract, architecture, UI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.21.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.1
+      - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          workspaces: .
+      - run: bun install --frozen-lockfile
+      - name: Unit + contract tests
+        run: bun run test && bun run test:contract
+      - name: Typecheck (root and app projects)
+        run: bun run typecheck
+      - name: React Doctor (require actual 100 score)
+        shell: bash
+        run: |
+          set -o pipefail
+          npx -y react-doctor@latest . --verbose | tee /tmp/react-doctor.log
+          bun -e 'import {requirePerfectReactDoctor} from "./tools/verify.mjs"; requirePerfectReactDoctor(await Bun.file("/tmp/react-doctor.log").text())'
+      - name: Cache the isolated browser runtime
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: playwright-chromium-${{ runner.os }}-
+      - name: Portable browser regression
+        run: bunx playwright-core install --with-deps chromium && bun run test:ui
+      - name: TS/Kotlin architecture rules
+        run: bun run test:architecture
+      - name: Regeneration is clean (H26)
+        run: |
+          bun run unikit:generate
+          bun run unikit:check
+          git diff --exit-code -- packages/control-generated apps/viewer-expo/generated apps/viewer-expo/modules/unikit-bridge
+      - name: Evidence level summary
+        run: |
+          {
+            echo "## Evidence level summary"
+            echo "- E1 unit/property: ts, rust and macOS jobs"
+            echo "- E2 integration: control_e2e (host Rust) + contract tests (TS)"
+            echo "- E3 build: android job; macOS Host packaging in the Release workflow"
+            echo "- E4 emulator: NOT WIRED (H05/H08 device phase)"
+            echo "- E5 target Android device: PENDING — requires device lab (G1 gate)"
+            echo "- E6 real host ↔ device end-to-end: PENDING (G3/G5 gates)"
+            echo "- E7 instrumented long-run: PENDING (H51)"
+            echo "Device-gated evidence intentionally NOT claimed by CI. See docs/EVIDENCE.md."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  rust:
+    name: Rust (fmt, clippy, workspace tests, architecture)
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust == 'true'
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          workspaces: .
+      - name: Format (workspace and Host crate)
+        run: |
+          cargo fmt --all -- --check
+          cargo fmt --manifest-path apps/host-desktop/src-tauri/Cargo.toml -- --check
+      - name: Architecture tests (H01)
+        run: cargo test -p architecture-check --locked
+      - name: Workspace tests
+        run: cargo test --workspace --locked
+      - name: Clippy
+        run: cargo clippy --workspace --tests --locked -- -D warnings
+
+  macos:
+    name: macOS Host (shim, Swift policies, Host crate)
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.macos == 'true'
+    needs: changes
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
@@ -29,9 +204,6 @@ jobs:
           workspaces: |
             .
             apps/host-desktop/src-tauri
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22.21.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.1
@@ -42,87 +214,41 @@ jobs:
         run: zsh tools/build-macos-capture-shim.zsh library native/macos-capture-shim/libleftcar_capture.dylib
       - name: Swift and Rust media encryption interoperability
         run: bun tools/test-media-interop.mjs
-      - name: System audio requires explicit viewer opt-in (no capture)
-        run: |
-          zsh tools/build-macos-capture-shim.zsh audio-ownership-test /tmp/leftcar-audio-ownership-test
-          /tmp/leftcar-audio-ownership-test
-      - name: Format
-        run: cargo fmt --all -- --check
-      - name: Architecture tests (H01)
-        run: cargo test -p architecture-check --locked
-      - name: Workspace tests
-        run: cargo test --workspace --locked
       - name: Host desktop crate tests (standalone workspace)
         run: cargo test --manifest-path apps/host-desktop/src-tauri/Cargo.toml --locked
-      - name: Clippy
-        run: cargo clippy --workspace --tests --locked -- -D warnings
       - name: Host desktop crate clippy
         run: cargo clippy --manifest-path apps/host-desktop/src-tauri/Cargo.toml --tests --locked -- -D warnings
-      - name: Swift shim policy tests (build + run)
+      # Whole-shim policy binaries link one optimized archive of the shim instead
+      # of recompiling it each. The allowlisted split-policy test still compiles
+      # alone to prove those policy types stand without the rest. Binaries run one
+      # at a time because their timing budgets assume an otherwise idle runner.
+      - name: Swift policy tests (one shim archive, linked test binaries)
         run: |
+          set -euo pipefail
+          zsh tools/build-macos-capture-shim.zsh core /tmp/leftcar-shim-core
           zsh tools/build-macos-capture-shim.zsh split-policy-test /tmp/leftcar-split-policy-test
+          modes=(audio-ownership-test policy-test retransmit-ring-test udp-packet-size-test peer-congestion-test congestion-cut-test udp-frame-budget-test pacing-clock-test)
+          for mode in "${modes[@]}"; do
+            zsh tools/build-macos-capture-shim.zsh linked-test /tmp/leftcar-shim-core "$mode" "/tmp/leftcar-$mode"
+          done
           /tmp/leftcar-split-policy-test
-          echo "Full shim compile; Foundation split policies executed; hardware/capture UNVERIFIED" >> "$GITHUB_STEP_SUMMARY"
-      - name: Existing Swift adapter tests (CI only, full shim linkage)
-        run: |
-          zsh tools/build-macos-capture-shim.zsh policy-test /tmp/leftcar-policy-test
-          /tmp/leftcar-policy-test
-          zsh tools/build-macos-capture-shim.zsh retransmit-ring-test /tmp/leftcar-retransmit-ring-test
-          /tmp/leftcar-retransmit-ring-test
-      - name: Remote network and congestion policy regressions (no capture)
-        run: |
-          for mode in udp-packet-size-test peer-congestion-test congestion-cut-test udp-frame-budget-test pacing-clock-test; do
-            zsh tools/build-macos-capture-shim.zsh "$mode" "/tmp/leftcar-$mode"
+          for mode in "${modes[@]}"; do
             "/tmp/leftcar-$mode"
           done
+          echo "Full shim compiled once; Foundation split, retransmit, congestion and pacing policies executed; hardware/capture UNVERIFIED" >> "$GITHUB_STEP_SUMMARY"
 
-  ts:
-    name: TypeScript (typecheck, tests, contract, architecture)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22.21.1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: 1.4.1
-      - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
-      - run: bun install --frozen-lockfile
-      - name: Unit + contract tests
-        run: bun run test && bun run test:contract
-      - name: Typecheck
-        run: bun run typecheck
-      - name: Expo app typecheck (expo-router app/ screens)
-        run: bun run --cwd apps/viewer-expo typecheck
-      - name: React Doctor (require actual 100 score)
-        shell: bash
-        run: |
-          set -o pipefail
-          npx -y react-doctor@latest . --verbose | tee /tmp/react-doctor.log
-          bun -e 'import {requirePerfectReactDoctor} from "./tools/verify.mjs"; requirePerfectReactDoctor(await Bun.file("/tmp/react-doctor.log").text())'
-      - name: Portable browser regression
-        run: bunx playwright-core install --with-deps chromium && bun run test:ui
-      - name: TS/Kotlin architecture rules
-        run: bun run test:architecture
-      - name: Regeneration is clean (H26)
-        run: |
-          bun run unikit:generate
-          bun run unikit:check
-          git diff --exit-code -- packages/control-generated apps/viewer-expo/generated apps/viewer-expo/modules/unikit-bridge
-
-  android-compile:
+  android:
     name: Android native (APK build and JVM tests)
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.android == 'true'
+    needs: changes
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
         with:
           targets: aarch64-linux-android,x86_64-linux-android
-      - name: Ensure Android Rust target is installed
-        run: rustup target add aarch64-linux-android x86_64-linux-android
-      - name: Install pinned cargo-ndk for the generated Rustra bridge
-        run: cargo install cargo-ndk --version 4.1.2 --locked
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
       - name: Install Android NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006" >/dev/null
       - name: Put NDK toolchain on PATH
@@ -134,9 +260,14 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-      - name: cargo check viewer native for Android
-        run: cargo check -p android-viewer --target aarch64-linux-android --locked
+      # cargo-ndk builds from source in a few minutes; cache the pinned binary.
+      - name: Cache pinned cargo-ndk
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-ndk
+          key: cargo-ndk-4.1.2-${{ runner.os }}-${{ runner.arch }}
+      - name: Install pinned cargo-ndk for the generated Rustra bridge
+        run: command -v cargo-ndk >/dev/null || cargo install cargo-ndk --version 4.1.2 --locked
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22.21.1
@@ -164,54 +295,26 @@ jobs:
         run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon
         working-directory: apps/viewer-expo/android
 
-  windows-host:
-    name: Windows Host (WGC, Media Foundation, NSIS)
+  windows:
+    name: Windows Host (tests, clippy)
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.windows == 'true'
+    needs: changes
     runs-on: windows-latest
+    timeout-minutes: 20
     env:
       CARGO_HOME: C:\c
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22.21.1
       - name: Enable long paths for Git dependencies
         run: git config --global core.longpaths true
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: 1.4.1
       - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
           workspaces: apps/host-desktop/src-tauri
-      - run: bun install --frozen-lockfile
       - name: Windows host unit and control tests
         run: cargo test --manifest-path apps/host-desktop/src-tauri/Cargo.toml --locked
       - name: Windows host clippy
         run: cargo clippy --manifest-path apps/host-desktop/src-tauri/Cargo.toml --tests --locked -- -D warnings
-      - name: Build unsigned current-user NSIS installer
-        run: bun run --cwd apps/host-desktop tauri build -- --locked
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: leftcar-host-windows-x64-unsigned
-          path: apps/host-desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
-          if-no-files-found: error
-
-  device-evidence-placeholder:
-    name: Device evidence (E5-E7) — pending
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Surface evidence gaps
-        run: |
-          echo "## Evidence level summary" >> $GITHUB_STEP_SUMMARY
-          echo "- E1 unit/property: covered by rust-fast + ts jobs" >> $GITHUB_STEP_SUMMARY
-          echo "- E2 integration: control_e2e (host Rust) + contract tests (TS)" >> $GITHUB_STEP_SUMMARY
-          echo "- E3 build: android-compile job" >> $GITHUB_STEP_SUMMARY
-          echo "- E4 emulator: NOT WIRED (H05/H08 device phase)" >> $GITHUB_STEP_SUMMARY
-          echo "- E5 target Android device: PENDING — requires device lab (G1 gate)" >> $GITHUB_STEP_SUMMARY
-          echo "- E6 real host ↔ device end-to-end: PENDING (G3/G5 gates)" >> $GITHUB_STEP_SUMMARY
-          echo "- E7 instrumented long-run: PENDING (H51)" >> $GITHUB_STEP_SUMMARY
-          echo "Device-gated evidence intentionally NOT claimed by CI. See docs/EVIDENCE.md."
