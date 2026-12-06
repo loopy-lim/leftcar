@@ -123,3 +123,58 @@ t=10.1s ui_frames=60 ... cpu_one_core_pct=15 rss_mb=220
 - 커밋된 Linux Host는 캡처 버퍼 형식을 Argb8888로 고정해 XRGB8888을 광고하는 컴포저터(sway)에서 캡처가 시작되지 않는다. 형식 협상 수정은 다른 작성자의 진행 중 변경이라 이 브랜치에는 없다.
 - Wayland는 창 절대 위치를 주지 않아 위치 복원이 안 되고, winit의 항상 위 설정은 no-op다. 전체화면은 Hyprland에서 동작을 확인했다.
 - macOS 통합 셸과 VideoToolbox 디코더는 Mac 레인에 남아 있고, 코드 전달은 리눅스 머신의 SSH 공개키 등록 뒤 가능하다.
+
+## 4. 세 번째 반복 — 뷰어 UI를 Tauri로 통일 (2026-12-06, 진행 중)
+
+사용자 결정(그대로): "일단 tauri로 통일하고 만약 문제가 생긴다 싶으면 egui또는 gpui같은 것으로 변경해보자." 이유(사용자): "나는 지금 tauri로 표현한거 아니었어? 물론 화면을 그리고 표현하는 것에서는 다른 것을 사용해야겠지만." 모니터 사양 질문(그대로): "그리고 각 화면의 모니터의 사양에 따라서 지원해야하는거 아니야?"
+
+### 4.1 목표 구조
+
+| 조각 | 지금(egui) | 목표(Tauri) |
+|---|---|---|
+| 앱 | `leftcar-host-desktop`(Tauri) + `leftcar-viewer`(egui 별도 프로세스, 표준입력 JSON Lines로 설정 수신) | `leftcar-host-desktop` 하나. 대시보드·허브·화면 목록·스트림 창이 모두 Tauri 창(React + `ui-tokens`) |
+| 그림 | egui 텍스처 | 창 안의 네이티브 비디오 영역. Linux는 GTK GLArea에 OpenGL로 I420→RGBA 업로드·그리기, macOS는 MTKView, Windows는 자식 HWND. 배치(웹뷰 투명 오버레이 vs 그림 위/아래 바 분할)는 스파이크로 정한다 |
+| 입력 | egui 이벤트 → `input.rs`(물리 키 → Android 키코드) | 웹뷰 JS `pointermove`(병합 배치)·`keydown/keyup`(`KeyboardEvent.code`)·`compositionend` → Tauri 명령 → Rust 키 표 → 엔진 `InputEvent` |
+| 설정·언어 | 표준입력 스냅샷 | 같은 프로세스 상태(대시보드 설정) |
+| 엔진·디코더 | `crates/viewer-desktop`, `crates/viewer-decoder`, 뷰어 앱의 디코더 선택·폴백·감시자 | 그대로 재사용. 디코더 선택·폴백·감시자는 Host crate의 뷰어 모듈로 옮긴다 |
+| 모니터 사양 | 1920×1080·30/60fps 고정 | 창의 물리 픽셀 크기(≤ 원본 해상도)와 모니터 주사율(Host 한도 90fps)에 맞춰 `Reconfigure`로 live 변경. HiDPI 1:1 |
+
+### 4.2 순서
+
+1. 스파이크: Tauri(WebKitGTK) + 네이티브 GL 비디오 영역이 Wayland에서 60fps로 동작하는지(오버레이 vs 분할), 입력 IPC 지연·처리량, 텍스처 업로드 비용.
+2. 설계 확정 후 Host crate에 뷰어 모듈(세션·디코더·입력·창 관리 명령), React 뷰어 화면(허브·목록·스트림 창 바·진단·복구·설정), `ui-tokens` ko/en 문구 이전.
+3. egui 앱과 표준입력 프로토콜, `externalBin` 제거. 패키지 하나.
+4. 게이트: React Doctor 100, workspace/Host crate 테스트·clippy·fmt, UI 감사(좁음·넓음·복구), 패키지 스모크(공유·보기·제어·언어·종료).
+
+### 4.3 스파이크 결과와 고정 계약 (2026-12-06)
+
+스파이크(`/home/loopy/.cache/leftcar-tmp/tauri-spike/REPORT.md`, Tauri 2.12.5·Wry 0.57.1·GTK 3.24·WebKitGTK 2.54, Hyprland): 같은 Tauri 창에서 `GtkGLArea`가 I420 세 평면(`GL_R8`×3, 셰이더 YUV→RGB)을 그리고 WebKitWebView는 바만 그리는 **split** 배치가 60 render/s, 앱+WebKit CPU 2.62%(한 코어=100%). 웹뷰를 투명하게 해 그림 위에 얹는 overlay는 기본 가속에서는 되지만 Host 배포 기본값 `WEBKIT_DISABLE_DMABUF_RENDERER=1`에서는 WebKit 합성이 꺼져 바가 깨진다(14/32). 그래서 **기본 배치는 split**이고 overlay는 가속이 보장된 프로필에서만 선택지다. 입력은 WebKit이 DOM `pointermove`를 주사율 근처로 합쳐 주므로 rAF를 더 기다리지 말고 DOM 이벤트당 묶음을 즉시 `invoke`한다(p50 8.7ms/p95 15.9ms). 4K RGBA 직접 업로드는 ~16.8ms라 평면 업로드만 쓴다. 분할 배치에서는 그림 위 포인터·휠을 GTK(GLArea)가 받고, 키는 포커스를 가진 웹뷰의 DOM이 받는다.
+
+**창 구조.** 뷰어 허브 창(`viewer-hub`): 웹뷰만 — 컴퓨터 목록, 컴퓨터 추가(발견·수동 주소·코드·연결 링크), 화면 목록("열기"/"모두 열기"). 스트림 창(`viewer-stream-<n>`): 세로 `GtkBox`에 `GtkGLArea`(확장)와 웹뷰(높이 지정)를 둔다. 바가 접히면 웹뷰 높이 12, 펼치면 30, 진단을 펼치면 그만큼 늘어난다(그림 밖). 재화가 없을 때(연결 중·종료·오류)는 GLArea를 숨기고 웹뷰가 창을 채운다. 바 도킹(top/bottom)은 `pack_start`/`pack_end` 순서로 바꾼다. 창마다 엔진 하나(`DesktopViewer`)와 디코더 스레드(디코더 선택·폴백·무음 감시자는 egui 앱에서 옮긴 것)를 두고, 디코딩된 프레임은 최신값 슬롯으로 GTK 스레드에 전달해 새 프레임이 있을 때만 `queue_render`한다.
+
+**명령(JS → Rust, 호출한 창 label이 세션 키).**
+| 명령 | 인자 | 결과 |
+|---|---|---|
+| `viewer_computers` | — | `{ computers: [{ name, host, port }] }` |
+| `viewer_forget_computer` | `{ computer }` | `null` |
+| `viewer_discover` | `{ seconds }` | `{ discovered: [{ name, host, port }] }` |
+| `viewer_pair` | `{ computer, method: {kind:"code",code} \| {kind:"link",payload}, deviceName }` | `{ state: "paired"\|"pending"\|"rejected"\|"failed", computer?, message? }` |
+| `viewer_catalog` | `{ computer }` | `{ platform, decoder: string\|null, displays: [{ sourceId, index, name, width, height }] }` |
+| `viewer_open_display` | `{ computer, display, fps }` | `null` (결과는 이벤트) |
+| `viewer_close_display` | — | `null` |
+| `viewer_control` | `{ action: "request" \| "release" }` | `null` |
+| `viewer_input` | `{ keys: [{ code, meta, down, repeat }], texts: [string], releaseAll?: bool }` | `null` |
+| `viewer_set_capture` | `{ active }` | `null` |
+| `viewer_set_bar` | `{ dock: "top"\|"bottom", height }` | `null` |
+| `viewer_set_video_visible` | `{ visible }` | `null` |
+| `viewer_set_policy` | `{ maxFps, scaleMode: "fit"\|"native" }` | `null` (그림 영역 크기가 바뀌면 Rust가 `Reconfigure`) |
+| `viewer_fullscreen` / `viewer_always_on_top` | `{ on }` | `null` |
+| `viewer_window_state` | — | `{ dock, collapsed, scaleMode, maxFps, diagnostics, fullscreen:false, alwaysOnTop:false }` |
+| `viewer_open_hub` | — | `null` — 대시보드의 "다른 컴퓨터에 연결". 허브 창(`viewer-hub`)을 만들거나 포커스 |
+| `viewer_close_window` | — | `null` — 세션 정리 뒤 창 닫기 |
+
+**이벤트(Rust → JS, `listen("viewer-event")`).** `{ kind: "stream", state: "connecting"\|"viewOnly"\|"pendingControl"\|"controlling"\|"ended"\|"failed", reason?, recovery? }`, `{ kind: "stats", fps, rttMs, aus, gaps, decodeMs, uploadMs, inputDrops, decoder, width, height, streamFps }`(1Hz), `{ kind: "reconfigured", width, height, fps }`.
+
+**키.** JS는 `keydown`/`keyup`의 물리 `KeyboardEvent.code`와 수정키 비트를 그대로 보내고 Rust가 Android 키코드로 옮긴다. `Esc`는 로컬에서 포획 해제만 하며 원격으로 보내지 않는다. `compositionend`의 글자는 `texts`로 보낸다. 그림 영역의 포인터·휠·버튼은 GTK가 받아 그림 사각형으로 정규화한다(egui 앱과 같은 규칙). 제어 승인 상태(`InputStatus`)일 때만 엔진에 전달한다.
+
+**상태 저장.** 페어링·핀·복구 기록은 Host 데이터 디렉터리 아래 `leftcar-host/viewer/`(0600). 창 크기·바 상태·정책은 `windows.json`(컴퓨터·화면별). 위치는 플랫폼이 알려줄 때만 복원한다.
