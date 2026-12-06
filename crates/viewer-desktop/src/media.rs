@@ -1,5 +1,6 @@
 use crate::{
     frames::Assembly,
+    inputs::{Delivery, InputStep},
     peer::{Link, Packet},
     *,
 };
@@ -114,8 +115,7 @@ struct Stream {
     generation: u64,
     config_serial: u64,
     await_config: bool,
-    scheduler: wire::InputScheduler,
-    reliable_busy: bool,
+    delivery: Delivery,
     buttons: u32,
     enabled: Option<bool>,
     stats: StreamStats,
@@ -159,8 +159,7 @@ impl MediaThread {
                 generation,
                 config_serial: 0,
                 await_config: false,
-                scheduler: wire::InputScheduler::new(fps),
-                reliable_busy: false,
+                delivery: Delivery::new(fps),
                 buttons: 0,
                 enabled: None,
                 stats: StreamStats::default(),
@@ -188,7 +187,7 @@ impl MediaThread {
                 }
                 let mut buf = [0; dg::MEDIA_BUFFER_BYTES];
                 loop {
-                    let Some(batch) = s.inputs.take_ready(!s.reliable_busy) else {
+                    let Some(batch) = s.inputs.take_ready(s.delivery.ready()) else {
                         return Ok(());
                     };
                     s.presented = s.presented.saturating_add(batch.presented);
@@ -217,7 +216,7 @@ impl MediaThread {
                 }
             })()
             .err();
-            s.scheduler.push(wire::InputEvent::ReleaseAll);
+            s.input(InputEvent::ReleaseAll);
             s.flush_input();
             drop(s.link);
             let decoder = s.decoder.take().and_then(|d| d.finish(&mut failure));
@@ -242,8 +241,7 @@ impl Stream {
         self.reset_decoder = true;
         self.await_config = false;
         self.inputs.reproof();
-        self.scheduler.reset_session();
-        self.reliable_busy = false;
+        self.delivery.reset();
         self.buttons = 0;
         self.enabled = None;
         let _ = self
@@ -259,8 +257,7 @@ impl Stream {
         if let Some(why) = wire::parse_termination(p) {
             return Err(format!("{why:?}"));
         } else if let Some(ack) = wire::parse_ack(p) {
-            if self.scheduler.acknowledge(ack.sequence) {
-                self.reliable_busy = false;
+            if self.delivery.acknowledge(ack.sequence) {
                 if let Some(on) = ack.enabled {
                     self.status(on);
                 }
@@ -455,11 +452,19 @@ impl Stream {
         Ok(())
     }
     fn flush_input(&mut self) {
-        if let Some(next) = self
-            .scheduler
-            .next_ready(self.start.elapsed().as_micros() as u64)
-        {
-            self.link.send(&wire::encode_input(&next));
+        let now = self.start.elapsed().as_micros() as u64;
+        match self.delivery.next(now) {
+            InputStep::Send(next) => {
+                self.link.send(&wire::encode_input(&next));
+            }
+            InputStep::Exhausted => {
+                self.buttons = 0;
+                let count = 1 + self.inputs.discard_pending();
+                self.stats.reliable_input_drops =
+                    self.stats.reliable_input_drops.saturating_add(count);
+                let _ = self.events.send(ViewerEvent::InputDropped { count });
+            }
+            InputStep::Wait => {}
         }
     }
     fn status(&mut self, on: bool) {
@@ -467,9 +472,7 @@ impl Stream {
             self.enabled = Some(on);
             self.inputs.permission(on);
             if !on {
-                self.buttons = 0;
-                self.scheduler.push(wire::InputEvent::ReleaseAll);
-                self.reliable_busy = true;
+                self.input(InputEvent::ReleaseAll);
             }
             let _ = self.events.send(ViewerEvent::InputStatus { enabled: on });
         }
@@ -526,8 +529,7 @@ impl Stream {
             }
             InputEvent::Text(text) => W::Text { text },
         };
-        self.reliable_busy |= !matches!(e, W::PointerMove { .. });
-        self.scheduler.push(e);
+        self.delivery.push(e);
     }
 }
 fn wall_ms() -> u64 {

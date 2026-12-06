@@ -114,6 +114,19 @@ impl HostMedia {
         }
         panic!("timed out waiting for UDP message");
     }
+    fn ack_reliable(&self, packet: &[u8], last: &mut u32) -> bool {
+        assert!(packet.starts_with(b"LCI1") && packet[9] & 1 == 1);
+        let sequence = u32::from_be_bytes(packet[4..8].try_into().unwrap());
+        if sequence != *last
+            && sequence != last.wrapping_add(1)
+            && !(packet[8] == 5 && (sequence.wrapping_sub(*last) as i32) > 0)
+        {
+            return false;
+        }
+        *last = sequence;
+        self.send(&[b"LCA1".as_slice(), &packet[4..8], &[1]].concat());
+        true
+    }
     fn fragment(&self, id: u16, i: u16, count: u16, p: &[u8]) {
         let packet = [
             b"G".as_slice(),
@@ -132,6 +145,7 @@ impl HostMedia {
 enum Network {
     Healthy,
     ControlGranted,
+    ForeignRelease,
     StatusLost,
     Unauthorized,
     StartLost,
@@ -164,6 +178,7 @@ impl Fixture {
             let mut viewer_port = None;
             let mut replaced = false;
             let mut stops = 0;
+            let mut released = false;
             'connections: loop {
                 let (mut stream, _) = listener.accept().unwrap();
                 stream
@@ -202,6 +217,24 @@ impl Fixture {
                             assert_eq!(v["args"]["session"], 42);
                             reply(&mut stream, json!({"state":"requested"}));
                         }
+                        "releaseInput" => {
+                            assert_eq!(v["args"]["session"], 42);
+                            assert!(!released, "duplicate releaseInput");
+                            if mode == Network::ForeignRelease {
+                                writeln!(
+                                    stream,
+                                    "{}",
+                                    json!({"ok":false,"error":"no such session"})
+                                )
+                                .unwrap();
+                            } else {
+                                released = true;
+                                reply(&mut stream, json!({"state":"released"}));
+                            }
+                        }
+                        "getStatus" if viewer_port.is_none() => {
+                            reply(&mut stream, json!({"sessions":[]}))
+                        }
                         "getStatus" if mode == Network::StatusLost && !replaced => {
                             replaced = true;
                             continue 'connections;
@@ -226,7 +259,7 @@ impl Fixture {
                         }
                         "getStatus" => reply(
                             &mut stream,
-                            json!({"sessions":[{"session":42,"viewerAddr":format!("127.0.0.1:{}", viewer_port.unwrap()),"inputEnabled":mode == Network::ControlGranted}]}),
+                            json!({"sessions":[{"session":42,"viewerAddr":format!("127.0.0.1:{}", viewer_port.unwrap()),"inputEnabled":matches!(mode, Network::ControlGranted | Network::ForeignRelease) && !released}]}),
                         ),
                         "stopStream" => {
                             assert_eq!(v["args"]["session"], 42);
@@ -330,6 +363,8 @@ impl Fixture {
 }
 #[path = "support/regressions.rs"]
 mod regressions;
+#[path = "support/windows.rs"]
+mod windows;
 const IDR: &[u8] = &[0, 0, 0, 1, 0x65, 0x88, 0x84];
 #[test]
 fn sealed_proof_parity_repair_and_decoder_events_in_order() {
