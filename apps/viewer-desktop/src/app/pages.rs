@@ -82,7 +82,7 @@ impl App {
                                     self.dir.join("appearance.json"),
                                     serde_json::to_vec(&self.prefs).unwrap(),
                                 ) {
-                                    self.error = Some(e.to_string())
+                                    self.error = Some(e.to_string().into())
                                 }
                             }
                         });
@@ -119,7 +119,6 @@ impl App {
                                     Page::Home => self.home_page(ui),
                                     Page::Add => self.add_page(ui),
                                     Page::Displays => self.display_page(ui),
-                                    Page::Stream => {}
                                 }
                             },
                         );
@@ -172,7 +171,7 @@ impl App {
             }
         }
         if let Some(e) = &self.error {
-            ui.label(e);
+            ui.label(e.text(l));
         }
     }
     fn add_page(&mut self, ui: &mut Ui) {
@@ -268,6 +267,11 @@ impl App {
                 } else if let Some(c) = &self.form.chosen {
                     ui.label(RichText::new(&c.name).strong());
                 }
+                if self.form.manual {
+                    let lbl = ui.label(l.text("컴퓨터 이름 (선택)", "Computer name (optional)"));
+                    ui.text_edit_singleline(&mut self.form.computer_name)
+                        .labelled_by(lbl.id);
+                }
                 let label = if self.form.link_mode {
                     l.text(
                         "컴퓨터에서 복사한 연결 링크",
@@ -312,7 +316,7 @@ impl App {
                     self.pair(ui.ctx());
                 }
                 if let Some(reason) = &self.error {
-                    ui.label(reason);
+                    ui.label(reason.text(l));
                 }
                 if ui
                     .selectable_label(
@@ -332,8 +336,8 @@ impl App {
                 }
             }
         });
-        if let Some(status) = self.busy {
-            ui.label(status);
+        if let Some(status) = &self.busy {
+            ui.label(status.text(l));
             if ui.button(l.text("×  취소", "×  Cancel")).clicked() {
                 self.bridge = None;
                 self.busy = None
@@ -341,27 +345,26 @@ impl App {
         }
         if !self.form.manual && self.form.chosen.is_none() {
             if let Some(e) = &self.error {
-                ui.label(e);
+                ui.label(e.text(l));
             }
         }
     }
     fn pair(&mut self, ctx: &Context) {
-        let l = self.lang;
         let action = if self.form.link_mode && !self.form.link.trim().is_empty() {
             Action::PairLink(self.form.link.trim().into())
         } else if !self.form.link_mode && crate::cli::code_ok(&self.form.code) {
             Action::Pair(self.form.code.clone())
         } else {
-            self.error = Some(
+            self.error = Some(Message::new(|l| {
                 l.text(
                     "연결 링크 또는 6자리 연결 코드를 확인해 주세요.",
                     "Check the pairing link or six-digit code.",
                 )
-                .into(),
-            );
+                .into()
+            }));
             return;
         };
-        let c = if self.form.link_mode {
+        let mut c = if self.form.link_mode {
             let Some(qr) = viewer_app_core::pairing::parse_qr_payload(self.form.link.trim()) else {
                 self.error = Some(self.problem("invalid pairing QR payload".into()));
                 return;
@@ -381,13 +384,13 @@ impl App {
             let host = self.form.host.trim();
             let port = crate::cli::port(&self.form.port);
             if host.is_empty() || port.is_err() {
-                self.error = Some(
+                self.error = Some(Message::new(|l| {
                     l.text(
                         "주소와 포트를 확인해 주세요.",
                         "Check the address and port.",
                     )
-                    .into(),
-                );
+                    .into()
+                }));
                 return;
             }
             Computer {
@@ -396,8 +399,25 @@ impl App {
                 port: port.unwrap(),
             }
         };
+        if self.form.manual && !self.form.computer_name.trim().is_empty() {
+            c.name = self.form.computer_name.trim().to_owned();
+        } else if c.name == c.host {
+            let nearby = self
+                .discovery
+                .as_ref()
+                .map(Discovery::list)
+                .unwrap_or_default();
+            if let Some(known) = self
+                .known
+                .iter()
+                .chain(&nearby)
+                .find(|k| k.host == c.host && k.port == c.port && k.name != k.host)
+            {
+                c.name.clone_from(&known.name);
+            }
+        }
         if self.attach(c, ctx) {
-            self.busy = Some(l.text("연결 중…", "Connecting…"));
+            self.busy = Some(Message::new(|l| l.text("연결 중…", "Connecting…").into()));
             self.send(action)
         }
     }
@@ -410,45 +430,47 @@ impl App {
         ui.separator();
         let narrow = ui.ctx().content_rect().width() < 720.;
         ui.add_enabled_ui(self.busy.is_none(), |ui| {
+            if !self.displays.is_empty()
+                && ui.button(l.text("↗  모두 열기", "↗  Open all")).clicked()
+            {
+                for d in self.displays.clone() {
+                    self.open(d, ui.ctx());
+                }
+            }
             for d in self.displays.clone() {
                 let label = if d.name.is_empty() {
                     format!("{} {}", l.text("화면", "Display"), d.index + 1)
                 } else {
                     d.name.clone()
                 };
-                if let Some(reason) = self.display_errors.get(&d.index) {
-                    if row(
-                        ui,
-                        &label,
-                        reason,
-                        narrow,
-                        l.text("→  다시 연결", "→  Reconnect"),
-                    ) {
-                        self.auto_open = Some(d.index);
-                        self.catalog();
-                        break;
-                    }
-                } else if row(
+                if row(
                     ui,
                     &label,
                     &format!("{} × {}", d.width, d.height),
                     narrow,
                     l.text("↗  열기", "↗  Open"),
                 ) {
-                    self.open(d);
+                    self.open(d, ui.ctx());
                     break;
                 }
             }
         });
-        if let Some(b) = self.busy {
-            ui.label(b);
+        if let Some(r) = &self.recovery {
+            ui.collapsing(
+                l.text("세션 복구 정보", "Session recovery details"),
+                |ui| {
+                    ui.label(r.text(l));
+                },
+            );
+        }
+        if let Some(b) = &self.busy {
+            ui.label(b.text(l));
         } else if self.error.is_some() || self.displays.is_empty() {
-            ui.label(self.error.as_deref().unwrap_or(l.text(
+            ui.label(self.error.as_ref().map(|e| e.text(l)).unwrap_or(l.text(
                 "공유된 화면이 없습니다. 컴퓨터에서 화면 공유를 허용하세요.",
                 "No displays shared. Allow display access on the computer.",
             )));
             if ui.button(l.retry()).clicked() {
-                self.auto_open = self.selected.as_ref().map(|d| d.index);
                 self.catalog()
             }
         }

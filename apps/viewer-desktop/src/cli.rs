@@ -1,12 +1,13 @@
 use crate::i18n::Lang;
 use std::{collections::BTreeMap, path::PathBuf};
-pub const USAGE: &str = "leftcar-viewer [--state-dir DIR] [--open INDEX] [--size WxH] [--lang ko|en]\nleftcar-viewer pair --host HOST [--port PORT] --code NNNNNN [--device-name NAME] [--state-dir DIR]";
+pub const USAGE: &str = "leftcar-viewer [--state-dir DIR] [--open INDEX] [--size WxH] [--lang ko|en]\nleftcar-viewer pair --host HOST [--port PORT] --code NNNNNN [--device-name NAME] [--computer-name NAME] [--state-dir DIR]";
 #[derive(Debug)]
 pub struct Pair {
     pub host: String,
     pub port: u16,
     pub code: String,
     pub name: String,
+    pub computer_name: Option<String>,
 }
 #[derive(Debug)]
 pub struct Options {
@@ -75,6 +76,7 @@ impl Options {
                 host: kv.remove("--host").ok_or("missing --host")?,
                 port: port(kv.remove("--port").as_deref().unwrap_or("7777"))?,
                 code,
+                computer_name: kv.remove("--computer-name"),
                 name: kv
                     .remove("--device-name")
                     .unwrap_or_else(|| "Leftcar desktop".into()),

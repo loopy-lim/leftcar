@@ -1,6 +1,31 @@
 use egui::{Color32, ColorImage, Pos2, Rect, Vec2};
 
-pub fn fit(area: Rect, frame: Vec2) -> Rect {
+#[derive(Clone, Copy)]
+pub struct PictureArea {
+    pub frame: Rect,
+    pub visible: Rect,
+}
+impl From<Rect> for PictureArea {
+    fn from(frame: Rect) -> Self {
+        Self {
+            frame,
+            visible: frame,
+        }
+    }
+}
+impl PictureArea {
+    pub fn new(area: Rect, pixels: Vec2, ppp: f32, scale: crate::attach::Scale) -> Self {
+        let frame = match scale {
+            crate::attach::Scale::Fit => fit(area, pixels),
+            crate::attach::Scale::Native => Rect::from_center_size(area.center(), pixels / ppp),
+        };
+        Self {
+            frame,
+            visible: frame.intersect(area),
+        }
+    }
+}
+fn fit(area: Rect, frame: Vec2) -> Rect {
     Rect::from_center_size(
         area.center(),
         frame * (area.width() / frame.x).min(area.height() / frame.y),
@@ -59,6 +84,17 @@ mod tests {
         assert_eq!(normalized(r.center(), r), (32768, 32768));
         assert_eq!(normalized(pos2(0., 0.), r), (0, 0));
         assert_eq!(normalized(pos2(640., 480.), r), (65535, 65535));
+    }
+    #[test]
+    fn native_centers_and_clips_without_changing_input_coordinates() {
+        let bounds = Rect::from_min_size(pos2(0., 12.), vec2(480., 320.));
+        let native = PictureArea::new(bounds, vec2(1920., 1080.), 2., crate::attach::Scale::Native);
+        assert_eq!(native.frame.size(), vec2(960., 540.));
+        assert_eq!(native.visible, bounds);
+        assert_eq!(normalized(native.visible.min, native.frame).0, 16384);
+        let fit = PictureArea::new(bounds, vec2(1920., 1080.), 2., crate::attach::Scale::Fit);
+        assert_eq!(fit.frame, fit.visible);
+        assert_eq!(fit.frame.size(), vec2(480., 270.));
     }
     #[test]
     fn bt601_red_with_padding() {

@@ -1,4 +1,5 @@
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Lang {
     Ko,
     En,
@@ -51,6 +52,10 @@ impl Lang {
                 "The computer stopped receiving a response.",
             ),
             "stopped" => self.text("화면 공유가 종료되었습니다.", "Display sharing ended."),
+            s if s.contains("unauthorized") => self.text(
+                "컴퓨터에서 다시 페어링해 주세요.",
+                "Pair with the computer again.",
+            ),
             "invalid pairing QR payload" => self.text(
                 "연결 링크 전체를 다시 붙여넣어 주세요.",
                 "Paste the complete pairing link again.",
@@ -87,6 +92,24 @@ mod tests {
         assert_eq!(
             Lang::Ko.problem("errPairingCodeInvalid".into(), false),
             "코드가 틀렸거나 만료되었습니다. 컴퓨터에서 새 코드를 만든 뒤 입력하세요."
+        );
+    }
+
+    #[test]
+    fn engine_errors_are_localized_in_both_languages() {
+        let unauthorized = "unauthorized: 다시 페어링해 주세요.".to_string();
+        assert_eq!(
+            Lang::En.problem(unauthorized.clone(), false),
+            "Pair with the computer again."
+        );
+        assert_eq!(
+            Lang::Ko.problem(unauthorized, false),
+            "컴퓨터에서 다시 페어링해 주세요."
+        );
+        let hevc = "HEVC 스트림은 지원하지 않습니다. 이 빌드는 H.264만 디코딩합니다.".to_string();
+        assert_eq!(
+            Lang::En.problem(hevc, false),
+            "The decoder does not support this HEVC stream."
         );
     }
 }

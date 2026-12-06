@@ -1,5 +1,5 @@
 use crate::{engine_bridge::InputEvent as Remote, video::normalized};
-use egui::{Event, ImeEvent, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, RawInput, Rect};
+use egui::{Event, ImeEvent, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, RawInput};
 const KEYCODES: &[(Key, u16)] = &{
     use Key::*;
     [
@@ -133,7 +133,15 @@ impl Capture {
         }
         self.modifiers = bits;
     }
-    pub fn route(&mut self, input: &mut RawInput, r: Rect, mut send: impl FnMut(Remote)) {
+    pub fn route(
+        &mut self,
+        input: &mut RawInput,
+        picture: impl Into<crate::video::PictureArea>,
+        mut send: impl FnMut(Remote),
+    ) {
+        let picture = picture.into();
+        let r = picture.frame;
+        let hit = picture.visible;
         if !input.focused {
             if self.keyboard
                 || self.buttons != 0
@@ -145,6 +153,7 @@ impl Capture {
         }
         input.events.retain(|e| {
             match e {
+                Event::Key { key: Key::F11, .. } => return true,
                 Event::WindowFocused(false) => {
                     self.release(&mut send);
                     return true;
@@ -155,7 +164,7 @@ impl Capture {
                 }
                 Event::PointerMoved(p) => {
                     self.pointer = Some(*p);
-                    if r.contains(*p) || self.buttons != 0 {
+                    if hit.contains(*p) || self.buttons != 0 {
                         let (x, y) = normalized(*p, r);
                         send(Remote::PointerMove {
                             x,
@@ -173,7 +182,7 @@ impl Capture {
                 } => {
                     self.pointer = Some(*pos);
                     let b = button_mask(*button);
-                    if r.contains(*pos) || (!pressed && self.buttons & u32::from(b) != 0) {
+                    if hit.contains(*pos) || (!pressed && self.buttons & u32::from(b) != 0) {
                         let (x, y) = normalized(*pos, r);
                         if *pressed {
                             self.buttons |= u32::from(b);
@@ -195,7 +204,7 @@ impl Capture {
                     return true;
                 }
                 Event::MouseWheel { unit, delta, .. }
-                    if self.pointer.is_some_and(|p| r.contains(p)) =>
+                    if self.pointer.is_some_and(|p| hit.contains(p)) =>
                 {
                     let milli_lines = match unit {
                         MouseWheelUnit::Line => 1000.,
@@ -289,6 +298,7 @@ impl Capture {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui::Rect;
     use std::collections::HashSet;
     #[test]
     fn defined_unique_host_keycodes() {
@@ -388,6 +398,29 @@ mod tests {
             sent.as_slice(),
             [Remote::ReleaseAll, Remote::ReleaseAll]
         ));
+    }
+    #[test]
+    fn clipped_native_frame_never_captures_toolbar_and_f11_stays_local() {
+        let r = crate::video::PictureArea {
+            frame: Rect::from_min_max(egui::pos2(-100., -100.), egui::pos2(1100., 900.)),
+            visible: Rect::from_min_max(egui::pos2(0., 30.), egui::pos2(480., 320.)),
+        };
+        let mut c = Capture {
+            keyboard: true,
+            ..Default::default()
+        };
+        let events = vec![
+            key(Key::F11, Key::F11),
+            Event::PointerMoved(egui::pos2(20., 12.)),
+        ];
+        let mut raw = RawInput {
+            events: events.clone(),
+            ..Default::default()
+        };
+        let mut sent = vec![];
+        c.route(&mut raw, r, |e| sent.push(e));
+        assert!(sent.is_empty());
+        assert_eq!(raw.events, events);
     }
     #[test]
     fn android_meta_bits() {

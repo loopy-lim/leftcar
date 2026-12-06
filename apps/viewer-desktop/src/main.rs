@@ -1,4 +1,5 @@
 mod app;
+mod attach;
 mod cli;
 mod discovery;
 mod engine_bridge;
@@ -34,15 +35,8 @@ fn run() -> Result<(), String> {
         "leftcar-viewer",
         native,
         Box::new(move |cc| {
-            if attached {
-                let ctx = cc.egui_ctx.clone();
-                std::thread::spawn(move || {
-                    use std::io::Read;
-                    let _ = std::io::stdin().read(&mut [0]);
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                });
-            }
-            Ok(Box::new(app::App::new(o, &cc.egui_ctx)))
+            let settings = attached.then(|| attach::listen(cc.egui_ctx.clone()));
+            Ok(Box::new(app::App::new(o, &cc.egui_ctx, settings)))
         }),
     )
     .map_err(|e| e.to_string())
