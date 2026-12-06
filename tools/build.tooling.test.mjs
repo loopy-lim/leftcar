@@ -175,7 +175,7 @@ test('Host plan arguments keep --bundles for macOS and select deb/AppImage for L
 
 test.skipIf(process.platform !== 'linux')('Host plan CLI prints the native Linux deb/AppImage plan', () => {
   const parts = execFileSync('bun', ['tools/build.host-plan.mjs', 'apps/host-desktop/src-tauri', 'Leftcar Host', 'linux'], { cwd: root, encoding: 'utf8' }).split('\0');
-  expect(parts[0]).toMatch(/\/apps\/host-desktop\/src-tauri\/target$/);
+  expect(parts[0]).toBe(cargoTargetDirectory('apps/host-desktop/src-tauri'));
   expect(parts[1]).toBe(join(parts[0], 'x86_64-unknown-linux-gnu', 'release/bundle'));
   expect(parts.slice(2)).toEqual(['--config', 'src-tauri/tauri.linux.conf.json', '--bundles', 'deb,appimage', '--target', 'x86_64-unknown-linux-gnu', '--', '--locked']);
 });
