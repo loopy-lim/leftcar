@@ -180,3 +180,5 @@ t=10.1s ui_frames=60 ... cpu_one_core_pct=15 rss_mb=220
 **상태 저장.** 페어링·핀·복구 기록은 Host 데이터 디렉터리 아래 `leftcar-host/viewer/`(0600). 창 크기·바 상태·정책은 `windows.json`(컴퓨터·화면별). 위치는 플랫폼이 알려줄 때만 복원한다.
 
 **계약 추가(2026-12-06, 두 레인 합의).** `viewer_window_state`는 `computer`·`display`(스트림 창의 이름과 재시도 식별)와 현재 `stream`(상태·사유·복구·해상도·fps·디코더)·최근 `stats`를 함께 돌려줘 페이지가 이벤트를 구독하기 전에 첫 화면을 그린다. 새 이벤트 `{ kind: "capture", active }`(그림 클릭으로 포획이 켜짐, blur·Esc·종료로 꺼짐)와 허브 창의 `{ kind: "pair", state: "pending"|"paired"|"rejected"|"failed", computer?, message? }`. `viewer_pair`는 요청을 보내자마자 `{ state: "pending" }`으로 돌아오고 결과는 이벤트로 온다. `viewer_cancel_pair`가 진행 중 페어링을 취소한다.
+
+**계약 추가(20261206, 창별 오버라이드).** `viewer_set_bar`에 선택 인자 `{ collapsed?, diagnostics? }`, `viewer_window_state`에 `overrides: { scale, diagnostics }`가 붙는다. `settings` 이벤트의 `view.scale`/`view.diagnostics`는 대시보드 기본값이라 창에 저장된 오버라이드가 없을 때만 적용하고, 창에서 직접 바꾼 값은 저장되어 우선한다. 허브 창 최소 크기는 420×480.
