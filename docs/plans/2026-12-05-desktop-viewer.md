@@ -91,3 +91,35 @@ t=10.1s ui_frames=60 ... cpu_one_core_pct=15 rss_mb=220
 - 역방향 키 표의 정확성(한글 IME는 `Text` 이벤트로 보내고 키 코드는 물리 키 기준).
 - Linux Host 입력 자동 허용은 컴포저터 가상 입력 글로벌이 있을 때만 켜지므로 UI는 `LCS1`/`LCA1.enabled`를 보고 입력 컨트롤을 열어야 한다.
 - 엔진이 의존하는 `native/android-viewer` 모듈이 다른 세션의 편집을 받는 중이다 — 그 세션 커밋 이전에는 그 크레이트의 테스트 실패가 엔진 결함이 아닐 수 있다.
+
+## 3. 두 번째 반복 — 화면별 창·접히는 바·설정 (2026-12-06)
+
+원 요청(사용자 결정, 그대로): "1, 2번의 경우에는 움직이게 하고 줄어들게 해야할꺼 같아. 그리고 작게 해야하고, 3번은 꺼짐으로 하자. 4번의 경우에는 따로 넣는거 이번에 하자." 작업 브랜치는 `feat/viewer-window-controls`(origin/main `eb57c6e`, 0.1.15 배포 준비 위에 1·2절 커밋 7개를 올린 `viewer/desktop-viewer-rebased`에서 갈랐다).
+
+### 3.1 구현
+
+| 영역 | 내용 | 위치 |
+|---|---|---|
+| 화면별 창 | 열린 디스플레이마다 egui 뷰포트를 따로 열고 창마다 엔진 하나를 둔다. 같은 (컴퓨터, 화면)을 다시 열면 기존 창으로 포커스. "모두 열기". 창 크기·바 상태는 `windows.json`(0600)에 남고, 모니터 경계를 모르면(Wayland) 크기만 복원하고 배치는 창 관리자에 맡긴다 | `apps/viewer-desktop/src/app.rs`, `app/windows.rs` |
+| 컨트롤 바 | 펼치면 한 줄 30pt 이하, 접으면 12pt 버튼(컴퓨터·화면 이름 + `⌃`/`⌄` + "도구 열기"). 위/아래 도킹(`↑ 바를 위로`/`↓ 바를 아래로`)과 접힘 상태 저장. 상태마다 주 행동 하나: 보기 전용 `→ 제어 요청`, 대기 `제어 승인 대기 중` + "컴퓨터에서 승인해 주세요", 제어 중 `■ 제어 끄기`. `맞춤 | 1:1` 배율, 진단, 연결 해제. 그림 위에는 아무것도 올리지 않는다 | `app/stream.rs`, `app/control.rs`, `video.rs` |
+| 전체화면·항상 위 | F11과 그림 두 번 클릭(제어 중 원격으로 보낸 클릭은 로컬 전체화면을 켜지 않음), 항상 위는 진단 영역의 토글. 둘 다 실행마다 꺼진 채 시작 | `input.rs`, `app/stream.rs` |
+| Host 설정 | "화면 보기" 섹션: 언어(`English`/`한국어`), 진단 기본 표시(꺼짐), 화면 배율(맞춤/1:1), 단축키 안내. 좁은 폭에서 언어 버튼은 설명 아래로 | `apps/host-desktop/src/ViewSettingsSection.tsx`, `packages/ui-tokens/src/i18n.ts` |
+| 실시간 설정 전달 | Host → 뷰어 표준입력 JSON Lines 스냅샷 `{"v":1,"lang":"ko","view":{"diagnostics":false,"scale":"fit"}}`. 시작 직후와 언어·설정이 바뀔 때마다 전체 스냅샷을 다시 보낸다. 뷰어는 줄마다 멱등하게 적용하고 깨진 줄은 무시한다 | `apps/host-desktop/src-tauri/src/desktop_viewer.rs`, `settings.rs`; `apps/viewer-desktop/src/attach.rs` |
+| 제어 반납 프로토콜 | 뷰어가 자기 세션의 제어를 끄는 명령이 없었다. Host `releaseInput { session }`(소유 검사, 세션만 끄고 기기별 거부로 남기지 않음, 감사 로그 `input_released`)와 엔진 `ViewerCommand::ReleaseControl`을 추가했다 | `apps/host-desktop/src-tauri/src/control.rs`, `audit.rs`; `crates/viewer-desktop/src/control.rs` |
+| 엔진·Host 수정 | 여러 엔진 인스턴스가 한 프로세스에서 나던 결함: UDP 포트 충돌·Host별 단일 복구 기록 덮어쓰기(한 창의 중지가 형제 창을 끊음), `Connect` 때 이전 프로세스가 남긴 고아 세션 복구, 복구 경고를 차단하지 않는 `RecoveryPending` 이벤트로 분리, 재전송 소진 통지(`InputDropped`)와 마지막 ACK 유예의 순번 구멍 수정. Linux Host가 모니터 두 대를 나열할 때 첫 출력만 두 번 bind하던 버그와 출력 제거(`GlobalRemove`) 무시를 고쳤다 | `crates/viewer-desktop/**`, `crates/viewer-decoder/**`, `apps/host-desktop/src-tauri/src/linux_backend/wayland.rs` |
+| 종료 결합 | 표준입력 EOF 뒤 5초가 지나도 프로세스가 살아 있으면(가려진 창은 프레임 이벤트가 없다) 엔진 스레드가 `Disconnect`/`Shutdown`을 직접 보내고 종료한다 | `apps/viewer-desktop/src/attach.rs`, `engine_bridge.rs` |
+| 디코더 폴백 | NVDEC 열기가 어떤 이유로 실패해도 OpenH264로 돌아가고, 60 AU 동안 프레임이 없으면 OpenH264로 교체한 뒤 복구 가능 오류로 키프레임을 다시 요청한다(진단 `NVDEC → OpenH264`) | `apps/viewer-desktop/src/engine_bridge.rs` |
+
+### 3.2 검증
+
+- 기계 게이트(최종 소스): `cargo fmt --all --check`, `cargo clippy --workspace --tests --locked -- -D warnings`, `cargo test --workspace --locked` 748개, Android 타깃 check, `bun run typecheck`, `bun run test` 1046개, 계약 4개, 아키텍처, React Doctor **100 / 100**, Host crate 테스트 461개(+컴포저터 2개 무시).
+- 독립 리뷰(깨끗한 맥락): 코드 3회·확인 1회, UI 2회·확인 1회. 마지막 코드 리뷰의 P2 6건과 UI 재감사의 P1 1건·P2 3건은 모두 수정 전 실패를 재현한 테스트로 닫았다. UI 확인 감사는 10장 전부 PASS.
+- 실경로(Hyprland, 상태 격리 Host): 뷰어 한 프로세스가 격리 Host 두 대에서 스트림 창 두 개와 허브를 동시에 유지, 한 Host의 공유 중단이 다른 창에 영향 없음. `RequestControl` → 승인 → `ReleaseControl` 뒤 `InputStatus { enabled: false }`와 프레임 계속 수신, 감사 로그 기록. 2출력 headless sway에서 `HEADLESS-1`/`HEADLESS-2`가 한 번씩 나열되고 출력을 끄면 카탈로그에서 빠짐.
+- 패키지(0.1.15, manifest 검증): AppImage 공유 동선(첫 화면 → "내 화면 공유" 페어링 코드·QR, 설정 섹션 ko/en) PASS. **샌드박스 밖 deb 뷰어**(실제 사용자 경로)로 NVDEC 30.0 fps 실제 화면, 제어 승인·`제어 끄기`, Host #2·#3 창 두 개, 실행 중 언어 전환, `Sharing ended` PASS. 가려진 허브·최대화 스트림 창에서 Host를 트레이로 종료하면 뷰어가 5.26초 뒤 종료. 샌드박스 안(GPU 노드를 바인딩한 bwrap)에서는 NVDEC이 프레임을 내지 않아 감시자가 OpenH264로 전환하고 28.9 fps로 재생됐다(R5 실측, 첫 화면까지 15.9초). 그 뒤 감시자에 3초 시간 기준을 더해 최종 패키지(`/home/loopy/.cache/leftcar-pkg-0315-r6`)를 빌드했다. 시간 기준은 단위 테스트로만 확인했고 패키지 스모크는 R5 기준이다.
+
+### 3.3 알려진 제한
+
+- bwrap 샌드박스 안에서 GPU 노드를 바인딩해도 NVDEC이 프레임을 내지 않는다(CUDA no-device는 아님). 실제 데스크톱(샌드박스 밖)에서는 NVDEC이 정상 동작하며, 샌드박스 안에서는 감시자가 OpenH264로 돌아간다.
+- 커밋된 Linux Host는 캡처 버퍼 형식을 Argb8888로 고정해 XRGB8888을 광고하는 컴포저터(sway)에서 캡처가 시작되지 않는다. 형식 협상 수정은 다른 작성자의 진행 중 변경이라 이 브랜치에는 없다.
+- Wayland는 창 절대 위치를 주지 않아 위치 복원이 안 되고, winit의 항상 위 설정은 no-op다. 전체화면은 Hyprland에서 동작을 확인했다.
+- macOS 통합 셸과 VideoToolbox 디코더는 Mac 레인에 남아 있고, 코드 전달은 리눅스 머신의 SSH 공개키 등록 뒤 가능하다.
