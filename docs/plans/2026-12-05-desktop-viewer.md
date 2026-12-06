@@ -178,3 +178,5 @@ t=10.1s ui_frames=60 ... cpu_one_core_pct=15 rss_mb=220
 **키.** JS는 `keydown`/`keyup`의 물리 `KeyboardEvent.code`와 수정키 비트를 그대로 보내고 Rust가 Android 키코드로 옮긴다. `Esc`는 로컬에서 포획 해제만 하며 원격으로 보내지 않는다. `compositionend`의 글자는 `texts`로 보낸다. 그림 영역의 포인터·휠·버튼은 GTK가 받아 그림 사각형으로 정규화한다(egui 앱과 같은 규칙). 제어 승인 상태(`InputStatus`)일 때만 엔진에 전달한다.
 
 **상태 저장.** 페어링·핀·복구 기록은 Host 데이터 디렉터리 아래 `leftcar-host/viewer/`(0600). 창 크기·바 상태·정책은 `windows.json`(컴퓨터·화면별). 위치는 플랫폼이 알려줄 때만 복원한다.
+
+**계약 추가(2026-12-06, 두 레인 합의).** `viewer_window_state`는 `computer`·`display`(스트림 창의 이름과 재시도 식별)와 현재 `stream`(상태·사유·복구·해상도·fps·디코더)·최근 `stats`를 함께 돌려줘 페이지가 이벤트를 구독하기 전에 첫 화면을 그린다. 새 이벤트 `{ kind: "capture", active }`(그림 클릭으로 포획이 켜짐, blur·Esc·종료로 꺼짐)와 허브 창의 `{ kind: "pair", state: "pending"|"paired"|"rejected"|"failed", computer?, message? }`. `viewer_pair`는 요청을 보내자마자 `{ state: "pending" }`으로 돌아오고 결과는 이벤트로 온다. `viewer_cancel_pair`가 진행 중 페어링을 취소한다.
