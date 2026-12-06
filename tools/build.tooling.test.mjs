@@ -86,7 +86,7 @@ test('source snapshot includes tracked build-named source folders and manifest r
     await expect(verifyManifest({schema:1,source,artifacts:[]})).rejects.toThrow();
   } finally {await rm(dir,{recursive:true,force:true});}
 });
-import { cargoBuiltExecutable, cargoTargetDirectory, hostBuildPlan, hostBuildArguments } from './build.host-plan.mjs';
+import { cargoTargetDirectory, checkAppImageViewer, checkDebViewer, hostBuildPlan, hostBuildArguments } from './build.host-plan.mjs';
 test('Host packaging resolves Cargo-config output and explicitly binds its native target subtree', async () => {
   const dir=await mkdtemp(join(tmpdir(),'leftcar-host-output-'));
   try {
@@ -122,6 +122,28 @@ test('Linux Host packaging plan binds the deb/AppImage bundle directory of the n
     .toThrow('Linux internal packaging requires a native Linux Rust host compiler');
   expect(() => hostBuildPlan('/tmp/output', 'rustc fixture\nhost: x86_64-pc-windows-msvc\n', 'Leftcar Host', 'windows')).toThrow('Host packaging supports macOS and Linux only');
 });
+test('Linux package member checks reject a retired viewer in either bundle', async () => {
+  const dir = await mkdtemp(join(tmpdir(),'leftcar-package-members-'));
+  try {
+    const image = join(dir,'host.AppImage');
+    const deb = join(dir,'host.deb');
+    const tar = join(dir,'data.tar.gz');
+    await mkdir(join(dir,'usr/bin'),{recursive:true});
+    for (const binary of ['leftcar-host-desktop','leftcar-viewer']) {
+      await writeFile(join(dir,'usr/bin',binary),'ELF fixture');
+      execFileSync('tar',['-czf',tar,'./usr'],{cwd:dir});
+      execFileSync('ar',['rcs',deb,tar]);
+      await writeFile(image,`#!/bin/sh\nset -eu\ntest "$1" = --appimage-extract\nmkdir squashfs-root\ncp -R "$(dirname "$0")/usr" squashfs-root/\n`,{mode:0o700});
+      if (binary === 'leftcar-viewer') {
+        expect(()=>checkDebViewer(deb)).toThrow('leftcar-viewer');
+        await expect(checkAppImageViewer(image,dir,'leftcar-host-desktop')).rejects.toThrow('leftcar-viewer');
+      } else {
+        checkDebViewer(deb);
+        await checkAppImageViewer(image,dir,'leftcar-host-desktop');
+      }
+    }
+  } finally {await rm(dir,{recursive:true,force:true});}
+});
 test('Linux artifact inspection reads the packaged main binary and the AppImage runtime without dpkg', async () => {
   const elf = (machine, appImage = false) => { const bytes = Buffer.alloc(64, 0); bytes.set([0x7f, 0x45, 0x4c, 0x46, 2, 1], 0); if (appImage) bytes.set([0x41, 0x49, 0x02], 8); bytes.writeUInt16LE(machine, 18); return bytes; };
   const target = { platform: 'linux', architecture: 'x64', triple: 'x86_64-unknown-linux-gnu', mainBinaryName: 'leftcar-host-desktop' };
@@ -155,16 +177,6 @@ test('Linux artifact inspection reads the packaged main binary and the AppImage 
     await expect(inspectTargetArtifact({ role: 'host-appimage', path: appimage }, target)).rejects.toThrow();
     expect(await inspectTargetArtifact({ role: 'host-linux-internal-manifest', path: join(dir, 'host.deb') }, target)).toBeNull();
   } finally { await rm(dir, { recursive: true, force: true }); }
-});
-
-test('Linux Viewer packaging uses the executable reported by Cargo for the selected target', () => {
-  const artifact = (name, executable) => JSON.stringify({ reason: 'compiler-artifact', target: { name, kind: ['bin'] }, executable });
-  const viewer = '/custom/target/aarch64-unknown-linux-gnu/release/leftcar-viewer';
-  const dependency = artifact('build-helper', '/custom/build/build-helper');
-  const done = JSON.stringify({ reason: 'build-finished', success: true });
-  expect(cargoBuiltExecutable([dependency, artifact('leftcar-viewer', viewer), done].join('\n'), 'leftcar-viewer')).toBe(viewer);
-  expect(() => cargoBuiltExecutable([dependency, done].join('\n'), 'leftcar-viewer')).toThrow('Expected a single absolute Cargo executable');
-  expect(() => cargoBuiltExecutable(artifact('leftcar-viewer', 'target/release/leftcar-viewer'), 'leftcar-viewer')).toThrow('Expected a single absolute Cargo executable');
 });
 
 test('Host plan arguments keep --bundles for macOS and select deb/AppImage for Linux', () => {

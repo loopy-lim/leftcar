@@ -6,6 +6,20 @@ export type SupportedLanguage = "ko" | "en";
 
 export const translations = {
   ko: {
+    desktopViewer: {
+      viewer: "뷰어", openControls: "도구 열기", collapse: "접기", dockTop: "바를 위로", dockBottom: "바를 아래로",
+      request: "제어 요청", pending: "제어 승인 대기 중", approve: "컴퓨터에서 승인해 주세요", stop: "제어 끄기",
+      fit: "맞춤", details: "진단", capture: "화면을 클릭해 키보드 제어", release: "Esc로 키보드 해제",
+      waiting: "첫 화면을 기다리는 중…", ended: "화면 공유가 종료되었습니다", failed: "화면을 열 수 없습니다",
+      decoder: "디코더", gaps: "누락", drops: "입력 손실", decode: "디코드", upload: "업로드", lost: "입력 {n}건이 전달되지 않았습니다.",
+      fullscreen: "전체 화면", onTop: "항상 위에 표시", nearby: "주변 컴퓨터", noneNearby: "같은 네트워크에서 컴퓨터를 찾지 못했습니다.",
+      byAddress: "주소로 연결", byLink: "연결 링크 사용", host: "컴퓨터 주소", port: "포트", code: "컴퓨터 화면의 6자리 연결 코드", link: "컴퓨터에서 복사한 연결 링크",
+      waitPair: "컴퓨터에서 연결 요청을 승인해 주세요.", wrongCode: "코드가 틀렸거나 만료되었습니다. 컴퓨터에서 새 코드를 만든 뒤 입력하세요.",
+      rejected: "컴퓨터에서 연결 요청을 거절했습니다.", pairFailed: "컴퓨터에 연결하지 못했습니다.", invalidLink: "연결 링크 전체를 다시 붙여넣어 주세요.",
+      forced: "컴퓨터에서 화면 공유를 종료했습니다.", health: "컴퓨터에서 연결 응답을 받지 못했습니다.", stopped: "화면 공유가 종료되었습니다.",
+      unauthorized: "컴퓨터에서 다시 페어링해 주세요.", h264: "HEVC 화면을 열 수 없습니다. 이 뷰어에서는 H.264를 사용해 주세요.", hevc: "디코더가 이 HEVC 스트림을 지원하지 않습니다.",
+      openAll: "모두 열기", noDisplays: "공유할 수 있는 화면이 없습니다.", loading: "불러오는 중…",
+    },
     km: {
       title: "키보드·마우스 공유",
       description: "Wi-Fi로 두 기기의 실제 입력을 공유합니다. 화면 스트리밍 없이 사용할 수 있어요.",
@@ -765,6 +779,20 @@ export const translations = {
     },
   },
   en: {
+    desktopViewer: {
+      viewer: "Viewer", openControls: "Open controls", collapse: "Collapse", dockTop: "Dock bar top", dockBottom: "Dock bar bottom",
+      request: "Request control", pending: "Awaiting control approval", approve: "Approve it on the computer", stop: "Turn off control",
+      fit: "Fit", details: "Details", capture: "Click picture for keyboard", release: "Esc releases keyboard",
+      waiting: "Waiting for the first frame…", ended: "Sharing ended", failed: "Could not open display",
+      decoder: "Decoder", gaps: "Gaps", drops: "Input drops", decode: "Decode", upload: "Upload", lost: "Undelivered inputs: {n}",
+      fullscreen: "Fullscreen", onTop: "Always on top", nearby: "Nearby computers", noneNearby: "No computers found on this network.",
+      byAddress: "Connect by address", byLink: "Use pairing link", host: "Computer address", port: "Port", code: "6-digit code on the computer", link: "Pairing link from the computer",
+      waitPair: "Approve the connection request on the computer.", wrongCode: "The code is incorrect or expired. Create a new code on the computer and enter it here.",
+      rejected: "The computer declined the connection request.", pairFailed: "Could not connect to the computer.", invalidLink: "Paste the complete pairing link again.",
+      forced: "The computer stopped sharing this display.", health: "The computer stopped receiving a response.", stopped: "Display sharing ended.",
+      unauthorized: "Pair with the computer again.", h264: "Cannot open the HEVC stream. This viewer requires H.264.", hevc: "The decoder does not support this HEVC stream.",
+      openAll: "Open all", noDisplays: "No displays are being shared.", loading: "Loading…",
+    },
     km: {
       title: "Keyboard & mouse sharing",
       description: "Share physical input over Wi-Fi between both devices, independently of screen streaming.",

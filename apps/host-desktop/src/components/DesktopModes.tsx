@@ -1,26 +1,25 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { MonitorUp, MonitorPlay } from "lucide-react";
-import { actionLabelVariants, type SupportedLanguage, type TranslationSchema } from "@leftcar/ui-tokens";
+import { actionLabelVariants, type TranslationSchema } from "@leftcar/ui-tokens";
 import { Button, Text } from "../ui/primitives";
 
 type DesktopModesProps = {
-  language: SupportedLanguage;
   t: TranslationSchema;
   onShare?: () => void;
 };
 
-export function DesktopModes({ language, t, onShare }: DesktopModesProps) {
-  const [viewer, setViewer] = useState<"closed" | "open" | "failed">("closed");
+export function DesktopModes({ t, onShare }: DesktopModesProps) {
+  const [viewer, setViewer] = useState<"closed" | "opening" | { error: string }>("closed");
   const viewVariant = onShare ? "primary" : "secondary";
 
   async function connect() {
-    setViewer("open");
+    setViewer("opening");
     try {
-      await invoke("open_desktop_viewer", { language });
+      await invoke("viewer_open_hub");
       setViewer("closed");
-    } catch {
-      setViewer("failed");
+    } catch (error) {
+      setViewer({ error: String(error) });
     }
   }
 
@@ -36,7 +35,7 @@ export function DesktopModes({ language, t, onShare }: DesktopModesProps) {
             {t.host.desktopShare}
           </Button>
         )}
-        {viewer === "open" ? (
+        {viewer === "opening" ? (
           <Text role="status" tone="muted">{t.host.desktopViewing}</Text>
         ) : (
           <Button variant={viewVariant} onClick={() => void connect()}>
@@ -45,8 +44,8 @@ export function DesktopModes({ language, t, onShare }: DesktopModesProps) {
           </Button>
         )}
       </div>
-      {viewer === "failed" && (
-        <Text role="alert">{t.host.desktopViewFailed}</Text>
+      {typeof viewer === "object" && (
+        <Text role="alert">{t.host.desktopViewFailed} {viewer.error}</Text>
       )}
     </section>
   );

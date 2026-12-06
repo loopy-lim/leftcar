@@ -1,0 +1,326 @@
+import { useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { Monitor } from "lucide-react";
+import { getTranslation, type SupportedLanguage, type TranslationSchema } from "@leftcar/ui-tokens";
+import { desktopCopy } from "./labels";
+import { Button } from "../ui/primitives";
+import { HubWindow, linkComputer } from "./hub";
+import { problem, type Computer } from "./protocol";
+
+type Props = { model: HubWindow; t: TranslationSchema };
+function Row({
+  name,
+  detail,
+  action,
+  onClick,
+  disabled,
+}: {
+  name: string;
+  detail: string;
+  action: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <li className="v-row">
+      <Monitor size={20} aria-hidden="true" />
+      <div className="v-row-name">
+        <strong>{name}</strong>
+        <span>{detail}</span>
+      </div>
+      <Button
+        size="compact"
+        variant="secondary"
+        aria-label={`${action}: ${name}`}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        {action}
+      </Button>
+    </li>
+  );
+}
+function computerKey(c: Computer) {
+  return `${c.host}:${c.port}`;
+}
+function ComputerRows({
+  computers,
+  label,
+  onSelect,
+}: {
+  computers: Computer[];
+  label: string;
+  onSelect: (c: Computer) => void;
+}) {
+  return (
+    <ul className="v-rows">
+      {computers.map((c) => (
+        <Row
+          key={computerKey(c)}
+          name={c.name}
+          detail={[computerKey(c), ...(c.aliases ?? [])].join(" · ")}
+          action={`→ ${label}`}
+          onClick={() => onSelect(c)}
+        />
+      ))}
+    </ul>
+  );
+}
+function Home({ model, t, language }: Props & { language: SupportedLanguage }) {
+  const { loading, computers, error } = model.snapshot();
+  if (loading) return <p role="status">{t.viewer.computersLoading}</p>;
+  if (error)
+    return (
+      <>
+        <h1>{t.viewer.computersTitle}</h1>
+        <Button variant="secondary" onClick={() => void model.home()}>
+          → {t.common.retry}
+        </Button>
+      </>
+    );
+  if (!computers.length)
+    return (
+      <section className="v-first">
+        <Monitor size={39} strokeWidth={1.6} aria-hidden="true" />
+        <h1>{t.viewer.emptyComputersTitle}</h1>
+        <p>{desktopCopy[language].first}</p>
+        <Button onClick={() => void model.add()}>＋ {t.viewer.addComputer}</Button>
+      </section>
+    );
+  return (
+    <>
+      <div className="v-page-title">
+        <h1>{t.viewer.computersTitle}</h1>
+        <Button variant="secondary" onClick={() => void model.add()}>
+          ＋ {t.viewer.addComputer}
+        </Button>
+      </div>
+      <ComputerRows computers={computers} label={t.common.connect} onSelect={(c) => void model.catalog(c)} />
+    </>
+  );
+}
+function Displays({ model, t, language }: Props & { language: SupportedLanguage }) {
+  const { computer, displays, loading, opening, error } = model.snapshot();
+  if (!computer) return null;
+  return (
+    <>
+      <p className="v-context">{computer.name}</p>
+      <div className="v-page-title">
+        <h1>{t.viewer.connectedHeroTitle}</h1>
+        {displays.length > 1 && (
+          <Button variant="secondary" disabled={opening} onClick={() => void model.open(displays)}>
+            ↗ {t.desktopViewer.openAll}
+          </Button>
+        )}
+      </div>
+      {loading ? (
+        <p role="status">{t.desktopViewer.loading}</p>
+      ) : displays.length ? (
+        <ul className="v-rows">
+          {displays.map((display) => (
+            <Row
+              key={display.sourceId ?? display.index}
+              name={display.name}
+              detail={`${display.width} × ${display.height}`}
+              action={`↗ ${t.common.open}`}
+              disabled={opening}
+              onClick={() => void model.open([display])}
+            />
+          ))}
+        </ul>
+      ) : (
+        !error && (
+          <p role="status">
+            {t.desktopViewer.noDisplays} {t.guest.grantPendingDesc}
+          </p>
+        )
+      )}
+      {!loading && !displays.length && (
+        <Button variant="secondary" onClick={() => void model.refreshCatalog()}>
+          ↻ {desktopCopy[language].check}
+        </Button>
+      )}
+      <details className="v-forget">
+        <summary>{t.viewer.btnClearToken}</summary>
+        <p>{t.viewer.clearTokenAlertDesc}</p>
+        <Button variant="secondary" onClick={() => void model.forget()}>
+          {t.viewer.btnClearToken}
+        </Button>
+      </details>
+    </>
+  );
+}
+function PairForm({ model, t }: Props) {
+  const { method, selected, pairError } = model.snapshot();
+  const d = t.desktopViewer;
+  const isLink = method === "link";
+  const message =
+    pairError === "rejected" ? d.rejected : pairError === "failed" ? d.pairFailed : problem(pairError, d);
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const entry = (key: string) => String(data.get(key) ?? "").trim();
+    if (isLink) {
+      const payload = entry("link");
+      void model.pair(linkComputer(payload), { kind: "link", payload });
+    } else {
+      const host = entry("host");
+      const computer = method === "address" ? { host, port: Number(entry("port")), name: host } : selected;
+      if (computer) void model.pair(computer, { kind: "code", code: entry("code") });
+    }
+  }
+  return (
+    <form className="v-form" onSubmit={submit}>
+      {method === "address" && (
+        <div className="v-address">
+          <label>
+            {d.host}
+            <input
+              name="host"
+              placeholder="192.168.1.10"
+              required
+              pattern=".*\S.*"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+          <label>
+            {d.port}
+            <input name="port" type="number" min="1" max="65535" defaultValue="7777" required />
+          </label>
+        </div>
+      )}
+      {method === "code" && <h2>{selected?.name}</h2>}
+      {isLink ? (
+        <label>
+          {d.link}
+          <input
+            name="link"
+            type="password"
+            autoComplete="off"
+            required
+            aria-invalid={!!message}
+            aria-describedby={message ? "pair-error" : undefined}
+          />
+        </label>
+      ) : (
+        <label>
+          {d.code}
+          <input
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="000000"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            required
+            aria-invalid={!!message}
+            aria-describedby={message ? "pair-error" : undefined}
+          />
+        </label>
+      )}
+      {message && (
+        <p className="v-error" id="pair-error" role="alert">
+          {message}
+        </p>
+      )}
+      <Button type="submit">→ {message ? t.common.retry : t.common.connect}</Button>
+    </form>
+  );
+}
+function Add({ model, t }: Props) {
+  const { discovered, selected, loading, method, pending } = model.snapshot();
+  const d = t.desktopViewer;
+  return (
+    <>
+      {pending && (
+        <section className="v-approval">
+          <Monitor size={32} aria-hidden="true" />
+          <h1>{selected?.name}</h1>
+          <p role="status">{d.waitPair}</p>
+          <Button variant="secondary" onClick={() => void model.cancel()}>
+            × {t.common.cancel}
+          </Button>
+        </section>
+      )}
+      <div hidden={pending}>
+        <h1>{t.viewer.addComputer}</h1>
+        <div className="v-add-layout">
+          <section>
+            <div className="v-page-title">
+              <h2>{d.nearby}</h2>
+              <Button variant="ghost" size="compact" disabled={loading} onClick={() => void model.discover()}>
+                ↻ {t.common.refresh}
+              </Button>
+            </div>
+            {discovered.length ? (
+              <ComputerRows
+                computers={discovered}
+                label={t.common.connect}
+                onSelect={(c) => model.select("code", c)}
+              />
+            ) : (
+              <p role="status">{loading ? t.viewer.searching : d.noneNearby}</p>
+            )}
+          </section>
+          <section className="v-join">
+            <div className="v-methods">
+              <Button
+                size="compact"
+                variant="secondary"
+                aria-pressed={method === "address"}
+                onClick={() => model.select("address")}
+              >
+                → {d.byAddress}
+              </Button>
+              <Button
+                size="compact"
+                variant="ghost"
+                aria-pressed={method === "link"}
+                onClick={() => model.select("link")}
+              >
+                ↗ {d.byLink}
+              </Button>
+            </div>
+            {method !== "nearby" && (
+              <PairForm
+                key={method + (selected && method === "code" ? computerKey(selected) : "")}
+                model={model}
+                t={t}
+              />
+            )}
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+export function HubView({ model, language }: { model: HubWindow; language: SupportedLanguage }) {
+  const t = getTranslation(language);
+  const { error, page, pending } = useSyncExternalStore(model.subscribe, model.snapshot, model.snapshot);
+  let content: ReactNode;
+  if (page === "home") content = <Home model={model} t={t} language={language} />;
+  else if (page === "add") content = <Add model={model} t={t} />;
+  else content = <Displays model={model} t={t} language={language} />;
+  return (
+    <div className="v-hub">
+      <header>
+        <Monitor size={19} aria-hidden="true" />
+        <strong>Leftcar</strong>
+        <span>{t.desktopViewer.viewer}</span>
+      </header>
+      <main>
+        {page !== "home" && !pending && (
+          <button className="v-back" type="button" onClick={() => void model.home()}>
+            ← {t.viewer.computersTitle}
+          </button>
+        )}
+        {content}
+        {error && (
+          <p role="alert" className="v-error">
+            {error}
+          </p>
+        )}
+      </main>
+    </div>
+  );
+}

@@ -124,7 +124,7 @@ t=10.1s ui_frames=60 ... cpu_one_core_pct=15 rss_mb=220
 - Wayland는 창 절대 위치를 주지 않아 위치 복원이 안 되고, winit의 항상 위 설정은 no-op다. 전체화면은 Hyprland에서 동작을 확인했다.
 - macOS 통합 셸과 VideoToolbox 디코더는 Mac 레인에 남아 있고, 코드 전달은 리눅스 머신의 SSH 공개키 등록 뒤 가능하다.
 
-## 4. 세 번째 반복 — 뷰어 UI를 Tauri로 통일 (2026-12-06, 진행 중)
+## 4. 세 번째 반복 — 뷰어 UI를 Tauri로 통일 (2026-12-06, Linux 내부 후보)
 
 사용자 결정(그대로): "일단 tauri로 통일하고 만약 문제가 생긴다 싶으면 egui또는 gpui같은 것으로 변경해보자." 이유(사용자): "나는 지금 tauri로 표현한거 아니었어? 물론 화면을 그리고 표현하는 것에서는 다른 것을 사용해야겠지만." 모니터 사양 질문(그대로): "그리고 각 화면의 모니터의 사양에 따라서 지원해야하는거 아니야?"
 
@@ -173,7 +173,7 @@ t=10.1s ui_frames=60 ... cpu_one_core_pct=15 rss_mb=220
 | `viewer_open_hub` | — | `null` — 대시보드의 "다른 컴퓨터에 연결". 허브 창(`viewer-hub`)을 만들거나 포커스 |
 | `viewer_close_window` | — | `null` — 세션 정리 뒤 창 닫기 |
 
-**이벤트(Rust → JS, `listen("viewer-event")`).** `{ kind: "stream", state: "connecting"\|"viewOnly"\|"pendingControl"\|"controlling"\|"ended"\|"failed", reason?, recovery? }`, `{ kind: "stats", fps, rttMs, aus, gaps, decodeMs, uploadMs, inputDrops, decoder, width, height, streamFps }`(1Hz), `{ kind: "reconfigured", width, height, fps }`.
+**이벤트(Rust → JS, `viewer_subscribe`).** JavaScript가 전달한 Tauri 채널을 호출 웹뷰의 세션에만 등록한다. `{ kind: "stream", state: "connecting"\|"viewOnly"\|"pendingControl"\|"controlling"\|"ended"\|"failed", reason?, recovery? }`, `{ kind: "stats", fps, rttMs, aus, gaps, decodeMs, uploadMs, inputDrops, decoder, width, height, streamFps }`(1Hz), `{ kind: "reconfigured", width, height, fps }`.
 
 **키.** JS는 `keydown`/`keyup`의 물리 `KeyboardEvent.code`와 수정키 비트를 그대로 보내고 Rust가 Android 키코드로 옮긴다. `Esc`는 로컬에서 포획 해제만 하며 원격으로 보내지 않는다. `compositionend`의 글자는 `texts`로 보낸다. 그림 영역의 포인터·휠·버튼은 GTK가 받아 그림 사각형으로 정규화한다(egui 앱과 같은 규칙). 제어 승인 상태(`InputStatus`)일 때만 엔진에 전달한다.
 
@@ -182,3 +182,10 @@ t=10.1s ui_frames=60 ... cpu_one_core_pct=15 rss_mb=220
 **계약 추가(2026-12-06, 두 레인 합의).** `viewer_window_state`는 `computer`·`display`(스트림 창의 이름과 재시도 식별)와 현재 `stream`(상태·사유·복구·해상도·fps·디코더)·최근 `stats`를 함께 돌려줘 페이지가 이벤트를 구독하기 전에 첫 화면을 그린다. 새 이벤트 `{ kind: "capture", active }`(그림 클릭으로 포획이 켜짐, blur·Esc·종료로 꺼짐)와 허브 창의 `{ kind: "pair", state: "pending"|"paired"|"rejected"|"failed", computer?, message? }`. `viewer_pair`는 요청을 보내자마자 `{ state: "pending" }`으로 돌아오고 결과는 이벤트로 온다. `viewer_cancel_pair`가 진행 중 페어링을 취소한다.
 
 **계약 추가(20261206, 창별 오버라이드).** `viewer_set_bar`에 선택 인자 `{ collapsed?, diagnostics? }`, `viewer_window_state`에 `overrides: { scale, diagnostics }`가 붙는다. `settings` 이벤트의 `view.scale`/`view.diagnostics`는 대시보드 기본값이라 창에 저장된 오버라이드가 없을 때만 적용하고, 창에서 직접 바꾼 값은 저장되어 우선한다. 허브 창 최소 크기는 420×480.
+
+### 4.4 구현·검증 결과 (2026-12-06)
+
+- Host 프로세스 안에 Tauri 허브와 화면별 스트림 창을 두었다. egui 앱, 별도 뷰어 실행 파일, 표준입력 설정 스냅샷은 제거했다. 대시보드는 `viewer_open_hub`로 기존 허브를 열거나 포커스한다. 언어와 보기 기본값을 저장하면 Rust가 창마다 등록된 채널로 알린다.
+- Linux는 §4.3의 split을 사용한다. WebKit 바 아래/위에 GTK GLArea를 두고 GLArea가 포인터·휠, 웹뷰가 물리 키·IME를 받는다. 창 크기를 바꾸면 원본 이하의 디바이스 픽셀 해상도와 모니터 주사율 이하로 재협상한다(`maxFps` 기본 60, 상한 90). Wayland 절대 위치 복원과 항상 위 강제는 보장하지 않는다. sway XRGB 캡처는 미지원이다.
+- [실행 근거](../EVIDENCE.md#tauri-내장-데스크톱-뷰어--2026-12-06): R1에서 실제 NVDEC 그림·분할 바·재협상·승인된 Wayland 입력·최신 Host 반납을 확인했다. U1은 React 상태별 Chromium 캡처 32장(mock IPC)과 테스트 23개·React Doctor 100점을 확인했다. 두 레인의 결과를 합산해 패키지 E2E 통과로 보지 않는다.
+- 최종 패키지는 격리된 Hyprland에서 실제 대시보드, 허브, 원격 영상, 제어 반납, 공유 종료와 재시도를 검증했다. 좁고 넓은 창에서 첫 실행·영상·복구 화면을 확인했다. 두 실기 간 연결은 미검증이다. macOS·Windows는 네이티브 영상 뷰가 없어 허브에서 화면을 열 수 없다.

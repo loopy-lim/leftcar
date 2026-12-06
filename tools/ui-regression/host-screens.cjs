@@ -92,7 +92,11 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
       await page.goto(`file://${process.env.UI_TEST_DIR || '/tmp/leftcar-task4-ui'}/index.html?dashboard&lang=en`);
       await page.waitForFunction(() => pendingCount('get_status') === 1 && pendingCount('list_paired_device_state') === 1);
       const createCode = page.getByRole('button', { name: t.host.btnCreatePairing });
-      await page.getByRole('heading', { name: t.host.checkingHost }).waitFor();
+      const headerStatus = page.getByRole('banner').getByRole('status');
+      await headerStatus.getByText(t.host.statusChecking, { exact: true }).waitFor();
+      for (const name of [t.host.desktopShare, t.host.desktopConnect]) {
+        await page.getByRole('button', { name, exact: true }).waitFor();
+      }
       assert.equal(await createCode.count(), 0);
       await page.evaluate(() => {
         for (const [command, value] of Object.entries({
@@ -101,8 +105,8 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
           list_paired_device_state: { revision: 1, devices: [{ device_id: 'test', connected: true }] },
         })) settle(command, value);
       });
-      await page.getByRole('heading', { name: t.host.idleConnectedTitle }).waitFor();
-      const connectedStatus = page.getByRole('status').filter({ hasText: t.host.statusViewerConnected });
+      const connectedStatus = headerStatus.getByText(t.host.statusViewerConnected, { exact: true });
+      await connectedStatus.waitFor();
       assert.equal(await connectedStatus.count(), 1);
       assert.equal(await createCode.count(), 0);
       const manage = page.getByRole('button', { name: t.host.btnManageDevices, exact: true });
@@ -133,7 +137,7 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
           settle('list_paired_device_state', { revision: 1, devices: [{ device_id: 'test', connected: false }] });
         }
       });
-      await page.getByRole('heading', { name: t.host.idlePairedTitle }).waitFor();
+      await headerStatus.getByText(t.host.statusIdle, { exact: true }).waitFor();
       assert.equal(await connectedStatus.count(), 0);
       assert.equal(await createCode.count(), 0);
       assert.ok(app.windows[0].minWidth <= 360 && app.windows[0].minHeight <= 360);

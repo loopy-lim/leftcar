@@ -155,6 +155,7 @@ impl Live {
 }
 pub struct Stream {
     pub label: String,
+    pub(super) events: ViewerEvents,
     app: tauri::AppHandle,
     pub computer: Computer,
     pub display: Display,
@@ -189,6 +190,7 @@ impl Stream {
         Ok((
             Arc::new(Self {
                 label,
+                events: ViewerEvents::default(),
                 app,
                 key: Layout::key(&computer, &display),
                 computer,
@@ -218,7 +220,7 @@ impl Stream {
     }
     fn emit(&self, v: Value) {
         if !self.closed.load(Ordering::Acquire) {
-            let _ = self.app.emit_to(self.label.as_str(), "viewer-event", v);
+            self.events.send(v);
         }
     }
     fn status(&self, s: &Live) -> Value {

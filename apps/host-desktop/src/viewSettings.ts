@@ -7,7 +7,7 @@ interface ViewSettings {
   scale: ViewScale;
 }
 
-type Action = { type: "load" } | { type: "save"; patch: Partial<ViewSettings> } | { type: "sync" };
+type Action = { type: "load" } | { type: "save"; patch: Partial<ViewSettings> };
 interface State {
   settings: ViewSettings | null;
   pending: boolean;
@@ -28,20 +28,13 @@ export function createViewSettingsStore() {
     let confirmed = state.settings;
     const optimistic = action.type === "save" && confirmed ? { ...confirmed, ...action.patch } : confirmed;
     publish({ settings: optimistic, pending: true, failure: null });
-    let step = action;
     try {
-      if (action.type === "load") {
-        confirmed = await invoke<ViewSettings>("get_view_settings");
-      } else {
-        if (action.type === "save") {
-          confirmed = await invoke<ViewSettings>("set_view_settings", action.patch);
-          step = { type: "sync" };
-        }
-        await invoke("viewer_settings_changed");
-      }
+      confirmed = action.type === "load"
+        ? await invoke<ViewSettings>("get_view_settings")
+        : await invoke<ViewSettings>("set_view_settings", action.patch);
       if (gate.isCurrent(seq)) publish({ settings: confirmed, pending: false, failure: null });
     } catch (cause) {
-      if (gate.isCurrent(seq)) publish({ settings: confirmed, pending: false, failure: { action: step, detail: String(cause) } });
+      if (gate.isCurrent(seq)) publish({ settings: confirmed, pending: false, failure: { action, detail: String(cause) } });
     }
   };
   return {

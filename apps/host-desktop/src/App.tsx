@@ -109,7 +109,6 @@ function useDashboardLanguage() {
     localStorage.setItem("leftcar_lang", language);
     document.documentElement.lang = language;
     void invoke("set_language", { language })
-      .then(() => invoke("viewer_settings_changed"))
       .catch((error: unknown) => console.error("Leftcar language sync:", error));
   }, [language]);
 
@@ -459,7 +458,6 @@ function Dashboard() {
         <DashboardWorkspace
           status={status}
           actions={actions}
-          deviceState={deviceState}
           language={language}
           t={t}
           onOpenPairing={() => setPairingMode("create")}

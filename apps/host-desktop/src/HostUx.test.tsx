@@ -40,15 +40,15 @@ describe("Viewing settings", () => {
     expect(html).toMatch(/role="switch"[^>]*disabled|disabled[^>]*role="switch"/);
   });
 
-  it("saves only the selected setting before sending each live snapshot", async () => {
+  it("saves only the selected setting once", async () => {
     const api = vi.mocked(invoke).mockReset();
     const store = createViewSettingsStore();
     const initial = { diagnosticsDefault: false, scale: "fit" };
     await store.toggleDiagnostics();
     expect(api).not.toHaveBeenCalled();
     api.mockResolvedValueOnce(initial)
-      .mockResolvedValueOnce({ ...initial, diagnosticsDefault: true }).mockResolvedValueOnce(undefined)
-      .mockResolvedValueOnce({ diagnosticsDefault: true, scale: "native" }).mockResolvedValueOnce(undefined);
+      .mockResolvedValueOnce({ ...initial, diagnosticsDefault: true })
+      .mockResolvedValueOnce({ diagnosticsDefault: true, scale: "native" });
     await store.load();
     expect(store.snapshot().settings).toEqual(initial);
     const saving = store.toggleDiagnostics();
@@ -58,13 +58,13 @@ describe("Viewing settings", () => {
     await store.selectScale("native");
     await store.selectScale("native");
     expect(api.mock.calls).toEqual([
-      ["get_view_settings"], ["set_view_settings", { diagnosticsDefault: true }], ["viewer_settings_changed"],
-      ["set_view_settings", { scale: "native" }], ["viewer_settings_changed"],
+      ["get_view_settings"], ["set_view_settings", { diagnosticsDefault: true }],
+      ["set_view_settings", { scale: "native" }],
     ]);
     expect(store.snapshot().settings).toEqual({ diagnosticsDefault: true, scale: "native" });
   });
 
-  it("rolls back a failed save but retains the saved value if only the viewer write fails", async () => {
+  it("rolls back a failed save and retries the same setting", async () => {
     const api = vi.mocked(invoke).mockReset();
     const store = createViewSettingsStore();
     const initial = { diagnosticsDefault: false, scale: "fit" };
@@ -72,24 +72,21 @@ describe("Viewing settings", () => {
     await store.load();
     await store.toggleDiagnostics();
     expect(store.snapshot().settings).toEqual(initial);
-    expect(api).not.toHaveBeenCalledWith("viewer_settings_changed");
-    api.mockResolvedValueOnce({ ...initial, diagnosticsDefault: true }).mockRejectedValueOnce("pipe");
+    expect(store.snapshot().failure?.action.type).toBe("save");
+    api.mockClear().mockResolvedValueOnce({ ...initial, diagnosticsDefault: true });
     await store.retry();
     expect(store.snapshot().settings?.diagnosticsDefault).toBe(true);
-    expect(store.snapshot().failure?.action.type).toBe("sync");
-    api.mockClear().mockResolvedValueOnce(undefined);
-    await store.retry();
-    expect(api.mock.calls).toEqual([["viewer_settings_changed"]]);
+    expect(api.mock.calls).toEqual([["set_view_settings", { diagnosticsDefault: true }]]);
     expect(store.snapshot().failure).toBeNull();
   });
 });
 
 describe("Host user-visible safety states", () => {
   it("offers both desktop roles when idle, without duplicating the sharing action during a stream", () => {
-    const idle = renderToStaticMarkup(<DesktopModes language="en" t={t} onShare={() => {}} />);
+    const idle = renderToStaticMarkup(<DesktopModes t={t} onShare={() => {}} />);
     expect(idle).toContain(t.host.desktopShare);
     expect(idle).toContain(t.host.desktopConnect);
-    const streaming = renderToStaticMarkup(<DesktopModes language="en" t={t} />);
+    const streaming = renderToStaticMarkup(<DesktopModes t={t} />);
     expect(streaming).not.toContain(t.host.desktopShare);
     expect(streaming).toContain(t.host.desktopConnect);
   });

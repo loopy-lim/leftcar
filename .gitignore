@@ -44,6 +44,3 @@ apps/viewer-expo/modules/unikit-bridge/android/src/main/cpp/libs/
 
 # python bytecode 캐시 — 측정 스크립트 실행 부산물
 __pycache__/
-
-# staged sidecar copies for tauri externalBin (rebuilt by bun run build host-linux-internal)
-apps/host-desktop/src-tauri/bin/

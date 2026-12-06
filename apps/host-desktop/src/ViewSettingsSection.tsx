@@ -57,7 +57,7 @@ export function ViewSettingsSection({ t, onToggleLanguage }: { t: TranslationSch
       {pending && <Text variant="caption" tone="muted" role="status">{settings ? h.savingSettings : h.checkingSettings}</Text>}
       {failure && (
         <Notice tone="error" className="space-y-1">
-          <p>{{ load: h.settingsLoadError, save: h.settingsSaveError, sync: h.viewSyncError }[failure.action.type]}</p>
+          <p>{{ load: h.settingsLoadError, save: h.settingsSaveError }[failure.action.type]}</p>
           <p className="text-caption">{failure.detail}</p>
           <Button size="compact" variant="secondary" onClick={store.retry}><RotateCw size={14} aria-hidden="true" />{t.common.retry}</Button>
         </Notice>

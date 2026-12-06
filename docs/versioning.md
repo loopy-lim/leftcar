@@ -29,7 +29,7 @@ GitHub API `/repos/loopy-lim/leftcar/releases/latest` 조회 기준 최신 공�
 | 배포 키 Android | `bun run build android-release` | 별도 키 설정 필요. 서명 성공만으로 기존 설치 업데이트·실기기 수용·게시 완료 아님 |
 | 내부 macOS | `bun run build host-macos-internal` | 실제 seal 확인, 기본 ad-hoc. `LEFTCAR_HOST_SIGNING_IDENTITY` 지정 시 shim 포함 번들 전체 서명을 팀·보안 타임스탬프·hardened runtime으로 검증. 공증·게시는 하지 않음 |
 | 공증 macOS | `zsh tools/release-macos-notarize.zsh <signed.app> <zip>` | 서명된 번들을 공증·스테이플하고 격리 속성을 붙인 ZIP 해제본을 `spctl`이 Notarized Developer ID로 받아들이는지 확인 |
-| 내부 Linux | `bun run build host-linux-internal` | deb + AppImage, 패키지 안 주 바이너리와 AppImage 런타임의 ELF 대상 검사. 미서명, 실뷰어 수용 전 내부 후보 |
+| 내부 Linux | `bun run build host-linux-internal` | Leftcar 하나(Host + 내장 뷰어 + CLI). manifest 산출물은 `host-deb`와 `host-appimage` 두 개다. 별도 데스크톱 뷰어 바이너리는 없다. deb 안 주 바이너리·런처와 AppImage 런타임 ELF를 검사한다. 미서명 내부 후보 |
 | Windows | Windows CI/Windows의 Tauri build | 실제 산출물/서명·GPU·설치·업데이트 근거를 별도 보관 |
 
 빌드 결과의 표시 버전뿐 아니라 실제 APK/Info.plist의 식별자·버전, 서명 인증서·seal, ABI, 내장 JS/native를 검증한다. 내부 서명 키는 새로 만들지 않고 기존 시험 키를 명시해 사용하며 비밀 값은 로그·receipt에 기록하지 않는다.

@@ -175,8 +175,7 @@ const assert = require("node:assert/strict");
         await page.keyboard.press("Escape");
         await page.evaluate(() => window.settle("list_paired_device_state", { revision: 0, devices: [] }));
         await page
-          .getByRole("button", { name: /Generate Pairing Code/ })
-          .first()
+          .getByRole("button", { name: "Share my screen", exact: true })
           .click();
         assert.equal(
           await page

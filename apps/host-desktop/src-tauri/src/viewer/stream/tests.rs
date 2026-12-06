@@ -90,6 +90,38 @@ fn host_commands_and_native_titles_follow_the_window_identity() {
     );
 }
 #[test]
+fn viewer_events_belong_to_the_subscribed_session() {
+    let first = Session::Hub(Arc::default());
+    let second = Session::Hub(Arc::default());
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let subscribe = |session: &Session, name| {
+        let sender = sender.clone();
+        session
+            .events()
+            .unwrap()
+            .subscribe(Channel::new(move |body| {
+                sender
+                    .send((name, body.deserialize::<Value>().unwrap()))
+                    .unwrap();
+                Ok(())
+            }));
+    };
+    subscribe(&first, "first");
+    subscribe(&second, "second");
+    first.events().unwrap().send(json!("first session"));
+    subscribe(&first, "reloaded");
+    second.events().unwrap().send(json!("second session"));
+    first.events().unwrap().send(json!("after reload"));
+    assert_eq!(
+        receiver.try_iter().collect::<Vec<_>>(),
+        [
+            ("first", json!("first session")),
+            ("second", json!("second session")),
+            ("reloaded", json!("after reload")),
+        ]
+    );
+}
+#[test]
 fn explicit_overrides_win_over_later_dashboard_defaults() {
     let mut l = Layout::new(60, ViewScale::Fit, false);
     l.defaults(ViewScale::Native, true);

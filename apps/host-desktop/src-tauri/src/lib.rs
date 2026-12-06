@@ -247,6 +247,7 @@ pub fn run() {
             viewer::viewer_set_policy,
             viewer::viewer_fullscreen,
             viewer::viewer_always_on_top,
+            viewer::viewer_subscribe,
             viewer::viewer_window_state,
             viewer::viewer_close_window,
             get_view_settings,

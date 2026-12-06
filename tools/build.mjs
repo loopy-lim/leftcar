@@ -1,9 +1,9 @@
 import { spawnSync, execFileSync } from 'node:child_process';
-import { readFile, writeFile, mkdir, mkdtemp, readdir, cp, realpath, stat, copyFile } from 'node:fs/promises';
-import { join, resolve, basename, relative, isAbsolute, sep, dirname } from 'node:path';
+import { readFile, writeFile, mkdir, mkdtemp, readdir, cp, realpath, stat } from 'node:fs/promises';
+import { join, resolve, basename, relative, isAbsolute, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { diagnose, root } from './doctor.mjs';
-import { cargoBuiltExecutable, cargoTargetDirectory, hostBuildPlan } from './build.host-plan.mjs';
+import { checkDebViewer, checkAppImageViewer, cargoTargetDirectory, hostBuildPlan } from './build.host-plan.mjs';
 import { benchmarkProfile } from './benchmark-profile.mjs';
 import { sourceSnapshot, createManifest, hashPath, sha256, debInstalledFile, debMainBinary, debControl } from './release-manifest.mjs';
 import {collectReleaseInputs,classifyAndroidSigning} from './release-inputs.mjs';
@@ -78,27 +78,21 @@ if(hostMacos){
  buildEnv.CARGO_TARGET_DIR=hostPlan.targetDirectory;
  buildTarget=hostPlan.targetTriple;
  const tauri=JSON.parse(await readFile(join(hostCrate,'tauri.conf.json'),'utf8'));
- const config={...(profile?{identifier:profile.hostIdentifier,productName:profile.hostProductName}:{}),bundle:{externalBin:['bin/leftcar-viewer']}};
+ const config=profile?{identifier:profile.hostIdentifier,productName:profile.hostProductName}:{};
  const configFile=join(receipts,'host-profile-config.json');await writeFile(configFile,JSON.stringify(config,null,2));
  // linuxdeploy ships as a type-2 AppImage; without this it needs libfuse2 just to run the bundler.
  buildEnv.APPIMAGE_EXTRACT_AND_RUN='1';
  // Its bundled strip predates SHT_RELR (`.relr.dyn`) and fails on libraries linked by
  // current binutils/lld; distribution libraries are already stripped, so skipping is free.
  buildEnv.NO_STRIP='1';
- const viewerEnv={...buildEnv};delete viewerEnv.CARGO_TARGET_DIR;
- const messages=execFileSync('cargo',['build','--release','--package','leftcar-viewer','--bin','leftcar-viewer','--locked','--message-format=json-render-diagnostics',...hostPlan.targetArguments],{cwd:root,env:viewerEnv,encoding:'utf8',stdio:['ignore','pipe','inherit'],maxBuffer:32*1024*1024});
- const viewer=cargoBuiltExecutable(messages,'leftcar-viewer');
- const stagedViewer=join(hostCrate,'bin',`leftcar-viewer-${hostPlan.targetTriple}`);
- await mkdir(dirname(stagedViewer),{recursive:true});
- await copyFile(viewer,stagedViewer);
  run('bun',['run','tauri','build','--config','src-tauri/tauri.linux.conf.json','--config',configFile,'--bundles','deb,appimage','--ci',...hostPlan.targetArguments,'--','--locked'],join(root,'apps/host-desktop'));
  const bundleDir=kind=>join(hostPlan.bundleDirectory,kind);
  const only=async(kind,ext)=>{const found=(await readdir(bundleDir(kind))).filter(name=>name.endsWith(ext));if(found.length!==1)throw new Error(`Expected exactly one ${ext} bundle, found ${found.length}`);return join(bundleDir(kind),found[0])};
  const deb=await only('deb','.deb');
  const appimage=await only('appimage','.AppImage');
+ checkDebViewer(deb);
+ await checkAppImageViewer(appimage,receipts,tauri.mainBinaryName);
  const packaged=sha256(debMainBinary(deb,tauri.mainBinaryName));
- const packagedViewer=sha256(debMainBinary(deb,'leftcar-viewer'));
- if(packagedViewer!==sha256(await readFile(viewer)))throw new Error('Debian package viewer binary differs from the Cargo build output');
  const launcher=`${config.productName??tauri.productName}.desktop`;
  const installedLauncher=debInstalledFile(deb,`usr/share/applications/${launcher}`).toString('utf8');
  if(!installedLauncher.includes('\nName=Leftcar\n') || !installedLauncher.includes(`\nExec=${tauri.mainBinaryName}\n`))throw new Error('Debian package has an unexpected Leftcar launcher');
@@ -107,8 +101,8 @@ if(hostMacos){
  if(control.Version!==tauri.version||control.Architecture!==architecture)throw new Error(`Debian package metadata does not match the build: ${JSON.stringify(control)}`);
  artifactMetadata={identifier:config.identifier??tauri.identifier,version:tauri.version,package:{name:control.Package,version:control.Version,architecture:control.Architecture,depends:control.Depends??null}};
  if(artifactMetadata.identifier!==(profile?.hostIdentifier??'leftcar.ll3.kr'))throw new Error('Host bundle identifier does not match requested profile');
- artifacts=[{role:'host-deb',path:deb},{role:'host-appimage',path:appimage},{role:'viewer-binary',path:viewer}];
- signing={classification:'internal-unsigned',notarized:false,details:['deb and AppImage are unsigned; openh264 (software fallback) and NVENC are loaded from the system at runtime',`packaged main binary sha256 ${packaged}`,`packaged viewer sha256 ${packagedViewer}`]};
+ artifacts=[{role:'host-deb',path:deb},{role:'host-appimage',path:appimage}];
+ signing={classification:'internal-unsigned',notarized:false,details:['deb and AppImage are unsigned; openh264 (software fallback) and NVENC are loaded from the system at runtime',`packaged main binary sha256 ${packaged}`]};
  targetClaim={platform:'linux',architecture:hostPlan.architecture,triple:buildTarget,mainBinaryName:tauri.mainBinaryName};
 }else{
  buildTarget='aarch64-linux-android';

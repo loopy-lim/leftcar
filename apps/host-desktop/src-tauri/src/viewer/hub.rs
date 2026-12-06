@@ -9,6 +9,7 @@ use viewer_desktop::{PairingState, ViewerEvent};
 
 #[derive(Default)]
 pub struct Hub {
+    pub(super) events: ViewerEvents,
     pair: Mutex<Option<Arc<DesktopViewerHandle>>>,
     catalogs: Mutex<Vec<Arc<DesktopViewerHandle>>>,
     closed: std::sync::atomic::AtomicBool,
@@ -255,7 +256,7 @@ pub fn viewer_pair(
                 }
                 let event = match event {
                     ViewerEvent::Pairing(PairingState::Pending) => {
-                        emit(&window, json!({"kind":"pair","state":"pending"}));
+                        hub.events.send(json!({"kind":"pair","state":"pending"}));
                         continue;
                     }
                     ViewerEvent::Pairing(PairingState::Paired(t)) => {
@@ -284,16 +285,14 @@ pub fn viewer_pair(
                     _ => continue,
                 };
                 slot.take();
-                emit(&window, event);
+                hub.events.send(event);
                 return;
             }
             let mut slot = hub.pair.lock().unwrap();
             if slot.as_ref().is_some_and(|h| Arc::ptr_eq(h, &engine)) {
                 slot.take();
-                emit(
-                    &window,
-                    json!({"kind":"pair","state":"failed","message":"pairing timed out"}),
-                );
+                hub.events
+                    .send(json!({"kind":"pair","state":"failed","message":"pairing timed out"}));
             }
         });
         Ok(())
@@ -305,11 +304,10 @@ pub fn viewer_pair(
 }
 #[tauri::command]
 pub fn viewer_cancel_pair(window: WebviewWindow) -> Result<(), String> {
-    if hub(&window)?.cancel() {
-        emit(
-            &window,
-            json!({"kind":"pair","state":"failed","message":"cancelled"}),
-        );
+    let hub = hub(&window)?;
+    if hub.cancel() {
+        hub.events
+            .send(json!({"kind":"pair","state":"failed","message":"cancelled"}));
     }
     Ok(())
 }

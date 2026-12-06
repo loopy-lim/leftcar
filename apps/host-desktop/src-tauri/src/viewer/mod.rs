@@ -35,7 +35,7 @@ use std::{
     },
 };
 use stream::Stream;
-use tauri::{Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{ipc::Channel, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use viewer_desktop::{
     DesktopViewer, DesktopViewerHandle, EngineOptions, EnginePorts, HostTarget, ViewerCommand,
 };
@@ -93,8 +93,19 @@ fn stop(h: Arc<DesktopViewerHandle>) {
         let _ = h.send(ViewerCommand::Shutdown);
     });
 }
-fn emit(w: &WebviewWindow, v: Value) {
-    let _ = w.app_handle().emit_to(w.label(), "viewer-event", v);
+#[derive(Default)]
+struct ViewerEvents(Mutex<Option<Channel<Value>>>);
+
+impl ViewerEvents {
+    fn subscribe(&self, channel: Channel<Value>) {
+        *self.0.lock().unwrap() = Some(channel);
+    }
+
+    fn send(&self, event: Value) {
+        if let Some(channel) = self.0.lock().unwrap().as_ref() {
+            let _ = channel.send(event);
+        }
+    }
 }
 #[derive(Clone)]
 enum Session {
@@ -103,6 +114,14 @@ enum Session {
     Closed,
 }
 impl Session {
+    fn events(&self) -> Option<&ViewerEvents> {
+        match self {
+            Self::Hub(h) => Some(&h.events),
+            Self::Stream(s) => Some(&s.events),
+            Self::Closed => None,
+        }
+    }
+
     fn stop(self) {
         match self {
             Self::Hub(h) => {
@@ -260,14 +279,16 @@ fn settings_changed(app: &tauri::AppHandle) {
             Session::Closed => continue,
         };
         let _ = w.set_title(&native_title(settings.language, names));
-        if let Session::Stream(s) = session {
+        if let Session::Stream(s) = &session {
             s.layout
                 .lock()
                 .unwrap()
                 .defaults(settings.view_scale, settings.view_diagnostics);
             let _ = native::update(&w, None);
         }
-        let _ = app.emit_to(label.as_str(), "viewer-event", &event);
+        if let Some(events) = session.events() {
+            events.send(event.clone());
+        }
     }
 }
 #[tauri::command(rename = "set_language")]
@@ -321,10 +342,7 @@ pub(crate) async fn open_hub(app: &tauri::AppHandle) -> Result<(), String> {
         ))
         .build()
     {
-        Ok(w) => {
-            emit(&w, settings_event(w.app_handle()));
-            Ok(())
-        }
+        Ok(_) => Ok(()),
         Err(e) => {
             state.sessions.lock().unwrap().remove(HUB);
             Err(msg(e))
@@ -429,7 +447,6 @@ pub async fn viewer_open_display(
             let _ = w.close();
             return Err(e);
         }
-        emit(&w, settings_event(w.app_handle()));
         Ok(())
     })();
     if result.is_err() {
@@ -441,6 +458,15 @@ pub async fn viewer_open_display(
 fn preferences(l: Layout) -> Value {
     json!({"computer":null,"display":null,"stream":null,"dock":l.dock,"collapsed":l.collapsed,"scaleMode":l.scale_mode,"maxFps":l.max_fps,"diagnostics":l.diagnostics,"overrides":{"scale":l.scale_override,"diagnostics":l.diagnostics_override.is_some()},"fullscreen":false,"alwaysOnTop":false})
 }
+#[tauri::command]
+pub fn viewer_subscribe(window: WebviewWindow, on_event: Channel<Value>) -> Result<(), String> {
+    let session = session(&window)?;
+    let events = session.events().ok_or("viewer window is closed")?;
+    events.subscribe(on_event);
+    events.send(settings_event(window.app_handle()));
+    Ok(())
+}
+
 #[tauri::command]
 pub fn viewer_window_state(window: WebviewWindow) -> Result<Value, String> {
     match session(&window)? {
