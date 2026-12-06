@@ -392,6 +392,11 @@ struct FailedDisplayRelease {
     failed_at: Instant,
 }
 
+enum SessionInputChange {
+    Operator(bool),
+    ViewerRelease,
+}
+
 struct AuthenticatedConn {
     generation: u64,
     notify: std::sync::Arc<tokio::sync::Notify>,
@@ -2335,13 +2340,21 @@ impl ControlServer {
     }
 
     pub fn set_session_input(&self, session_id: u32, enabled: bool) -> Result<(), String> {
+        self.apply_session_input(session_id, SessionInputChange::Operator(enabled))
+            .map(|_| ())
+    }
+
+    fn apply_session_input(
+        &self,
+        session_id: u32,
+        change: SessionInputChange,
+    ) -> Result<bool, String> {
+        let enabled = matches!(change, SessionInputChange::Operator(true));
         let _operation = self
             .source_operations
             .enter()
             .ok_or("Host is shutting down")?;
         let _input_change = self.input_changes.lock().unwrap();
-        // 승인이든 거절이든 운용자가 이 세션의 입력을 다뤘으므로 대기 요청은
-        // 닫는다(요청은 "결정을 재촉하는 알림"이지 상태가 아니다).
         self.pending_input_requests
             .lock()
             .unwrap()
@@ -2353,6 +2366,9 @@ impl ControlServer {
                 .get_mut(&session_id)
                 .filter(|session| !session.backend_released && !session.lifecycle.is_stopped())
                 .ok_or_else(|| format!("no such session {session_id}"))?;
+            if matches!(change, SessionInputChange::ViewerRelease) && !session.input_enabled {
+                return Ok(false);
+            }
             // Host denial is a logical session decision, even when the old
             // native handle is gone or its disable operation will fail.
             if !enabled {
@@ -2371,7 +2387,7 @@ impl ControlServer {
             return if enabled {
                 Err("input enable requires a live replacement handle".into())
             } else {
-                Ok(())
+                Ok(true)
             };
         }
         let source = access
@@ -2408,6 +2424,9 @@ impl ControlServer {
             .ok_or_else(|| format!("session {session_id} ended while changing input"))?;
         session.input_enabled = enabled;
         drop(state);
+        if matches!(change, SessionInputChange::ViewerRelease) {
+            return Ok(true);
+        }
         // 세션 토글은 그 기기의 상시 승인이기도 하다 — 다음 연결부터 같은
         // 선택이 자동으로 적용된다. 저장 실패는 이번 세션 상태를 되돌리지
         // 않는 대신 감사 로그와 GrantView 오류로 드러난다.
@@ -2428,7 +2447,7 @@ impl ControlServer {
                 }
             }
         }
-        Ok(())
+        Ok(true)
     }
 
     /// 뷰어가 잠금 배너 탭으로 보낸 입력 허용 요청을 기록한다(세션당 최근
@@ -3038,7 +3057,7 @@ impl ControlServer {
                     Err(error) => err(&error),
                 }
             }
-            "requestInputEnable" => {
+            "requestInputEnable" | "releaseInput" => {
                 #[derive(serde::Deserialize)]
                 #[serde(rename_all = "camelCase")]
                 struct RequestArgs {
@@ -3051,6 +3070,22 @@ impl ControlServer {
                 // F04 소유 검사 — 남의 세션 id로 승인 알림 노이즈를 못 만든다.
                 if !self.session_owned_by(request_args.session, authenticated_device) {
                     return err("no such session");
+                }
+                if command == "releaseInput" {
+                    return match self.apply_session_input(
+                        request_args.session,
+                        SessionInputChange::ViewerRelease,
+                    ) {
+                        Ok(true) => {
+                            self.audit_log(
+                                "input_released",
+                                json!({ "session": request_args.session, "device": authenticated_device }),
+                            );
+                            ok(json!({ "state": "released" }))
+                        }
+                        Ok(false) => ok(json!({ "state": "already" })),
+                        Err(message) => err(&message),
+                    };
                 }
                 let requested =
                     self.record_input_request(request_args.session, authenticated_device);
@@ -7238,6 +7273,57 @@ mod tests {
             )
             .await;
         assert_eq!(again["result"]["state"], "already", "{again}");
+    }
+
+    #[tokio::test]
+    async fn viewer_release_is_owned_idempotent_and_does_not_deny_the_device() {
+        let fake = input_test_backend(true);
+        let pairing = test_pairing();
+        let _ = direct_pair_token(&pairing, "viewer-1");
+        let server = Arc::new(ControlServer::new(
+            fake.clone(),
+            pairing.clone(),
+            test_identity(),
+        ));
+        let started = server
+            .dispatch(
+                "startStream",
+                json!({
+                    "sourceIndex": 0, "viewerPort": 5001, "width": 1920, "height": 1080,
+                    "fps": 60, "mediaTransport": "udp", "mediaKey": TEST_MEDIA_KEY
+                }),
+                "192.168.0.9",
+                Some("viewer-1"),
+            )
+            .await;
+        assert_eq!(started["ok"], true, "{started}");
+        let id = started["result"]["session"].as_u64().unwrap() as u32;
+        let command = |name, device| {
+            server.dispatch(name, json!({"session":id}), "192.168.0.9", Some(device))
+        };
+        let foreign = command("releaseInput", "viewer-2").await;
+        assert_eq!(foreign["error"], "no such session", "{foreign}");
+        assert!(server.sessions.lock().unwrap().live[&id].input_enabled);
+        assert_eq!(
+            command("releaseInput", "viewer-1").await["result"]["state"],
+            "released"
+        );
+        assert!(!server.sessions.lock().unwrap().live[&id].input_enabled);
+        assert!(pairing.device_input_allowed("viewer-1"));
+        let calls = fake.input_calls.lock().unwrap().clone();
+        assert!(matches!(calls.last(), Some((_, false))));
+        assert_eq!(
+            command("releaseInput", "viewer-1").await["result"]["state"],
+            "already"
+        );
+        assert_eq!(*fake.input_calls.lock().unwrap(), calls);
+        assert_eq!(
+            command("requestInputEnable", "viewer-1").await["result"]["state"],
+            "requested"
+        );
+        server.set_session_input(id, true).unwrap();
+        assert!(server.sessions.lock().unwrap().live[&id].input_enabled);
+        assert!(server.pending_input_requests().is_empty());
     }
 
     #[tokio::test]
