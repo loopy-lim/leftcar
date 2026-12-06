@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "viewer-window-controls",
+  "description": "Local viewer pages operate their own display window and receive scoped session events.",
+  "windows": ["viewer-hub", "viewer-stream-*"],
+  "permissions": [
+    "core:event:allow-listen", "core:event:allow-unlisten"
+  ]
+}

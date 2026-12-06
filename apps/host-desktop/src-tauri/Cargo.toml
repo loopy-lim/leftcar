@@ -37,6 +37,9 @@ mdns-sd = "0.11"
 control-contract = { path = "../../../crates/control-contract" }
 secure-channel = { path = "../../../crates/secure-channel" }
 keymap = { path = "../../../crates/keymap" }
+viewer-app-core = { path = "../../../crates/viewer-app-core" }
+viewer-decoder = { path = "../../../crates/viewer-decoder" }
+viewer-desktop = { path = "../../../crates/viewer-desktop" }
 
 session = { path = "../../../crates/session" }
 domain = { path = "../../../crates/domain" }
@@ -87,6 +90,9 @@ windows = { version = "0.61.3", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18.2"
+webkit2gtk = "2.0.2"
+glow = "0.16"
 # Wayland 클라이언트: 출력 나열(wl_output), 캡처(wlr-screencopy), 원격 입력
 # 주입(wlr-virtual-pointer / zwlr-virtual-keyboard)에 쓴다. compositor 연결이
 # 없으면 LinuxBackend::new가 명시적으로 실패한다. virtual keyboard는
