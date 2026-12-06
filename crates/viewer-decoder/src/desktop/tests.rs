@@ -59,6 +59,7 @@ struct EncoderVtable {
 }
 
 fn encoded(lib: &Library, width: i32, height: i32, levels: &[u8]) -> Vec<Vec<u8>> {
+    // The loaded codec version determines the output struct stride, and the source planes live through EncodeFrame.
     unsafe {
         let mut version = [0; 4];
         lib.get::<ffi::GetVersion>(b"WelsGetCodecVersionEx")
@@ -102,7 +103,7 @@ fn encoded(lib: &Library, width: i32, height: i32, levels: &[u8]) -> Vec<Vec<u8>
                 psnr: [false; 3],
             };
             // OpenH264 2.6 added three PSNR floats to each element of SFrameBSInfo.sLayerInfo.
-            let (data, len) = if version[0..2] == [2, 6] {
+            let (data, len) = if version[1] >= 6 {
                 let mut info: Bitstream<LayerWithPsnr> = std::mem::zeroed();
                 assert_eq!((vt.encode)(raw, &source, (&raw mut info).cast()), 0);
                 (info.layers[0].layer.data, info.bytes)
@@ -127,6 +128,7 @@ fn decoder() -> Option<OpenH264Decoder> {
             if std::env::var_os("LEFTCAR_OPENH264_PATH").is_none()
                 && !CANDIDATES
                     .iter()
+                    // Only probe the platform codec candidates; do not retain symbols from this temporary load.
                     .any(|name| unsafe { Library::new(name) }.is_ok()) =>
         {
             eprintln!("libopenh264 missing; skipping: {reason}");

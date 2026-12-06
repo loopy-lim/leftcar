@@ -61,6 +61,7 @@ impl DecoderHandle {
     fn create(lib: &Library) -> Result<Self, DesktopDecodeError> {
         let unavailable =
             |e: libloading::Error| DesktopDecodeError::LibraryUnavailable(e.to_string());
+        // The version-checked library owns both factory functions and the initialized decoder vtable.
         unsafe {
             let create = lib
                 .get::<ffi::Create>(b"WelsCreateDecoder")
@@ -85,6 +86,7 @@ impl DecoderHandle {
 
 impl Drop for DecoderHandle {
     fn drop(&mut self) {
+        // The handle is initialized and its factory library outlives this destructor.
         unsafe {
             ((**self.raw).uninitialize)(self.raw);
             (self.destroy)(self.raw);
@@ -94,11 +96,12 @@ impl Drop for DecoderHandle {
 
 #[cfg(target_os = "macos")]
 const CANDIDATES: &[&str] = &[
+    "/opt/homebrew/opt/openh264/lib/libopenh264.dylib",
+    "/opt/homebrew/lib/libopenh264.dylib",
+    "/usr/local/opt/openh264/lib/libopenh264.dylib",
     "libopenh264.dylib",
     "libopenh264.8.dylib",
     "libopenh264.7.dylib",
-    "/opt/homebrew/opt/openh264/lib/libopenh264.dylib",
-    "/usr/local/opt/openh264/lib/libopenh264.dylib",
 ];
 #[cfg(windows)]
 const CANDIDATES: &[&str] = &["openh264.dll", "libopenh264.dll"];
@@ -135,15 +138,17 @@ impl OpenH264Decoder {
         let unavailable = |e: libloading::Error| {
             DesktopDecodeError::LibraryUnavailable(format!("{}: {e}", path.display()))
         };
+        // This path selects a native codec, whose initializers run when the library is loaded.
         let library = unsafe { Library::new(path) }.map_err(unavailable)?;
         let mut version = [0; 4];
+        // WelsGetCodecVersionEx writes four u32 fields to the caller's version record.
         unsafe {
             library
                 .get::<ffi::GetVersion>(b"WelsGetCodecVersionEx")
                 .map_err(unavailable)?(&mut version)
         };
         // ISVCDecoder in 1.x has no FlushFrame slot for immediate High-profile output.
-        if !matches!((version[0], version[1]), (2, 0..=6)) {
+        if !matches!((version[0], version[1]), (2, 0..=7)) {
             return Err(DesktopDecodeError::LibraryUnavailable(format!(
                 "{}: unsupported OpenH264 ABI {}.{}",
                 path.display(),
@@ -190,6 +195,7 @@ impl OpenH264Decoder {
         };
         let mut planes = [ptr::null_mut(); 3];
         let raw = self.decoder.raw;
+        // DecodeFrameNoDelay borrows the input and fills three plane pointers and one SBufferInfo.
         let status = unsafe {
             ((**raw).decode_no_delay)(
                 raw,

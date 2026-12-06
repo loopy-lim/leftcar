@@ -133,8 +133,7 @@ pub(super) struct Driver {
     pub parse: unsafe extern "C" fn(Handle, *mut Packet) -> i32,
     pub parser_destroy: unsafe extern "C" fn(Handle) -> i32,
     pub decode: DecodeFns,
-    pub _cuda: libloading::Library,
-    pub _cuvid: libloading::Library,
+    pub libraries: Option<(libloading::Library, libloading::Library)>,
 }
 
 #[derive(Clone, Copy)]
