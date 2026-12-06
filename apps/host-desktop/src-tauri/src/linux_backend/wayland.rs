@@ -121,31 +121,23 @@ pub(crate) struct OutputInfo {
 /// rule).
 pub(crate) fn list_outputs() -> Result<Vec<OutputInfo>, String> {
     let conn = Connection::connect_to_env().map_err(|e| format!("Wayland connect: {e}"))?;
-    let (globals, mut queue) =
-        registry_queue_init::<ScanState>(&conn).map_err(|e| format!("Wayland registry: {e}"))?;
+    let mut queue = conn.new_event_queue::<ScanState>();
+    // A registry of our own: GlobalList only binds the first instance of a
+    // multi-instance global such as wl_output, so each announced output is bound by name.
+    let _registry = conn
+        .display()
+        .get_registry::<(), ScanState>(&queue.handle(), ());
     let mut state = ScanState::default();
-    queue.roundtrip(&mut state).map_err(|e| e.to_string())?;
-
-    // Bind AFTER with_list: GlobalList::bind locks the same globals mutex that
-    // with_list holds, so binding inside the closure self-deadlocks.
-    let output_globals = globals.contents().with_list(|list| {
-        list.iter()
-            .filter(|global| global.interface == "wl_output")
-            .count()
-    });
-    for _ in 0..output_globals {
-        let _ = globals.bind::<wl_output::WlOutput, ScanState, _>(&queue.handle(), 1..=4, ());
+    // Three roundtrips: announcements (which queue the binds), bind delivery, then
+    // geometry/mode/name + Done.
+    for _ in 0..3 {
+        queue.roundtrip(&mut state).map_err(|e| e.to_string())?;
     }
-    // Two roundtrips: bind delivery, then geometry/mode/name + Done.
-    queue.roundtrip(&mut state).map_err(|e| e.to_string())?;
-    queue.roundtrip(&mut state).map_err(|e| e.to_string())?;
 
-    if state.done.is_empty() {
-        return Err("no Wayland outputs are advertised".into());
-    }
     let mut infos: Vec<OutputInfo> = state
-        .done
+        .outputs
         .values()
+        .filter_map(|output| output.done.as_ref())
         .map(|scan| OutputInfo {
             name: scan.name.clone().unwrap_or_else(|| "output".into()),
             stable_name: scan.name.is_some(),
@@ -155,6 +147,9 @@ pub(crate) fn list_outputs() -> Result<Vec<OutputInfo>, String> {
             height: scan.height,
         })
         .collect();
+    if infos.is_empty() {
+        return Err("no Wayland outputs are advertised".into());
+    }
     infos.sort_by_key(|info| (info.x, info.y));
     Ok(infos)
 }
@@ -170,21 +165,127 @@ struct OutputScan {
 
 #[derive(Default)]
 struct ScanState {
-    /// Per-output snapshot, keyed by wl_output protocol id, updated on Done.
-    done: HashMap<u32, OutputScan>,
-    /// In-progress events before the roundtrip's Done.
-    pending: HashMap<u32, OutputScan>,
+    outputs: HashMap<u32, BoundOutput>,
 }
 
-impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for ScanState {
+struct BoundOutput {
+    proxy: wl_output::WlOutput,
+    pending: OutputScan,
+    done: Option<OutputScan>,
+}
+
+impl Dispatch<wl_registry::WlRegistry, ()> for ScanState {
     fn event(
-        _state: &mut Self,
-        _registry: &wl_registry::WlRegistry,
-        _event: wl_registry::Event,
-        _data: &GlobalListContents,
+        state: &mut Self,
+        registry: &wl_registry::WlRegistry,
+        event: wl_registry::Event,
+        _data: &(),
         _conn: &Connection,
-        _qh: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
     ) {
+        state.registry_event(registry, event, qh);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "needs a private two-output headless sway and LEFTCAR_TEST_SWAYSOCK"]
+    fn disabling_target_removes_it_from_catalog_and_stops_its_copier() {
+        let socket = std::env::var("LEFTCAR_TEST_SWAYSOCK").expect("private headless sway socket");
+        assert_eq!(std::env::var("SWAYSOCK").as_deref(), Ok(socket.as_str()));
+        let outputs = list_outputs().unwrap();
+        assert_eq!(outputs.len(), 2);
+        assert!(outputs.iter().all(|o| o.name.starts_with("HEADLESS-")));
+        let target = &outputs[1].name;
+        let mut copier = ScreenCopier::new(target).unwrap();
+        let toggle = |action| {
+            std::process::Command::new("swaymsg")
+                .args(["-s", &socket, "output", target, action])
+                .status()
+                .unwrap()
+                .success()
+        };
+        assert!(toggle("disable"));
+        let remaining = list_outputs();
+        let captured = copier.capture().err();
+        let resolved = copier.resolve_target(target);
+        assert!(toggle("enable"));
+        let remaining = remaining.unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].name, outputs[0].name);
+        assert_eq!(captured.as_deref(), Some("capture output removed"));
+        assert!(resolved.is_err());
+    }
+
+    #[test]
+    #[ignore = "needs a Wayland compositor; run with WAYLAND_DISPLAY set"]
+    fn every_announced_output_is_listed_once() {
+        let conn = Connection::connect_to_env().expect("wayland connection");
+        let (globals, _queue) =
+            registry_queue_init::<crate::linux_backend::wayland::RegistryOnly>(&conn)
+                .expect("registry");
+        let announced = globals.contents().with_list(|list| {
+            list.iter()
+                .filter(|global| global.interface == "wl_output")
+                .count()
+        });
+        let outputs = list_outputs().expect("outputs");
+        assert_eq!(outputs.len(), announced, "{outputs:?}");
+        let mut names: Vec<&str> = outputs.iter().map(|o| o.name.as_str()).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), outputs.len(), "duplicate outputs: {outputs:?}");
+    }
+}
+
+/// `wl_output` is a multi-instance global, so it is bound by its own registry
+/// name as the registry announces it; `GlobalList::bind` only ever returns the
+/// first output, which would list one monitor once per monitor.
+impl ScanState {
+    fn registry_event<State: Dispatch<wl_output::WlOutput, u32> + 'static>(
+        &mut self,
+        registry: &wl_registry::WlRegistry,
+        event: wl_registry::Event,
+        qh: &QueueHandle<State>,
+    ) {
+        match event {
+            wl_registry::Event::Global {
+                name,
+                interface,
+                version,
+            } if interface == "wl_output" => {
+                let version = version.min(wl_output::WlOutput::interface().version);
+                self.outputs.insert(
+                    name,
+                    BoundOutput {
+                        proxy: registry.bind(name, version, qh, name),
+                        pending: OutputScan::default(),
+                        done: None,
+                    },
+                );
+            }
+            wl_registry::Event::GlobalRemove { name } => {
+                if let Some(output) = self.outputs.remove(&name) {
+                    if output.proxy.version() >= 3 {
+                        output.proxy.release();
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn update(&mut self, name: u32, event: wl_output::Event) {
+        if let Some(output) = self.outputs.get_mut(&name) {
+            if let wl_output::Event::Done = event {
+                output.done = Some(output.pending.clone());
+            } else {
+                output_event(&mut output.pending, event);
+            }
+        }
     }
 }
 
@@ -211,22 +312,16 @@ fn output_event(scan: &mut OutputScan, event: wl_output::Event) {
     }
 }
 
-impl Dispatch<wl_output::WlOutput, ()> for ScanState {
+impl Dispatch<wl_output::WlOutput, u32> for ScanState {
     fn event(
         state: &mut Self,
-        output: &wl_output::WlOutput,
+        _output: &wl_output::WlOutput,
         event: wl_output::Event,
-        _data: &(),
+        name: &u32,
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
     ) {
-        let scan = state.pending.entry(output.id().protocol_id()).or_default();
-        if let wl_output::Event::Done = event {
-            let scan = scan.clone();
-            state.done.insert(output.id().protocol_id(), scan);
-        } else {
-            output_event(scan, event);
-        }
+        state.update(*name, event);
     }
 }
 
@@ -353,11 +448,8 @@ struct CaptureState {
     manager: Option<ZwlrScreencopyManagerV1>,
     shm: Option<wl_shm::WlShm>,
     seat: Option<wl_seat::WlSeat>,
-    outputs: HashMap<u32, wl_output::WlOutput>,
-    output_scans: HashMap<u32, OutputScan>,
-    output_pending: HashMap<u32, OutputScan>,
-    /// The resolved capture target.
-    target: Option<wl_output::WlOutput>,
+    scan: ScanState,
+    target: Option<u32>,
     buffer: Option<ShmBuffer>,
     buffer_meta: Option<(u32, u32, u32)>,
     ready: Option<Result<CapturedFrame, String>>,
@@ -389,7 +481,6 @@ impl ScreenCopier {
             Shm,
             Screencopy,
             Seat,
-            Output,
         }
         let mut plan: Vec<Bind> = Vec::new();
         globals.contents().with_list(|list| {
@@ -398,11 +489,10 @@ impl ScreenCopier {
                     "wl_shm" => Some(Bind::Shm),
                     "zwlr_screencopy_manager_v1" => Some(Bind::Screencopy),
                     "wl_seat" => Some(Bind::Seat),
-                    "wl_output" => Some(Bind::Output),
                     _ => None,
                 };
                 if let Some(kind) = kind {
-                    if !plan.contains(&kind) || kind == Bind::Output {
+                    if !plan.contains(&kind) {
                         plan.push(kind);
                     }
                 }
@@ -423,12 +513,6 @@ impl ScreenCopier {
                             .map_err(|e| e.to_string())?,
                     );
                 }
-                Bind::Output => {
-                    let output = globals
-                        .bind::<wl_output::WlOutput, CaptureState, _>(&qh, 1..=4, ())
-                        .map_err(|e| e.to_string())?;
-                    state.outputs.insert(output.id().protocol_id(), output);
-                }
             }
         }
         if state.manager.is_none() {
@@ -438,6 +522,11 @@ impl ScreenCopier {
             return Err("compositor does not advertise wl_shm".into());
         }
 
+        // GlobalList only yields the first wl_output, so a second registry on the
+        // same queue announces every output for per-name binding.
+        let _outputs_registry = conn
+            .display()
+            .get_registry::<(), CaptureState>(&queue.handle(), ());
         let mut copier = Self { conn, queue, state };
         copier.roundtrip()?;
         copier.roundtrip()?;
@@ -455,9 +544,12 @@ impl ScreenCopier {
     fn resolve_target(&mut self, name: &str) -> Result<(), String> {
         let matches: Vec<u32> = self
             .state
-            .output_scans
+            .scan
+            .outputs
             .iter()
-            .filter(|(_, scan)| scan.name.as_deref() == Some(name))
+            .filter(|(_, output)| {
+                output.done.as_ref().and_then(|scan| scan.name.as_deref()) == Some(name)
+            })
             .map(|(pid, _)| *pid)
             .collect();
         let pid = match matches.len() {
@@ -465,21 +557,16 @@ impl ScreenCopier {
             0 => {
                 let known: Vec<String> = self
                     .state
-                    .output_scans
+                    .scan
+                    .outputs
                     .values()
-                    .filter_map(|scan| scan.name.clone())
+                    .filter_map(|output| output.done.as_ref()?.name.clone())
                     .collect();
                 return Err(format!("output {name} not found (present: {known:?})"));
             }
             _ => return Err(format!("output name {name} is ambiguous")),
         };
-        let target = self
-            .state
-            .outputs
-            .get(&pid)
-            .cloned()
-            .ok_or("resolved output lost its proxy")?;
-        self.state.target = Some(target);
+        self.state.target = Some(pid);
         Ok(())
     }
 
@@ -497,10 +584,28 @@ impl ScreenCopier {
             .manager
             .clone()
             .ok_or("screencopy manager disappeared")?;
-        let output = self.state.target.clone().ok_or("no capture target")?;
+        if let Some(guard) = self.conn.prepare_read() {
+            match guard.read() {
+                Ok(_) => {}
+                Err(wayland_client::backend::WaylandError::Io(e))
+                    if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+        self.queue
+            .dispatch_pending(&mut self.state)
+            .map_err(|e| e.to_string())?;
+        let target = self.state.target.ok_or("capture output removed")?;
+        let output = &self
+            .state
+            .scan
+            .outputs
+            .get(&target)
+            .ok_or("capture output removed")?
+            .proxy;
         // overlay_cursor = 0: the viewer draws its own pointer; the macOS and
         // Windows paths likewise stream content without a baked-in cursor.
-        let frame = manager.capture_output(0, &output, &self.queue.handle(), ());
+        let frame = manager.capture_output(0, output, &self.queue.handle(), ());
         // Requests sit in the outbound buffer until an explicit flush; without
         // this the compositor never sees the capture request.
         self.conn.flush().map_err(|e| e.to_string())?;
@@ -509,6 +614,9 @@ impl ScreenCopier {
             self.queue
                 .dispatch_pending(&mut self.state)
                 .map_err(|e| e.to_string())?;
+            if self.state.target.is_none() {
+                return Err("capture output removed".into());
+            }
             if let Some(result) = self.state.ready.take() {
                 return result;
             }
@@ -575,6 +683,23 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for CaptureState {
     }
 }
 
+impl Dispatch<wl_registry::WlRegistry, ()> for CaptureState {
+    fn event(
+        state: &mut Self,
+        registry: &wl_registry::WlRegistry,
+        event: wl_registry::Event,
+        _data: &(),
+        _conn: &Connection,
+        qh: &QueueHandle<Self>,
+    ) {
+        if matches!(event, wl_registry::Event::GlobalRemove { name } if state.target == Some(name))
+        {
+            state.target = None;
+        }
+        state.scan.registry_event(registry, event, qh);
+    }
+}
+
 impl Dispatch<wl_shm::WlShm, ()> for CaptureState {
     fn event(
         _state: &mut Self,
@@ -623,25 +748,16 @@ impl Dispatch<wl_seat::WlSeat, ()> for CaptureState {
     }
 }
 
-impl Dispatch<wl_output::WlOutput, ()> for CaptureState {
+impl Dispatch<wl_output::WlOutput, u32> for CaptureState {
     fn event(
         state: &mut Self,
-        output: &wl_output::WlOutput,
+        _output: &wl_output::WlOutput,
         event: wl_output::Event,
-        _data: &(),
+        name: &u32,
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
     ) {
-        let scan = state
-            .output_pending
-            .entry(output.id().protocol_id())
-            .or_default();
-        if let wl_output::Event::Done = event {
-            let scan = scan.clone();
-            state.output_scans.insert(output.id().protocol_id(), scan);
-        } else {
-            output_event(scan, event);
-        }
+        state.scan.update(*name, event);
     }
 }
 
