@@ -2,6 +2,9 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getTranslation } from "@leftcar/ui-tokens";
+import { invoke } from "@tauri-apps/api/core";
+import { ViewSettingsSection } from "./ViewSettingsSection";
+import { createViewSettingsStore } from "./viewSettings";
 import { SystemAlertBanners } from "./components/SystemAlertBanners";
 import { DesktopModes } from "./components/DesktopModes";
 import FileShareCard from "./components/FileShareCard";
@@ -10,6 +13,8 @@ import SessionEncoderDiagnostics from "./SessionEncoderDiagnostics";
 import { StopStreamModal } from "./modals/DashboardModals";
 import type { SessionRow } from "./sessionTypes";
 import QualityOverride from "./QualityOverride";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 const t = getTranslation("en");
 const session: SessionRow = {
@@ -24,6 +29,60 @@ const session: SessionRow = {
   inputEnabled: false,
 };
 afterEach(() => vi.unstubAllGlobals());
+
+describe("Viewing settings", () => {
+  it.each(["ko", "en"] as const)("shows the language action and read-only window shortcuts in %s", (lang) => {
+    const copy = getTranslation(lang);
+    const html = renderToStaticMarkup(<ViewSettingsSection t={copy} onToggleLanguage={() => {}} />);
+    for (const label of [copy.host.viewSection, copy.common.toggleLanguage, copy.host.viewLanguageHint, copy.host.viewDiagnostics, copy.host.viewScale, copy.host.viewFit, "1:1", "F11", copy.host.viewDoubleClick, "Esc", copy.host.viewReleaseKeyboard, copy.host.viewWindowDefaults]) {
+      expect(html).toContain(label);
+    }
+    expect(html).toMatch(/role="switch"[^>]*disabled|disabled[^>]*role="switch"/);
+  });
+
+  it("saves only the selected setting before sending each live snapshot", async () => {
+    const api = vi.mocked(invoke).mockReset();
+    const store = createViewSettingsStore();
+    const initial = { diagnosticsDefault: false, scale: "fit" };
+    await store.toggleDiagnostics();
+    expect(api).not.toHaveBeenCalled();
+    api.mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce({ ...initial, diagnosticsDefault: true }).mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ diagnosticsDefault: true, scale: "native" }).mockResolvedValueOnce(undefined);
+    await store.load();
+    expect(store.snapshot().settings).toEqual(initial);
+    const saving = store.toggleDiagnostics();
+    expect(store.snapshot().settings?.diagnosticsDefault).toBe(true);
+    await store.selectScale("native");
+    await saving;
+    await store.selectScale("native");
+    await store.selectScale("native");
+    expect(api.mock.calls).toEqual([
+      ["get_view_settings"], ["set_view_settings", { diagnosticsDefault: true }], ["viewer_settings_changed"],
+      ["set_view_settings", { scale: "native" }], ["viewer_settings_changed"],
+    ]);
+    expect(store.snapshot().settings).toEqual({ diagnosticsDefault: true, scale: "native" });
+  });
+
+  it("rolls back a failed save but retains the saved value if only the viewer write fails", async () => {
+    const api = vi.mocked(invoke).mockReset();
+    const store = createViewSettingsStore();
+    const initial = { diagnosticsDefault: false, scale: "fit" };
+    api.mockResolvedValueOnce(initial).mockRejectedValueOnce("disk");
+    await store.load();
+    await store.toggleDiagnostics();
+    expect(store.snapshot().settings).toEqual(initial);
+    expect(api).not.toHaveBeenCalledWith("viewer_settings_changed");
+    api.mockResolvedValueOnce({ ...initial, diagnosticsDefault: true }).mockRejectedValueOnce("pipe");
+    await store.retry();
+    expect(store.snapshot().settings?.diagnosticsDefault).toBe(true);
+    expect(store.snapshot().failure?.action.type).toBe("sync");
+    api.mockClear().mockResolvedValueOnce(undefined);
+    await store.retry();
+    expect(api.mock.calls).toEqual([["viewer_settings_changed"]]);
+    expect(store.snapshot().failure).toBeNull();
+  });
+});
 
 describe("Host user-visible safety states", () => {
   it("offers both desktop roles when idle, without duplicating the sharing action during a stream", () => {
