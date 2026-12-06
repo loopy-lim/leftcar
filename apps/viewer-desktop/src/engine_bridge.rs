@@ -294,7 +294,14 @@ pub enum Notice {
     Paired(String, u16),
     Rejected,
     Catalog(Vec<Display>),
-    Started(u64),
+    Started {
+        generation: u64,
+        session: u32,
+        width: u32,
+        height: u32,
+        fps: u32,
+    },
+    Reconfigured(u32, u32, u32, u32),
     Input(bool),
     Stats(Stats),
     InputDropped(u32),
@@ -473,10 +480,27 @@ impl Bridge {
                             })
                             .collect(),
                     ),
-                    ViewerEvent::StreamStarted { .. } => {
+                    ViewerEvent::StreamStarted {
+                        session,
+                        width,
+                        height,
+                        fps,
+                    } => {
                         generation += 1;
-                        Notice::Started(generation)
+                        Notice::Started {
+                            generation,
+                            session,
+                            width,
+                            height,
+                            fps,
+                        }
                     }
+                    ViewerEvent::Reconfigured {
+                        session,
+                        width,
+                        height,
+                        fps,
+                    } => Notice::Reconfigured(session, width, height, fps),
                     ViewerEvent::Stats(s) => Notice::Stats(Stats {
                         rtt: s.rtt_ms,
                         aus: s.access_units,

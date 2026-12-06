@@ -19,9 +19,7 @@ fn wait_for(h: &DesktopViewerHandle, predicate: impl Fn(&ViewerEvent) -> bool) -
     }
 }
 
-#[test]
-#[ignore = "requires a paired isolated Host and operator to lock then approve the session"]
-fn operator_grant_then_viewer_release_keeps_decoding() {
+fn start_isolated_stream() -> DesktopViewerHandle {
     let ports = EnginePorts::open(
         std::env::var_os("LEFTCAR_SMOKE_STATE_DIR").expect("supply isolated viewer state"),
     )
@@ -47,6 +45,81 @@ fn operator_grant_then_viewer_release_keeps_decoding() {
     .unwrap();
     let started = wait_for(&h, |e| matches!(e, ViewerEvent::StreamStarted { .. }));
     println!("{started:?}");
+    h
+}
+
+#[test]
+#[ignore = "requires a paired isolated Host with a 1920×1080 or larger display"]
+fn reconfigure_isolated_host_keeps_decoding() {
+    let h = start_isolated_stream();
+    wait_for(
+        &h,
+        |e| matches!(e, ViewerEvent::Frame(f) if (f.width, f.height) == (1280,720)),
+    );
+    h.send(ViewerCommand::Reconfigure {
+        width: 1920,
+        height: 1080,
+        fps: 60,
+    })
+    .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut confirmed = false;
+    let mut config = None;
+    let mut frames = 0;
+    while !confirmed || frames < 2 {
+        match h
+            .events
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .unwrap()
+        {
+            event @ ViewerEvent::Reconfigured {
+                width: 1920,
+                height: 1080,
+                fps: 60,
+                ..
+            } => {
+                println!("{event:?}");
+                confirmed = true;
+            }
+            ViewerEvent::DecoderConfig(c) => {
+                if let Some((w, h)) = c
+                    .sps
+                    .as_deref()
+                    .and_then(viewer_decoder::parse_sps_dimensions)
+                {
+                    println!("SPS={w}x{h}");
+                    config = ((w, h) == (1920, 1080)).then_some(c.generation);
+                }
+            }
+            ViewerEvent::Frame(f)
+                if (f.width, f.height) == (1920, 1080) && Some(f.generation) == config =>
+            {
+                frames += 1;
+                if frames <= 2 {
+                    println!(
+                        "frame {frames}: {}x{}, pts_us={}",
+                        f.width, f.height, f.pts_us
+                    );
+                }
+            }
+            e @ (ViewerEvent::Terminated { .. }
+            | ViewerEvent::Error(_)
+            | ViewerEvent::Reconfigured { .. }) => panic!("unexpected: {e:?}"),
+            _ => (),
+        }
+    }
+    h.send(ViewerCommand::StopStream).unwrap();
+    let ended = wait_for(
+        &h,
+        |e| matches!(e, ViewerEvent::Terminated { reason } if reason == "stopped"),
+    );
+    println!("{ended:?}");
+}
+
+#[test]
+#[ignore = "requires a paired isolated Host and operator to lock then approve the session"]
+fn operator_grant_then_viewer_release_keeps_decoding() {
+    let h = start_isolated_stream();
     wait_for(&h, |e| {
         matches!(e, ViewerEvent::InputStatus { enabled: false })
     });

@@ -69,6 +69,11 @@ pub enum ViewerCommand {
         height: u32,
         fps: u32,
     },
+    Reconfigure {
+        width: u32,
+        height: u32,
+        fps: u32,
+    },
     RequestControl,
     ReleaseControl,
     FramePresented,
@@ -118,6 +123,12 @@ pub enum ViewerEvent {
         detail: Option<String>,
     },
     StreamStarted {
+        session: u32,
+        width: u32,
+        height: u32,
+        fps: u32,
+    },
+    Reconfigured {
         session: u32,
         width: u32,
         height: u32,

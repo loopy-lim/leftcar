@@ -31,6 +31,7 @@ struct Engine {
     catalog: Option<CatalogView>,
     recovery_pending: Option<HostTarget>,
     live: Option<(OwnedSession, MediaThread)>,
+    quality_state: String,
     unfinished_start: Option<(Option<u32>, SocketAddr)>,
     first_viewer_port: u16,
     socket_lease: Option<UdpSocket>,
@@ -87,6 +88,7 @@ pub(super) fn run(
         catalog: None,
         recovery_pending: None,
         live: None,
+        quality_state: String::new(),
         unfinished_start: None,
         socket_lease: None,
         events,
@@ -239,6 +241,9 @@ impl Engine {
                 height,
                 fps,
             } => self.start(source, width, height, fps)?,
+            ViewerCommand::Reconfigure { width, height, fps } => {
+                self.reconfigure(width, height, fps)?
+            }
             ViewerCommand::RequestControl | ViewerCommand::ReleaseControl => {
                 let id = self
                     .live
@@ -291,6 +296,47 @@ impl Engine {
             .events
             .send(ViewerEvent::Pairing(PairingState::Paired(t)));
         Ok(())
+    }
+    fn reconfigure(&mut self, width: u32, height: u32, fps: u32) -> Result<(), EngineError> {
+        let Some((owned, _)) = &self.live else {
+            return Ok(());
+        };
+        let session = owned.session;
+        let valid_shape = |w: u32, h: u32, f: u32| {
+            [w, h]
+                .into_iter()
+                .all(|d| (2..=8192).contains(&d) && d.is_multiple_of(2))
+                && (1..=90).contains(&f)
+        };
+        if !valid_shape(width, height, fps) {
+            return Err(state(
+                "invalid stream shape: expected even dimensions in 2..=8192 and fps in 1..=90",
+            ));
+        }
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Reconfigured {
+            session: u32,
+            width: u32,
+            height: u32,
+            fps: u32,
+            quality_state: String,
+        }
+        let args = json!({"session":session,"width":width,"height":height,"fps":fps,"qualityState":self.quality_state});
+        let reply: Reconfigured =
+            serde_json::from_value(self.request("reconfigureStream", Some(&args))?)?;
+        if reply.session != session || !valid_shape(reply.width, reply.height, reply.fps) {
+            return Err(state("invalid reconfigureStream response"));
+        }
+        self.quality_state = reply.quality_state;
+        self.events
+            .send(ViewerEvent::Reconfigured {
+                session,
+                width: reply.width,
+                height: reply.height,
+                fps: reply.fps,
+            })
+            .map_err(|_| state("viewer closed"))
     }
     fn start(
         &mut self,
@@ -352,6 +398,8 @@ impl Engine {
             width: Option<u32>,
             height: Option<u32>,
             fps: Option<u32>,
+            #[serde(rename = "qualityState")]
+            quality_state: Option<String>,
         }
         let mut started_id = None;
         let response = self.request("startStream", Some(&args));
@@ -383,6 +431,7 @@ impl Engine {
                 .peer()
                 .ok_or_else(|| state("host did not prove UDP reachability"))?;
             let fps = reply.fps.unwrap_or(fps);
+            self.quality_state = reply.quality_state.unwrap_or_else(|| "native".into());
             self.inputs.activate();
             self.events
                 .send(ViewerEvent::StreamStarted {

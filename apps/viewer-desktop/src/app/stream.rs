@@ -32,6 +32,7 @@ pub(super) struct StreamWindow {
     error: Option<String>,
     recovery: Option<String>,
     generation: Option<u64>,
+    negotiated: Option<(u32, u32, u32, u32)>,
     texture: Option<TextureHandle>,
     picture: Option<PictureArea>,
     control: Control,
@@ -84,6 +85,7 @@ impl StreamWindow {
             error: None,
             recovery: None,
             generation: None,
+            negotiated: None,
             texture: None,
             picture: None,
             control: Control::Off,
@@ -119,6 +121,7 @@ impl StreamWindow {
         self.texture = None;
         self.picture = None;
         self.generation = None;
+        self.negotiated = None;
         self.control = Control::Off;
         self.stats = Default::default();
         self.unacknowledged = 0;
@@ -191,9 +194,21 @@ impl StreamWindow {
                     self.resume_after_recovery();
                     self.send(Action::Open(self.display.clone(), self.fps));
                 }
-                Notice::Started(g) => {
+                Notice::Started {
+                    generation,
+                    session,
+                    width,
+                    height,
+                    fps,
+                } => {
                     self.resume_after_recovery();
-                    self.generation = Some(g);
+                    self.generation = Some(generation);
+                    self.negotiated = Some((session, width, height, fps));
+                }
+                Notice::Reconfigured(session, width, height, fps)
+                    if self.negotiated.is_some_and(|n| n.0 == session) =>
+                {
+                    self.negotiated = Some((session, width, height, fps));
                 }
                 Notice::Stats(s) => self.stats = s,
                 Notice::InputDropped(n) => {
@@ -213,6 +228,7 @@ impl StreamWindow {
                 Notice::Ended(e) => {
                     self.release();
                     self.generation = None;
+                    self.negotiated = None;
                     self.texture = None;
                     self.picture = None;
                     self.control = Control::Off;
@@ -477,6 +493,12 @@ impl StreamWindow {
             }
         });
         ui.horizontal_wrapped(|ui| {
+            if let Some((_, width, height, fps)) = self.negotiated {
+                ui.label(format!(
+                    "{} {width}×{height} @ {fps}fps",
+                    l.text("해상도", "Resolution")
+                ));
+            }
             if let Some(bridge) = self.bridge.as_ref() {
                 if let Some(name) = bridge.decoder_name {
                     let label = if bridge
@@ -771,7 +793,15 @@ pub(super) mod tests {
             .send(Notice::Failure("old session cleanup".into()))
             .unwrap();
         notices.send(Notice::Catalog(vec![])).unwrap();
-        notices.send(Notice::Started(1)).unwrap();
+        notices
+            .send(Notice::Started {
+                generation: 1,
+                session: 42,
+                width: 1280,
+                height: 720,
+                fps: 30,
+            })
+            .unwrap();
         let healthy = labels(&ctx, &mut stream, Lang::En);
         assert!(!healthy.iter().any(|s| s == "Could not open display"));
         assert!(!healthy.iter().any(|s| s == "old session cleanup"));
@@ -779,6 +809,13 @@ pub(super) mod tests {
         labels(&ctx, &mut stream, Lang::En);
         let diagnostics = labels(&ctx, &mut stream, Lang::En);
         assert!(diagnostics.contains(&"old session cleanup".into()));
+        assert!(diagnostics.contains(&"Resolution 1280×720 @ 30fps".into()));
+        notices
+            .send(Notice::Reconfigured(42, 1920, 1080, 60))
+            .unwrap();
+        assert!(
+            labels(&ctx, &mut stream, Lang::En).contains(&"Resolution 1920×1080 @ 60fps".into())
+        );
         notices
             .send(Notice::Recovery(Some("still pending".into())))
             .unwrap();

@@ -146,6 +146,9 @@ enum Network {
     Healthy,
     ControlGranted,
     ForeignRelease,
+    ReconfigureRejected,
+    ReconfigureIdle,
+    FallbackQuality,
     StatusLost,
     Unauthorized,
     StartLost,
@@ -159,6 +162,7 @@ struct Fixture {
     media: HostMedia,
     next_media: mpsc::Receiver<HostMedia>,
     stopped: mpsc::Receiver<()>,
+    reconfigurations: mpsc::Receiver<Value>,
     server: thread::JoinHandle<()>,
 }
 fn reply(stream: &mut TcpStream, v: Value) {
@@ -174,6 +178,7 @@ impl Fixture {
         let addr = listener.local_addr().unwrap();
         let (tx, rx) = mpsc::channel();
         let (stop_tx, stopped) = mpsc::channel();
+        let (reconfig_tx, reconfigurations) = mpsc::channel();
         let server = thread::spawn(move || {
             let mut viewer_port = None;
             let mut replaced = false;
@@ -207,11 +212,29 @@ impl Fixture {
                                 replaced = true;
                                 continue 'connections;
                             }
-                            reply(
-                                &mut stream,
-                                json!({"session":42,"width":256,"height":128,"fps":30}),
-                            );
+                            let mut result =
+                                json!({"session":42,"width":256,"height":128,"fps":30});
+                            if mode == Network::FallbackQuality {
+                                result["qualityState"] = "fallback".into();
+                            }
+                            reply(&mut stream, result);
                             tx.send(host).unwrap();
+                        }
+                        "reconfigureStream" => {
+                            reconfig_tx.send(v["args"].clone()).unwrap();
+                            if mode == Network::ReconfigureRejected {
+                                writeln!(
+                                    stream,
+                                    "{}",
+                                    json!({"ok":false,"error":"unsupported shape"})
+                                )
+                                .unwrap();
+                            } else {
+                                reply(
+                                    &mut stream,
+                                    json!({"session":42,"width":1600,"height":900,"fps":50,"qualityState":"fallback"}),
+                                );
+                            }
                         }
                         "requestInputEnable" => {
                             assert_eq!(v["args"]["session"], 42);
@@ -312,6 +335,9 @@ impl Fixture {
             h.events.recv_timeout(Duration::from_secs(2)).unwrap(),
             ViewerEvent::Catalog(_)
         ));
+        if mode == Network::ReconfigureIdle {
+            h.send(reconfigure::request()).unwrap();
+        }
         h.send(ViewerCommand::StartStream {
             source: SourceSelector::Id("local:0".into()),
             width: 256,
@@ -335,6 +361,7 @@ impl Fixture {
             media,
             next_media: rx,
             stopped,
+            reconfigurations,
             server,
         }
     }
@@ -361,6 +388,8 @@ impl Fixture {
         self.server.join().unwrap();
     }
 }
+#[path = "support/reconfigure.rs"]
+mod reconfigure;
 #[path = "support/regressions.rs"]
 mod regressions;
 #[path = "support/windows.rs"]
