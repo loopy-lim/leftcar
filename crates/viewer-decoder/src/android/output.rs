@@ -16,6 +16,7 @@ pub const MAX_PARKED_OUTPUTS: usize = 2;
 /// CLOCK_MONOTONIC reader shared by the presentation jitter buffer. libc is
 /// already a dependency (media NDK bindings); macOS host tests resolve the
 /// same symbol.
+#[cfg(unix)]
 pub fn monotonic_now_ns() -> u64 {
     let mut ts = libc::timespec {
         tv_sec: 0,
@@ -27,6 +28,15 @@ pub fn monotonic_now_ns() -> u64 {
     (ts.tv_sec as u64)
         .saturating_mul(1_000_000_000)
         .saturating_add(ts.tv_nsec as u64)
+}
+
+#[cfg(not(unix))]
+pub fn monotonic_now_ns() -> u64 {
+    use std::{sync::OnceLock, time::Instant};
+
+    static ORIGIN: OnceLock<Instant> = OnceLock::new();
+    let elapsed = ORIGIN.get_or_init(Instant::now).elapsed().as_nanos();
+    u64::try_from(elapsed).unwrap_or(u64::MAX)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

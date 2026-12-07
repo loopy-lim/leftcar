@@ -23,6 +23,7 @@ impl DisplayTimeline {
             (self.balanced && frame_ns > 0 && (4_000_000..=50_000_000).contains(&period_ns))
                 .then_some((display, frame_ns, period_ns));
     }
+    #[cfg(unix)]
     pub fn target_now(&self) -> Option<i64> {
         let mut now = libc::timespec {
             tv_sec: 0,
@@ -36,6 +37,10 @@ impl DisplayTimeline {
                 .saturating_mul(1_000_000_000)
                 .saturating_add(now.tv_nsec),
         )
+    }
+    #[cfg(not(unix))]
+    pub fn target_now(&self) -> Option<i64> {
+        None
     }
     pub fn target(&self, now_ns: i64) -> Option<i64> {
         if !self.balanced {
