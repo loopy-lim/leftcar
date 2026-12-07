@@ -11,10 +11,10 @@ use std::ffi::{c_char, CStr};
 pub mod audio_protocol;
 pub mod cursor_protocol;
 pub mod input_protocol;
-#[cfg(any(target_os = "android", test))]
+#[cfg(any(target_os = "android", all(test, unix)))]
 #[cfg_attr(test, allow(dead_code))]
 pub mod jni;
-#[cfg(any(target_os = "android", test))]
+#[cfg(any(target_os = "android", all(test, unix)))]
 mod jni_exports;
 #[cfg(target_os = "android")]
 pub mod jni_wrappers;
@@ -30,6 +30,7 @@ pub mod prepared_tcp;
 /// Port preflight used before Android opens a stream Activity. Keeping this
 /// host-testable lets CI exercise the reachability race fix without an APK.
 pub mod prepared_udp;
+#[cfg(any(target_os = "android", all(test, unix)))]
 pub mod renderer;
 mod socket_tuning;
 // USB AOAP transport pipes are raw fds; there is no Windows surface.
