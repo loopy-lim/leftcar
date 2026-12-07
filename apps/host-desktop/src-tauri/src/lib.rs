@@ -250,6 +250,8 @@ pub fn run() {
             viewer::viewer_subscribe,
             viewer::viewer_window_state,
             viewer::viewer_close_window,
+            viewer::viewer_udp_ports,
+            viewer::viewer_set_udp_ports,
             get_view_settings,
             viewer::update_view_settings,
             get_control_port,

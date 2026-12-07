@@ -56,6 +56,35 @@ describe("Stream window", () => {
     expect(html()).toContain(d.ended);
     expect(html()).toContain(d.stopped);
   });
+  it.each([
+    ["host did not prove UDP reachability", true],
+    ["UDP reachability proof receive failed: socket closed", true],
+    ["TCP connect timeout to 192.168.10.42:7777", false],
+    ["secure handshake timeout from 192.168.10.42:7777", false],
+    ["unauthorized", false],
+  ])("classifies the recovery stage: %s", (reason, firewallHint) => {
+    const { model, html } = stream();
+    model.receive({ kind: "stream", state: "failed", reason, udpPorts: [5001, 5016] });
+    expect(html().includes(d.firewallGuide)).toBe(firewallHint);
+  });
+
+  it.each(["192.168.10.42", "studio.local", "192.168.001.1", "1.2.3.256", "1.2.3.4\n", "1.2.3.4; id", "::1"])("only suggests a source-scoped firewall rule for canonical IPv4: %j", (host) => {
+    const { model, html } = stream();
+    model.initialize({ ...defaults, computer: { ...computer, host }, display, stream: {
+      state: "failed", reason: "Host: UDP reachability proof failed (timeout)", udpPorts: [7031, 7038],
+    } });
+    expect(html()).toContain(`<summary>${d.firewallGuide}</summary>`);
+    expect(html()).toContain("7031–7038");
+    if (host === "192.168.10.42") {
+      expect(html()).toContain("ufw allow in proto udp from 192.168.10.42 to any port 7031:7038</code>");
+      model.receive({ kind: "stream", state: "failed", reason: "UDP reachability proof failed", udpPorts: [7080, 7080] });
+      expect(html()).toContain("port 7080</code>");
+    } else expect(html()).not.toContain("ufw allow");
+    model.receive({ kind: "stream", state: "failed", reason: "network timeout", udpPorts: [7031, 7038] });
+    expect(html()).not.toContain(d.firewallGuide);
+    model.receive({ kind: "stream", state: "viewOnly", reason: "UDP reachability proof failed", udpPorts: [7031, 7038] });
+    expect(html()).not.toContain(d.firewallGuide);
+  });
   it("never forwards before capture or during release, and sends physical keys and committed text immediately", () => {
     const { model, api } = stream("controlling");
     const key = {
@@ -217,7 +246,10 @@ describe("Viewer hub", () => {
     await model.initialize(45);
     expect(html()).toContain(t.viewer.emptyComputersTitle);
     expect(html()).toContain("Open Leftcar on the other computer and choose Share my screen.");
-    expect(html().match(/<button/g)).toHaveLength(1);
+    expect(html().match(/<section class="v-first">(.*?)<\/section>/)?.[1].match(/<button/g)).toHaveLength(1);
+    expect(html()).toContain(t.host.viewUdpPorts);
+    expect(html()).not.toContain(t.host.viewUdpFirst);
+    expect(api).not.toHaveBeenCalledWith("viewer_udp_ports");
     await model.add();
     model.select("code", computer);
     expect(html()).toContain(d.code);
@@ -233,6 +265,14 @@ describe("Viewer hub", () => {
     expect(html()).toContain("1920 × 1080");
     await model.open([display]);
     expect(api).toHaveBeenCalledWith("viewer_open_display", { computer, display, fps: 45 });
+  });
+  it("reads and updates only the viewer-scoped port preference", async () => {
+    const api = vi.fn().mockResolvedValueOnce([5001, 5016]).mockResolvedValueOnce([6200, 6200]);
+    const model = new HubWindow(api);
+    await expect(model.udpPorts()).resolves.toEqual([5001, 5016]);
+    await expect(model.udpPorts([6200, 6200])).resolves.toEqual([6200, 6200]);
+    await expect(model.udpPorts([6201, 6200])).rejects.toThrow();
+    expect(api.mock.calls).toEqual([["viewer_udp_ports"], ["viewer_set_udp_ports", { udpPorts: [6200, 6200] }]]);
   });
   it("cancels pending pairing without navigating or applying late results", async () => {
     const { model, api } = hub();

@@ -13,9 +13,16 @@ function mock({ computer, display }) {
   const scenario = url.searchParams.get("mock");
   const stream = url.searchParams.get("window") === "stream";
   let registered;
+  let ports = [5001, 5016];
+  let readFailure = false;
   let index = 0;
   const callbacks = new Map();
-  window.viewerTest = { calls: [], event: (message) => callbacks.get(registered)({ message, index: index++ }) };
+  window.viewerTest = {
+    calls: [],
+    event: (message) => callbacks.get(registered)({ message, index: index++ }),
+    changePortsElsewhere: (next) => { ports = next; },
+    failPortRead: () => { readFailure = true; },
+  };
   window.__TAURI_INTERNALS__ = {
     transformCallback: (callback) => {
       const id = callbacks.size + 1;
@@ -34,7 +41,7 @@ function mock({ computer, display }) {
         }
         case "viewer_window_state":
           return {
-            computer: stream ? computer : null,
+            computer: stream ? { ...computer, host: "192.168.1.42" } : null,
             display: stream ? display : null,
             dock: "bottom",
             collapsed: false,
@@ -45,6 +52,15 @@ function mock({ computer, display }) {
             alwaysOnTop: false,
             stream: stream ? { state: "connecting" } : null,
           };
+        case "viewer_udp_ports":
+          if (readFailure) {
+            readFailure = false;
+            throw Error("settings unavailable");
+          }
+          return ports;
+        case "viewer_set_udp_ports":
+          ports = args.udpPorts;
+          return ports;
         case "viewer_computers":
           return {
             computers:
@@ -118,6 +134,13 @@ function mock({ computer, display }) {
       await emit(page, { kind: "stream", state: "failed", reason: "unauthorized", recovery: "Reconnect" });
       await page.getByText("화면을 열 수 없습니다").waitFor();
       await shot(page, "failed");
+      assert.equal(await page.locator('.v-firewall').count(), 0);
+      await emit(page, { kind: "stream", state: "failed", reason: "UDP reachability proof failed", udpPorts: [6120, 6127] });
+      await page.getByText("방화벽 허용 안내", { exact: true }).click();
+      const rule = page.getByText("ufw allow in proto udp from 192.168.1.42 to any port 6120:6127", { exact: true });
+      await rule.scrollIntoViewIfNeeded();
+      assert.ok((await rule.boundingBox()).y >= 0);
+      await shot(page, "firewall-guide");
       await send("viewOnly");
       await page.getByRole("button", { name: /제어 요청/ }).waitFor();
       await shot(page, "viewOnly", true);
@@ -196,6 +219,27 @@ function mock({ computer, display }) {
       const add = page.getByRole("button", { name: /컴퓨터 추가/ });
       await add.waitFor();
       await shot(page, "first-run");
+      assert.equal(await page.evaluate(() => window.viewerTest.calls.some(([cmd]) => cmd === "viewer_udp_ports")), false);
+      const settings = page.getByRole("button", { name: "뷰어 수신 UDP 포트", exact: true });
+      await settings.click();
+      const first = page.getByLabel("시작 포트", { exact: true });
+      await first.fill("6010");
+      await page.getByLabel("끝 포트", { exact: true }).fill("6020");
+      await page.getByRole("button", { name: "범위 저장", exact: true }).click();
+      await page.getByText(/현재 설정: 6010–6020/).waitFor();
+      await shot(page, "viewer-port-settings");
+      await page.evaluate(() => {
+        window.viewerTest.failPortRead();
+        window.dispatchEvent(new Event('focus'));
+      });
+      await page.getByRole('alert').filter({ hasText: 'settings unavailable' }).waitFor();
+      await page.evaluate(() => {
+        window.viewerTest.changePortsElsewhere([6500, 6500]);
+        window.dispatchEvent(new Event('focus'));
+      });
+      await page.getByText(/현재 설정: 6500\./).waitFor();
+      assert.equal(await first.inputValue(), '6500');
+      await settings.click();
       await add.click();
       await page.getByRole("button", { name: /주소로 연결/ }).click();
       await shot(page, "add");

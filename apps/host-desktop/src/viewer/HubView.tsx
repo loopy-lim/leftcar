@@ -1,10 +1,11 @@
-import { useSyncExternalStore, type FormEvent, type ReactNode } from "react";
-import { Monitor } from "lucide-react";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { Monitor, RotateCw, Settings2 } from "lucide-react";
 import { getTranslation, type SupportedLanguage, type TranslationSchema } from "@leftcar/ui-tokens";
 import { desktopCopy } from "./labels";
 import { Button } from "../ui/primitives";
 import { HubWindow, linkComputer } from "./hub";
-import { problem, type Computer } from "./protocol";
+import { UdpPortSettings } from "../ViewSettingsSection";
+import { problem, type Computer, type UdpPorts } from "./protocol";
 
 type Props = { model: HubWindow; t: TranslationSchema };
 function Row({
@@ -98,6 +99,44 @@ function Home({ model, t, language }: Props & { language: SupportedLanguage }) {
     </>
   );
 }
+type PortPanel = { ports?: UdpPorts; pending?: "load" | "save"; error?: string; attempted?: UdpPorts };
+function HubPortSettings({ model, t }: Props) {
+  const [panel, setPanel] = useState<PortPanel | null>(null);
+  async function request(attempted?: UdpPorts) {
+    if (panel?.pending) return;
+    const ports = panel?.ports;
+    setPanel({ ports, pending: attempted ? "save" : "load" });
+    try {
+      setPanel({ ports: await model.udpPorts(attempted) });
+    } catch (cause) {
+      setPanel({ ports, attempted, error: String(cause) });
+    }
+  }
+  const refresh = useEffectEvent(() => {
+    if (panel && !panel.attempted) void request();
+  });
+  useEffect(() => {
+    const onFocus = () => refresh();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+  return (
+    <div className="v-hub-udp">
+      <Button size="compact" variant="ghost" aria-expanded={!!panel} disabled={!!panel?.pending} onClick={() => panel ? setPanel(null) : void request()}>
+        <Settings2 size={15} aria-hidden="true" />{t.host.viewUdpPorts}
+      </Button>
+      {panel && <div className="rounded border border-outline">
+        <UdpPortSettings key={panel.ports?.join(":") ?? "loading"} h={t.host} ports={panel.ports} disabled={!panel.ports || !!panel.pending || !!panel.error} save={request} />
+        {panel.pending && <p role="status" className="px-4 pb-2">{panel.pending === "save" ? t.host.savingSettings : t.host.checkingSettings}</p>}
+        {panel.error && <div className="space-y-1 px-4 pb-2">
+          <p role="alert" className="v-error">{panel.attempted ? t.host.settingsSaveError : t.host.settingsLoadError} {panel.error}</p>
+          <Button size="compact" variant="secondary" onClick={() => void request(panel.attempted)}><RotateCw size={14} aria-hidden="true" />{t.common.retry}</Button>
+        </div>}
+      </div>}
+    </div>
+  );
+}
+
 function Displays({ model, t, language }: Props & { language: SupportedLanguage }) {
   const { computer, displays, loading, opening, error } = model.snapshot();
   if (!computer) return null;
@@ -315,6 +354,7 @@ export function HubView({ model, language }: { model: HubWindow; language: Suppo
           </button>
         )}
         {content}
+        {page === "home" && <HubPortSettings model={model} t={t} />}
         {error && (
           <p role="alert" className="v-error">
             {error}

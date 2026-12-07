@@ -6,8 +6,18 @@ export type Dock = "top" | "bottom";
 export type Scale = "fit" | "native";
 export type State = "connecting" | "viewOnly" | "pendingControl" | "controlling" | "ended" | "failed";
 export type Format = { width: number; height: number; fps: number };
+export type UdpPorts = [number, number];
+export function validUdpPorts(ports: unknown): ports is UdpPorts {
+  if (!Array.isArray(ports) || ports.length !== 2) return false;
+  const [first, last] = ports;
+  return Number.isInteger(first) && Number.isInteger(last) && first >= 1024 && last <= 65535 && first <= last && last - first < 64;
+}
+export function portRange([first, last]: UdpPorts, separator = "–") {
+  return first === last ? String(first) : `${first}${separator}${last}`;
+}
 export type Stream = {
   state: State;
+  udpPorts?: UdpPorts;
   reason?: string;
   recovery?: string;
   diagnostic?: string;
@@ -75,8 +85,22 @@ export function hasPicture(state: State) {
   return state === "viewOnly" || state === "pendingControl" || state === "controlling";
 }
 
+export function udpProofFailed(reason?: string) {
+  return !!reason && /UDP reachability proof (?:receive )?failed|host did not prove UDP reachability/.test(reason);
+}
+
+export function firewallRule(host: string | undefined, ports: UdpPorts) {
+  const parts = host?.split(".");
+  if (parts?.length !== 4 || !parts.every((part) => {
+    const n = Number(part);
+    return Number.isInteger(n) && n >= 0 && n <= 255 && String(n) === part;
+  }) || !validUdpPorts(ports)) return null;
+  return `ufw allow in proto udp from ${host} to any port ${portRange(ports, ":")}`;
+}
+
 export function problem(reason: string | undefined, t: Copy, decoder?: string) {
   if (!reason) return "";
+  if (udpProofFailed(reason)) return t.udpUnreachable;
   if (reason === "HostForced" || reason === "HostStopped") return t.forced;
   if (reason === "HealthCheck") return t.health;
   if (reason === "stopped") return t.stopped;

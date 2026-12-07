@@ -1,4 +1,4 @@
-import { Observable, type Api, type Computer, type Display, type Pair } from "./protocol";
+import { Observable, type Api, type Computer, type Display, type Pair, type UdpPorts, validUdpPorts } from "./protocol";
 
 type Hub = {
   page: "home" | "add" | "displays";
@@ -43,6 +43,14 @@ export class HubWindow extends Observable<Hub> {
       pairError: "",
       method: "nearby",
     });
+  }
+  async udpPorts(next?: UdpPorts) {
+    if (next && !validUdpPorts(next)) throw Error("Invalid UDP port range");
+    const ports = next
+      ? await this.api<UdpPorts>("viewer_set_udp_ports", { udpPorts: next })
+      : await this.api<UdpPorts>("viewer_udp_ports");
+    if (!validUdpPorts(ports)) throw Error("Invalid UDP port range");
+    return ports;
   }
   initialize(maxFps: number) {
     this.fps = maxFps;

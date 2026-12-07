@@ -38,6 +38,7 @@ use stream::Stream;
 use tauri::{ipc::Channel, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use viewer_desktop::{
     DesktopViewer, DesktopViewerHandle, EngineOptions, EnginePorts, HostTarget, ViewerCommand,
+    ViewerUdpPorts,
 };
 
 const HUB: &str = "viewer-hub";
@@ -307,10 +308,27 @@ pub fn update_view_settings(
     settings: tauri::State<'_, Arc<SharedSettings>>,
     diagnostics_default: Option<bool>,
     scale: Option<ViewScale>,
+    udp_ports: Option<ViewerUdpPorts>,
 ) -> Result<crate::settings::ViewSettings, String> {
-    let value = settings.set_view_settings(diagnostics_default, scale)?;
+    let value = settings.set_view_settings(diagnostics_default, scale, udp_ports)?;
     settings_changed(&app);
     Ok(value)
+}
+#[tauri::command]
+pub fn viewer_udp_ports(window: WebviewWindow) -> Result<ViewerUdpPorts, String> {
+    hub(&window)?;
+    Ok(window.state::<Arc<SharedSettings>>().get().view_udp_ports)
+}
+#[tauri::command]
+pub fn viewer_set_udp_ports(
+    window: WebviewWindow,
+    udp_ports: ViewerUdpPorts,
+) -> Result<ViewerUdpPorts, String> {
+    hub(&window)?;
+    window
+        .state::<Arc<SharedSettings>>()
+        .set_view_settings(None, None, Some(udp_ports))
+        .map(|s| s.udp_ports)
 }
 fn focus(w: &WebviewWindow) -> Result<(), String> {
     w.show()
@@ -402,6 +420,7 @@ pub async fn viewer_open_display(
         computer,
         display,
         layout,
+        settings.view_udp_ports,
     )?;
     let monitors = if std::env::var_os("WAYLAND_DISPLAY").is_some() {
         Vec::new()

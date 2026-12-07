@@ -33,7 +33,6 @@ struct Engine {
     live: Option<(OwnedSession, MediaThread)>,
     quality_state: String,
     unfinished_start: Option<(Option<u32>, SocketAddr)>,
-    first_viewer_port: u16,
     socket_lease: Option<UdpSocket>,
     events: Events,
     last_poll: Instant,
@@ -83,7 +82,6 @@ pub(super) fn run(
     let mut e = Engine {
         ports,
         options,
-        first_viewer_port: control.alloc_port(),
         control,
         catalog: None,
         recovery_pending: None,
@@ -369,7 +367,7 @@ impl Engine {
             .ok_or_else(|| state("control peer address unavailable"))?;
         let mut key = [0; 32];
         self.ports.core.random.fill(&mut key);
-        let socket = crate::peer::viewer_socket(self.first_viewer_port..=u16::MAX)?;
+        let socket = crate::peer::viewer_socket(self.ports.udp_ports.range())?;
         let prepared = Prepared::bind(remote.ip(), key, socket.try_clone()?)?;
         let port = prepared.port;
         let route = std::net::UdpSocket::bind("0.0.0.0:0")?;

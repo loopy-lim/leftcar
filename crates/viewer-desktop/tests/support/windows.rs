@@ -75,13 +75,15 @@ fn paired_windows_stream_interleaved_frames_and_stop_only_their_sessions() {
         });
     });
     let dir = Temp::new();
+    let (_occupied, range) = nearby_udp_ports();
+    let udp_ports = ViewerUdpPorts::try_from(range).unwrap();
     let open = || {
         DesktopViewer::start(
             EngineOptions {
                 target: target.clone(),
                 decoder: Some(Box::new(CountingDecoder::default())),
             },
-            EnginePorts::open(&dir.0).unwrap(),
+            EnginePorts::open(&dir.0).unwrap().with_udp_ports(udp_ports),
         )
     };
     let first = open();

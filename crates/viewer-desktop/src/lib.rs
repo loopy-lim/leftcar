@@ -12,7 +12,7 @@ mod openh264;
 mod store;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
-pub use store::EnginePorts;
+pub use store::{EnginePorts, ViewerUdpPorts};
 use viewer_app_core::pairing::CancelToken;
 pub use viewer_app_core::{control::records::CatalogView, pairing::HostEndpoint as HostTarget};
 pub use viewer_decoder::VideoCodec;

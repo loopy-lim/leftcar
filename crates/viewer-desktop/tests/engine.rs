@@ -168,11 +168,31 @@ struct Fixture {
 fn reply(stream: &mut TcpStream, v: Value) {
     writeln!(stream, "{}", json!({"ok":true,"result":v})).unwrap();
 }
+fn nearby_udp_ports() -> (UdpSocket, [u16; 2]) {
+    (0..32)
+        .find_map(|_| {
+            let first_socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+            let first = first_socket.local_addr().ok()?.port();
+            let last = first.checked_add(2)?;
+            UdpSocket::bind(SocketAddr::from(([0, 0, 0, 0], first + 1))).ok()?;
+            UdpSocket::bind(SocketAddr::from(([0, 0, 0, 0], last))).ok()?;
+            Some((first_socket, [first, last]))
+        })
+        .expect("find three adjacent UDP ports")
+}
 impl Fixture {
     fn start() -> Self {
         Self::launch(Network::Healthy, Box::new(CountingDecoder::default()))
     }
     fn launch(mode: Network, decoder: Box<dyn FrameDecoder>) -> Self {
+        let (_lease, range) = nearby_udp_ports();
+        Self::launch_with_ports(mode, decoder, ViewerUdpPorts::try_from(range).unwrap())
+    }
+    fn launch_with_ports(
+        mode: Network,
+        decoder: Box<dyn FrameDecoder>,
+        udp_ports: ViewerUdpPorts,
+    ) -> Self {
         let dir = Temp::new();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
@@ -311,7 +331,7 @@ impl Fixture {
                 panic!("control disconnected without stopStream");
             }
         });
-        let ports = EnginePorts::open(&dir.0).unwrap();
+        let ports = EnginePorts::open(&dir.0).unwrap().with_udp_ports(udp_ports);
         ports
             .core
             .store
@@ -349,10 +369,11 @@ impl Fixture {
             mode,
             Network::StartLost | Network::StartLostStopLost | Network::BadStart
         ) {
-            assert!(matches!(
-                h.events.recv_timeout(Duration::from_secs(2)).unwrap(),
-                ViewerEvent::StreamStarted { session: 42, .. }
-            ));
+            let event = h.events.recv_timeout(Duration::from_secs(2)).unwrap();
+            assert!(
+                matches!(event, ViewerEvent::StreamStarted { session: 42, .. }),
+                "{event:?}"
+            );
         }
         let media = rx.recv_timeout(Duration::from_secs(2)).unwrap();
         Self {
@@ -395,6 +416,20 @@ mod regressions;
 #[path = "support/windows.rs"]
 mod windows;
 const IDR: &[u8] = &[0, 0, 0, 1, 0x65, 0x88, 0x84];
+
+#[test]
+fn stream_offers_the_next_free_port_inside_the_configured_range() {
+    let (_occupied, [first, _]) = nearby_udp_ports();
+    let range = [first, first + 1];
+    let f = Fixture::launch_with_ports(
+        Network::Healthy,
+        Box::new(CountingDecoder::default()),
+        ViewerUdpPorts::try_from(range).unwrap(),
+    );
+    assert_eq!(f.media.viewer.port(), range[1]);
+    f.stop();
+}
+
 #[test]
 fn sealed_proof_parity_repair_and_decoder_events_in_order() {
     let f = Fixture::start();

@@ -161,6 +161,7 @@ pub struct Stream {
     pub display: Display,
     pub key: String,
     pub layout: Mutex<Layout>,
+    udp_ports: ViewerUdpPorts,
     dir: PathBuf,
     live: Mutex<Live>,
     pub frame: Mutex<Option<DecodedFrame>>,
@@ -177,6 +178,7 @@ impl Stream {
         computer: Computer,
         display: Display,
         layout: Layout,
+        udp_ports: ViewerUdpPorts,
     ) -> Result<(Arc<Self>, EventReceiver), String> {
         let (metrics, decoder) = decoder::open()?;
         let mut h = DesktopViewer::start(
@@ -184,7 +186,7 @@ impl Stream {
                 target: computer.target(),
                 decoder: Some(decoder),
             },
-            ports()?,
+            ports()?.with_udp_ports(udp_ports),
         );
         let rx = std::mem::take(&mut h.events);
         Ok((
@@ -196,6 +198,7 @@ impl Stream {
                 computer,
                 display,
                 layout: Mutex::new(layout),
+                udp_ports,
                 dir: dir()?,
                 live: Mutex::new(Live::new()),
                 frame: Mutex::default(),
@@ -224,7 +227,8 @@ impl Stream {
         }
     }
     fn status(&self, s: &Live) -> Value {
-        let mut v = json!({"state":s.phase,"decoder":self.metrics.name()});
+        let mut v =
+            json!({"state":s.phase,"decoder":self.metrics.name(),"udpPorts":self.udp_ports});
         if let Some([w, h, f]) = s.actual {
             v["width"] = w.into();
             v["height"] = h.into();

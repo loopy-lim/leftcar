@@ -6,7 +6,7 @@ import {
   type TranslationSchema,
 } from "@leftcar/ui-tokens";
 import { Button } from "../ui/primitives";
-import { hasPicture, problem } from "./protocol";
+import { firewallRule, hasPicture, portRange, problem, udpProofFailed, validUdpPorts, type Stream } from "./protocol";
 import { desktopCopy, dockLabel, fitIdentity } from "./labels";
 import { StreamWindow } from "./stream";
 
@@ -151,6 +151,19 @@ function Controls({ model, t, language }: Props & { language: SupportedLanguage 
   );
 }
 
+function FirewallGuide({ host, stream, d }: { host?: string; stream: Stream | null; d: TranslationSchema["desktopViewer"] }) {
+  if (!stream || stream.state === "connecting" || !udpProofFailed(stream.reason) || !validUdpPorts(stream.udpPorts)) return null;
+  const ports = stream.udpPorts;
+  const rule = firewallRule(host, ports);
+  return (
+    <details className="v-firewall">
+      <summary>{d.firewallGuide}</summary>
+      <p>{interpolate(d.firewallAdvice, { range: portRange(ports) })}</p>
+      {rule && <><p>{d.firewallUfw}</p><code>{rule}</code></>}
+    </details>
+  );
+}
+
 function NoPicture({ model, t }: Props) {
   const { stream, computer, display, presented, stats, error, diagnostics } = model.snapshot();
   const d = t.desktopViewer;
@@ -176,6 +189,7 @@ function NoPicture({ model, t }: Props) {
             </Button>
           )}
         </div>
+        <FirewallGuide host={computer?.host} stream={stream} d={d} />
         {diagnostics && <Diagnostics model={model} t={t} />}
       </div>
     </main>
