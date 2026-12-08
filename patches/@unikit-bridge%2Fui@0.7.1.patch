@@ -1,0 +1,174 @@
+diff --git a/node_modules/@unikit-bridge/ui/.bun-tag-19f599be9e3b8ab7 b/.bun-tag-19f599be9e3b8ab7
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/@unikit-bridge/ui/.bun-tag-327aa8c4172ef276 b/.bun-tag-327aa8c4172ef276
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/@unikit-bridge/ui/.bun-tag-937e7964c2710d49 b/.bun-tag-937e7964c2710d49
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/src/bridge/motion-native.ts b/src/bridge/motion-native.ts
+index b513413099dfea239cdb7d1b1a5ee4f4cd27e1da..82d3069cee5c3cc7ccd75074618c8c7d3cef5f2d 100644
+--- a/src/bridge/motion-native.ts
++++ b/src/bridge/motion-native.ts
+@@ -101,16 +101,16 @@ export const createMotionValue = (initial: number): NativeMotionValue => {
+   };
+ };
+ 
+-type NativeAdd = (...nodes: NativeNodeArg[]) => Animated.AnimatedAddition;
++type NativeAdd = (...nodes: NativeNodeArg[]) => Animated.AnimatedAddition<number>;
+ const nativeAdd = Animated.add as unknown as NativeAdd;
+ const nativeMultiply = Animated.multiply as unknown as (
+   left: NativeNodeArg,
+   right: NativeNodeArg,
+-) => Animated.AnimatedMultiplication;
++) => Animated.AnimatedMultiplication<number>;
+ const nativeDivide = Animated.divide as unknown as (
+   dividend: NativeNodeArg,
+   divisor: NativeNodeArg,
+-) => Animated.AnimatedDivision;
++) => Animated.AnimatedDivision<number>;
+ 
+ export const motionAdd = (...terms: MotionTerm[]): NativeMotionValue => {
+   const nodes = terms.map(toNode);
+diff --git a/src/bridge/native-apis.ts b/src/bridge/native-apis.ts
+index b39799839bc1c9385306b4cebcf7dd10af57a86f..abee5ba78b34b3eec9d20cd49dd2205f06dcfe9c 100644
+--- a/src/bridge/native-apis.ts
++++ b/src/bridge/native-apis.ts
+@@ -70,7 +70,7 @@ type DragAxisValues = {
+ };
+ 
+ type TrackedOffset = BridgeMotionValue & {
+-  node: Animated.AnimatedSubtraction | Animated.AnimatedInterpolation<number>;
++  node: Animated.AnimatedSubtraction<number> | Animated.AnimatedInterpolation<number>;
+   touchHandlers: Record<string, unknown>;
+   axis: "x" | "y";
+   reset(position: number): void;
+diff --git a/src/bridge/native-lists.tsx b/src/bridge/native-lists.tsx
+index 6d2cd2ae00eeaad9bdb04ea33aedf44e9831337d..931c98db7c9622925aaec5cd4cdd3a7c6d6cf0b9 100644
+--- a/src/bridge/native-lists.tsx
++++ b/src/bridge/native-lists.tsx
+@@ -4,6 +4,7 @@ import {
+   isValidElement,
+   useRef,
+   useState,
++  type ComponentRef,
+   type ReactNode,
+   type Ref,
+ } from "react";
+@@ -16,9 +17,10 @@ import {
+   StyleSheet,
+   Text as RNText,
+   View as RNView,
+-  type ScrollViewInstance,
+ } from "react-native";
+ 
++type ScrollViewInstance = ComponentRef<typeof RNScrollView>;
++
+ import { cn } from "../lib/utils";
+ import { Pressable } from "./native-primitives";
+ import { toNativeRole } from "./native-roles";
+diff --git a/src/bridge/native-motion.tsx b/src/bridge/native-motion.tsx
+index 775a52b72c2d813377b2b48da1113a1b5904ac42..cb99aac1c486e105c68dbb7fb6764f88d5b712a7 100644
+--- a/src/bridge/native-motion.tsx
++++ b/src/bridge/native-motion.tsx
+@@ -5,10 +5,13 @@ import {
+   useMemo,
+   useRef,
+   useSyncExternalStore,
++  type ComponentRef,
+   type ReactNode,
+   type Ref,
+ } from "react";
+-import { AccessibilityInfo, Animated, Easing, useAnimatedValue, View as RNView, type ViewInstance, type ViewStyle } from "react-native";
++import { AccessibilityInfo, Animated, Easing, useAnimatedValue, View as RNView, type ViewStyle } from "react-native";
++
++type ViewInstance = ComponentRef<typeof RNView>;
+ import { useResolveClassNames } from "uniwind";
+ 
+ import {
+diff --git a/src/bridge/native-primitives.tsx b/src/bridge/native-primitives.tsx
+index f8a0f693d40bc3f4c49201de889e2f39de92e33e..a606aa06cc219326d8cd5439d099ef806fdcf6a7 100644
+--- a/src/bridge/native-primitives.tsx
++++ b/src/bridge/native-primitives.tsx
+@@ -1,4 +1,4 @@
+-import { forwardRef, type Ref } from "react";
++import { forwardRef, type ComponentRef, type Ref } from "react";
+ import { html } from "react-strict-dom";
+ import {
+   Image as RNImage,
+@@ -7,17 +7,18 @@ import {
+   Text as RNText,
+   TextInput as RNTextInput,
+   View as RNView,
+-  type ImageInstance,
+   type ImageStyle,
+-  type PressableInstance,
+-  type TextInstance,
+   type TextStyle,
+-  type TextInputInstance,
+   type TextInputProps as RNTextInputProps,
+-  type ViewInstance,
+   type ViewProps as RNViewProps,
+ } from "react-native";
+ 
++type ImageInstance = ComponentRef<typeof RNImage>;
++type PressableInstance = ComponentRef<typeof RNView>;
++type TextInstance = ComponentRef<typeof RNText>;
++type TextInputInstance = ComponentRef<typeof RNTextInput>;
++type ViewInstance = ComponentRef<typeof RNView>;
++
+ import {
+   detectOverlayMotionPreset,
+   detectTailwindAnimatePreset,
+@@ -121,8 +122,8 @@ const View = forwardRef<BridgeViewRef, ViewProps>(
+       accessibilityLiveRegion: liveRegionFor(accessibilityRole),
+       accessibilityViewIsModal: ariaModal,
+       pointerEvents,
+-      onKeyDown: androidKeyDown(onKeyDown),
+       focusable,
++      ...({ onKeyDown: androidKeyDown(onKeyDown) } as { focusable?: boolean }),
+       ...rest,
+     } satisfies RNViewProps;
+     const preset = detectOverlayMotionPreset(className);
+@@ -323,7 +324,7 @@ const Pressable = forwardRef<BridgePressableRef, PressableProps>(
+             hitSlop={hitSlop}
+             className={className}
+             style={resolvedStyle}
+-            onKeyDown={androidKeyDown(onKeyDown)}
++            {...({ onKeyDown: androidKeyDown(onKeyDown) } as Record<string, unknown>)}
+             {...rest}
+           >
+             {children}
+diff --git a/src/bridge/native-roles.ts b/src/bridge/native-roles.ts
+index d622c401543d710dd8dae641d30f3e6f4407985c..dc6eee5b161ec006cb3424723dca32f7027a2824 100644
+--- a/src/bridge/native-roles.ts
++++ b/src/bridge/native-roles.ts
+@@ -1,9 +1,13 @@
++import type { ComponentProps } from "react";
++import type { View as RNView } from "react-native";
+ import type {
+   BridgeKeyEvent,
+   BridgeRole,
+   PressableProps,
+ } from "./types";
+ 
++type NativeAccessibilityRole = ComponentProps<typeof RNView>["accessibilityRole"];
++
+ export const RN_VALID_ROLES = new Set([
+   "none", "button", "link", "search", "image", "keyboardkey", "text",
+   "adjustable", "imagebutton", "header", "summary", "alert", "checkbox",
+@@ -22,10 +26,10 @@ export const RN_ROLE_FALLBACK: Partial<Record<BridgeRole, string>> = {
+   slider: "adjustable",
+ };
+ 
+-export const toNativeRole = (role?: BridgeRole) => {
++export const toNativeRole = (role?: BridgeRole): NativeAccessibilityRole => {
+   if (!role) return undefined;
+-  if (RN_VALID_ROLES.has(role)) return role;
+-  return RN_ROLE_FALLBACK[role] ?? "none";
++  if (RN_VALID_ROLES.has(role)) return role as NativeAccessibilityRole;
++  return (RN_ROLE_FALLBACK[role] ?? "none") as NativeAccessibilityRole;
+ };
+ 
+ export type NativeKeyDownLike = {

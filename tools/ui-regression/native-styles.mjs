@@ -24,15 +24,20 @@ if (!result.success) throw new Error(result.logs.join("\n"));
 const { compileCSS, UniwindBundlerConfig } = await import(`data:text/javascript;base64,${Buffer.from(await result.outputs[0].text()).toString("base64")}`);
 const code = await compileCSS(new UniwindBundlerConfig({ cssEntryFile: "apps/viewer-expo/global.css" }, "android"));
 await writeFile(`${out}/viewer-native-styles.js`, code);
-const rt = { screen: { width: 360, height: 640 }, fontScale: 1, insets: { top: 0, bottom: 0, left: 0, right: 0 }, colorScheme: "light" };
+const rt = { screen: { width: 360, height: 640 }, fontScale: 1, insets: { top: 0, bottom: 0, left: 0, right: 0 }, colorScheme: "light", currentThemeName: "light", rtl: false };
 const compiled = new Function("rt", `return ${code}`)(rt);
 for (const theme of ["light", "dark"]) {
   rt.colorScheme = theme;
+  rt.currentThemeName = theme;
   const functions = { ...compiled.vars, ...compiled.scopedVars[`__uniwind-theme-${theme}`] };
   const vars = functions;
+  const context = { scopedTheme: theme, rtl: false };
   const style = (classes, focused = false) => Object.fromEntries(classes.split(/\s+/).flatMap(className => {
     assert.ok(compiled.stylesheet[className], `missing native class ${className}`);
-    return compiled.stylesheet[className].filter(rule => (rule.theme === null || rule.theme === theme) && (rule.focus === null || rule.focus === focused) && rule.disabled !== true && rule.active !== true)
+    const state = { isFocused: focused, isPressed: false, isDisabled: false };
+    return compiled.stylesheet[className].filter(rule => typeof rule.matches === "function"
+      ? rule.matches(rt, context, {}, state, vars)
+      : (rule.theme === null || rule.theme === theme) && (rule.focus === null || rule.focus === focused) && rule.disabled !== true && rule.active !== true)
       .flatMap(rule => rule.entries.map(([property, value]) => [property, value(vars)]));
   }));
   const action = style(actionVariants({ target: "touch" }));

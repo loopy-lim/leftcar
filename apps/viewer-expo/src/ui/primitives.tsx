@@ -559,7 +559,7 @@ export function Notice({
       style={resolvedStyle}
       className={cn(noticeVariants({ tone }), className)}
     >
-      {children}
+      <UniKitView className="gap-2">{children}</UniKitView>
     </Alert>
   );
 }
