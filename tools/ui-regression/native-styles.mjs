@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { actionVariants, actionLabelVariants, inputVariants, textVariants } from "../../packages/ui-tokens/src/recipes.ts";
+import { actionVariants, actionLabelVariants, cn, inputVariants, overlayInputClass, textVariants } from "../../packages/ui-tokens/src/index.ts";
 import { colors, hitTargets, typography } from "../../packages/ui-tokens/src/tokens.ts";
 
 // Exercise the installed production Uniwind converter, not the DOM fixture's
@@ -32,6 +32,8 @@ for (const theme of ["light", "dark"]) {
   const functions = { ...compiled.vars, ...compiled.scopedVars[`__uniwind-theme-${theme}`] };
   const vars = functions;
   const context = { scopedTheme: theme, rtl: false };
+  const overlayField = cn("focus:outline-2 focus:outline-offset-2 focus:outline-focus", overlayInputClass)
+    .split(/\s+/).filter((className) => !className.startsWith("web:")).join(" ");
   const style = (classes, focused = false) => Object.fromEntries(classes.split(/\s+/).flatMap(className => {
     assert.ok(compiled.stylesheet[className], `missing native class ${className}`);
     const state = { isFocused: focused, isPressed: false, isDisabled: false };
@@ -57,5 +59,16 @@ for (const theme of ["light", "dark"]) {
   assert.equal(style(textVariants({ variant: "caption" })).fontSize, typography.fontSize.xs);
   assert.equal(focus.outlineWidth, 2);
   assert.equal(focus.outlineColor.toLowerCase(), colors[theme].borderFocus.toLowerCase());
-  console.log(`PASS Android Uniwind ${theme}: actual native actions, text, fields and focus styles`);
+  // The OTP overlay input keeps focus, autofill and paste, so it must stay
+  // invisible through every state the Field base puts it in. Android paints
+  // `color: #00000000` as black and RN cannot parse `outline-style: none`.
+  for (const focused of [false, true]) {
+    const overlay = style(overlayField, focused);
+    assert.equal(overlay.opacity, 0);
+    assert.equal(overlay.color, undefined);
+    assert.equal(overlay.outlineWidth ?? 0, 0);
+    assert.equal(overlay.outlineOffset ?? 0, 0);
+    assert.notEqual(overlay.outlineStyle, "none");
+  }
+  console.log(`PASS Android Uniwind ${theme}: actual native actions, text, fields, focus and overlay input styles`);
 }

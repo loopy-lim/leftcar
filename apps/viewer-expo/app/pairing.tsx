@@ -48,7 +48,7 @@ import {
   Notice,
   Surface,
 } from "../src/ui/primitives";
-import { cn } from "@leftcar/ui-tokens";
+import { cn, overlayInputClass } from "@leftcar/ui-tokens";
 
 const StyledCameraView = withUniwind(CameraView);
 
@@ -181,7 +181,7 @@ function OtpPinInput({
         </View>
         <Field
           ref={input}
-          className="absolute inset-0 h-full w-full border-transparent bg-transparent text-transparent shadow-none dark:bg-transparent focus:border-transparent focus:ring-0 focus:outline-none web:caret-transparent web:selection:bg-transparent web:selection:text-transparent web:focus-visible:border-transparent web:focus:outline-none"
+          className={overlayInputClass}
           value={code}
           onChangeText={(value) => {
             pasteRequest.current += 1;

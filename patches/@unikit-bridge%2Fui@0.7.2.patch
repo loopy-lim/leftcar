@@ -1,0 +1,655 @@
+diff --git a/node_modules/@unikit-bridge/ui/.bun-tag-d6c67871b6302d06 b/.bun-tag-d6c67871b6302d06
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/src/bridge/motion-native.ts b/src/bridge/motion-native.ts
+index b513413099dfea239cdb7d1b1a5ee4f4cd27e1da..82d3069cee5c3cc7ccd75074618c8c7d3cef5f2d 100644
+--- a/src/bridge/motion-native.ts
++++ b/src/bridge/motion-native.ts
+@@ -101,16 +101,16 @@ export const createMotionValue = (initial: number): NativeMotionValue => {
+   };
+ };
+ 
+-type NativeAdd = (...nodes: NativeNodeArg[]) => Animated.AnimatedAddition;
++type NativeAdd = (...nodes: NativeNodeArg[]) => Animated.AnimatedAddition<number>;
+ const nativeAdd = Animated.add as unknown as NativeAdd;
+ const nativeMultiply = Animated.multiply as unknown as (
+   left: NativeNodeArg,
+   right: NativeNodeArg,
+-) => Animated.AnimatedMultiplication;
++) => Animated.AnimatedMultiplication<number>;
+ const nativeDivide = Animated.divide as unknown as (
+   dividend: NativeNodeArg,
+   divisor: NativeNodeArg,
+-) => Animated.AnimatedDivision;
++) => Animated.AnimatedDivision<number>;
+ 
+ export const motionAdd = (...terms: MotionTerm[]): NativeMotionValue => {
+   const nodes = terms.map(toNode);
+diff --git a/src/bridge/native-apis.ts b/src/bridge/native-apis.ts
+index b39799839bc1c9385306b4cebcf7dd10af57a86f..abee5ba78b34b3eec9d20cd49dd2205f06dcfe9c 100644
+--- a/src/bridge/native-apis.ts
++++ b/src/bridge/native-apis.ts
+@@ -70,7 +70,7 @@ type DragAxisValues = {
+ };
+ 
+ type TrackedOffset = BridgeMotionValue & {
+-  node: Animated.AnimatedSubtraction | Animated.AnimatedInterpolation<number>;
++  node: Animated.AnimatedSubtraction<number> | Animated.AnimatedInterpolation<number>;
+   touchHandlers: Record<string, unknown>;
+   axis: "x" | "y";
+   reset(position: number): void;
+diff --git a/src/bridge/native-lists.tsx b/src/bridge/native-lists.tsx
+index 6d2cd2ae00eeaad9bdb04ea33aedf44e9831337d..931c98db7c9622925aaec5cd4cdd3a7c6d6cf0b9 100644
+--- a/src/bridge/native-lists.tsx
++++ b/src/bridge/native-lists.tsx
+@@ -4,6 +4,7 @@ import {
+   isValidElement,
+   useRef,
+   useState,
++  type ComponentRef,
+   type ReactNode,
+   type Ref,
+ } from "react";
+@@ -16,9 +17,10 @@ import {
+   StyleSheet,
+   Text as RNText,
+   View as RNView,
+-  type ScrollViewInstance,
+ } from "react-native";
+ 
++type ScrollViewInstance = ComponentRef<typeof RNScrollView>;
++
+ import { cn } from "../lib/utils";
+ import { Pressable } from "./native-primitives";
+ import { toNativeRole } from "./native-roles";
+diff --git a/src/bridge/native-motion.tsx b/src/bridge/native-motion.tsx
+index 775a52b72c2d813377b2b48da1113a1b5904ac42..cb99aac1c486e105c68dbb7fb6764f88d5b712a7 100644
+--- a/src/bridge/native-motion.tsx
++++ b/src/bridge/native-motion.tsx
+@@ -5,10 +5,13 @@ import {
+   useMemo,
+   useRef,
+   useSyncExternalStore,
++  type ComponentRef,
+   type ReactNode,
+   type Ref,
+ } from "react";
+-import { AccessibilityInfo, Animated, Easing, useAnimatedValue, View as RNView, type ViewInstance, type ViewStyle } from "react-native";
++import { AccessibilityInfo, Animated, Easing, useAnimatedValue, View as RNView, type ViewStyle } from "react-native";
++
++type ViewInstance = ComponentRef<typeof RNView>;
+ import { useResolveClassNames } from "uniwind";
+ 
+ import {
+diff --git a/src/bridge/native-primitives.tsx b/src/bridge/native-primitives.tsx
+index d3478756f58985ff2aaf0e0b602c204afff9bfdb..9d6fac82ed742ec0fc8ddabd3778980674118475 100644
+--- a/src/bridge/native-primitives.tsx
++++ b/src/bridge/native-primitives.tsx
+@@ -1,4 +1,4 @@
+-import { forwardRef, type Ref } from "react";
++import { forwardRef, type ComponentRef, type Ref } from "react";
+ import { html } from "react-strict-dom";
+ import {
+   Image as RNImage,
+@@ -7,17 +7,18 @@ import {
+   Text as RNText,
+   TextInput as RNTextInput,
+   View as RNView,
+-  type ImageInstance,
+   type ImageStyle,
+-  type PressableInstance,
+-  type TextInstance,
+   type TextStyle,
+-  type TextInputInstance,
+   type TextInputProps as RNTextInputProps,
+-  type ViewInstance,
+   type ViewProps as RNViewProps,
+ } from "react-native";
+ 
++type ImageInstance = ComponentRef<typeof RNImage>;
++type PressableInstance = ComponentRef<typeof RNView>;
++type TextInstance = ComponentRef<typeof RNText>;
++type TextInputInstance = ComponentRef<typeof RNTextInput>;
++type ViewInstance = ComponentRef<typeof RNView>;
++
+ import {
+   detectOverlayMotionPreset,
+   detectTailwindAnimatePreset,
+@@ -125,8 +126,8 @@ const View = forwardRef<BridgeViewRef, ViewProps>(
+       accessibilityLiveRegion: liveRegionFor(accessibilityRole),
+       accessibilityViewIsModal: ariaModal,
+       pointerEvents,
+-      onKeyDown: androidKeyDown(onKeyDown),
+       focusable,
++      ...({ onKeyDown: androidKeyDown(onKeyDown) } as { focusable?: boolean }),
+       ...rest,
+     } satisfies RNViewProps;
+     const preset = detectOverlayMotionPreset(className);
+@@ -327,7 +328,7 @@ const Pressable = forwardRef<BridgePressableRef, PressableProps>(
+             hitSlop={hitSlop}
+             className={className}
+             style={resolvedStyle}
+-            onKeyDown={androidKeyDown(onKeyDown)}
++            {...({ onKeyDown: androidKeyDown(onKeyDown) } as Record<string, unknown>)}
+             {...rest}
+           >
+             {children}
+diff --git a/node_modules/@unikit-bridge/ui/src/bridge/native-primitives.tsx.orig b/src/bridge/native-primitives.tsx.orig
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3478756f58985ff2aaf0e0b602c204afff9bfdb
+--- /dev/null
++++ b/src/bridge/native-primitives.tsx.orig
+@@ -0,0 +1,468 @@
++import { forwardRef, type Ref } from "react";
++import { html } from "react-strict-dom";
++import {
++  Image as RNImage,
++  Platform,
++  Pressable as RNPressable,
++  Text as RNText,
++  TextInput as RNTextInput,
++  View as RNView,
++  type ImageInstance,
++  type ImageStyle,
++  type PressableInstance,
++  type TextInstance,
++  type TextStyle,
++  type TextInputInstance,
++  type TextInputProps as RNTextInputProps,
++  type ViewInstance,
++  type ViewProps as RNViewProps,
++} from "react-native";
++
++import {
++  detectOverlayMotionPreset,
++  detectTailwindAnimatePreset,
++  hasNativeTransitionClass,
++} from "./motion-registry";
++import { MotionView, hasNativeAnimatedEvent } from "./native-motion";
++import {
++  toAccessibilityState,
++  toAccessibilityValue,
++  toBridgeKeyEvent,
++  toNativeRole,
++  type NativeKeyDownLike,
++} from "./native-roles";
++import {
++  hasTransparentText,
++  hiddenTextNativeProps,
++  resolveNativeStyle,
++} from "./native-style";
++import { hostRenderer, strictHostProps, tabIndexFor } from "./native-strict-dom";
++import { Slot } from "./slot";
++import type {
++  BridgeImageRef,
++  BridgeKeyEvent,
++  BridgePressableRef,
++  BridgeTextRef,
++  BridgeTextInputRef,
++  BridgeViewRef,
++  ImageProps,
++  PressableProps,
++  TextProps,
++  TextInputProps,
++  ViewProps,
++} from "./types";
++
++const androidKeyDown = (onKeyDown?: (event: BridgeKeyEvent) => void) =>
++  onKeyDown && Platform.OS === "android"
++    ? (event: NativeKeyDownLike) => onKeyDown(toBridgeKeyEvent(event))
++    : undefined;
++
++const liveRegionFor = (role: ViewProps["accessibilityRole"]) =>
++  role === "alert" ? "assertive" : role === "status" ? "polite" : undefined;
++
++const View = forwardRef<BridgeViewRef, ViewProps>(
++  (
++    {
++      className,
++      style,
++      children,
++      nativeID,
++      testID,
++      accessibilityRole,
++      accessibilityLabel,
++      onAccessibilityAdjust,
++      "aria-hidden": ariaHidden,
++      "aria-modal": ariaModal,
++      "aria-expanded": ariaExpanded,
++      "aria-controls": _ariaControls,
++      "aria-labelledby": ariaLabelledBy,
++      "aria-describedby": _ariaDescribedBy,
++      "aria-valuenow": ariaValueNow,
++      "aria-valuemin": ariaValueMin,
++      "aria-valuemax": ariaValueMax,
++      pointerEvents,
++      onLayout,
++      onKeyDown,
++      focusable,
++      onHoverIn: _onHoverIn,
++      onHoverOut: _onHoverOut,
++      ...rest
++    },
++    ref,
++  ) => {
++    const extracted = resolveNativeStyle(style);
++    const hostLayout =
++      onLayout
++        ? (event: { nativeEvent: { layout: { width: number; height: number } } }) =>
++            onLayout({
++              width: event.nativeEvent.layout.width,
++              height: event.nativeEvent.layout.height,
++            })
++        : undefined;
++    const adjustProps = onAccessibilityAdjust
++      ? {
++          accessible: true,
++          accessibilityActions: [{ name: "increment" }, { name: "decrement" }],
++          onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => {
++            const direction = event.nativeEvent.actionName;
++            if (direction === "increment" || direction === "decrement") onAccessibilityAdjust(direction);
++          },
++        }
++      : {};
++    const hostProps = {
++      nativeID,
++      testID,
++      onLayout: hostLayout,
++      accessibilityRole: toNativeRole(accessibilityRole),
++      accessibilityLabel,
++      "aria-labelledby": ariaLabelledBy,
++      "aria-expanded": ariaExpanded,
++      "aria-hidden": ariaHidden,
++      "aria-valuemin": ariaValueMin,
++      "aria-valuemax": ariaValueMax,
++      "aria-valuenow": ariaValueNow,
++      ...adjustProps,
++      accessibilityLiveRegion: liveRegionFor(accessibilityRole),
++      accessibilityViewIsModal: ariaModal,
++      pointerEvents,
++      onKeyDown: androidKeyDown(onKeyDown),
++      focusable,
++      ...rest,
++    } satisfies RNViewProps;
++    const preset = detectOverlayMotionPreset(className);
++    const hasTransition = hasNativeTransitionClass(className);
++    const animatePreset = detectTailwindAnimatePreset(className);
++    const customMotion = className?.includes("motion-") && /(?:^|\s)motion-[\w-]+(?:\s|$)/.test(className);
++    if (
++      customMotion || preset !== null ||
++      hasTransition ||
++      animatePreset !== null ||
++      extracted.motion ||
++      hasNativeAnimatedEvent(rest as Record<string, unknown>)
++    ) {
++      return (
++        <MotionView
++          viewRef={ref as Ref<ViewInstance>}
++          className={className}
++          rawStyle={style}
++          style={style}
++          preset={preset}
++          hasTransition={hasTransition}
++          animatePreset={animatePreset}
++          customMotion={customMotion}
++          phase="enter"
++          reducedMotion={false}
++          resolvedStyle={extracted.resolvedStyle}
++          extracted={extracted}
++          {...hostProps}
++        >
++          {children}
++        </MotionView>
++      );
++    }
++
++    return (
++      <RNView ref={ref as Ref<ViewInstance>} className={className} style={extracted.resolvedStyle} {...hostProps}>
++        {children}
++      </RNView>
++    );
++  },
++);
++View.displayName = "View";
++
++const Text = forwardRef<BridgeTextRef, TextProps>(
++  (
++    {
++      className,
++      style,
++      children,
++      nativeID,
++      testID,
++      onPress,
++      accessibilityRole,
++      accessibilityLabel,
++      "aria-hidden": ariaHidden,
++      ...rest
++    },
++    ref,
++  ) => (
++    <RNText
++      ref={ref as Ref<TextInstance>}
++      nativeID={nativeID}
++      testID={testID}
++      accessibilityRole={toNativeRole(accessibilityRole)}
++      accessibilityLabel={accessibilityLabel}
++      accessibilityElementsHidden={ariaHidden}
++      importantForAccessibility={ariaHidden ? "no-hide-descendants" : undefined}
++      onPress={onPress}
++      className={className}
++      style={resolveNativeStyle(style).resolvedStyle as TextStyle}
++      {...rest}
++    >
++      {children}
++    </RNText>
++  ),
++);
++Text.displayName = "Text";
++
++const Pressable = forwardRef<BridgePressableRef, PressableProps>(
++  (
++    {
++      className,
++      style,
++      children,
++      onPress,
++      onClick: _onClick,
++      asChild,
++      type: _buttonType,
++      disabled,
++      accessibilityLabel,
++      accessibilityRole,
++      "aria-disabled": ariaDisabled,
++      "aria-pressed": ariaPressed,
++      "aria-checked": ariaChecked,
++      "aria-selected": ariaSelected,
++      "aria-expanded": ariaExpanded,
++      "aria-controls": ariaControls,
++      "aria-labelledby": ariaLabelledBy,
++      "aria-valuenow": ariaValueNow,
++      "aria-valuemin": ariaValueMin,
++      "aria-valuemax": ariaValueMax,
++      "aria-current": ariaCurrent,
++      "aria-invalid": ariaInvalid,
++      "aria-describedby": _ariaDescribedBy,
++      onContextMenu,
++      onLongPress,
++      onKeyDown,
++      onLayout,
++      focusable,
++      hitSlop,
++      nativeID,
++      testID,
++      ...rest
++    },
++    ref,
++  ) => {
++    const longPress = onLongPress ?? onContextMenu;
++    const resolvedStyle = resolveNativeStyle(style).resolvedStyle;
++    if (asChild) {
++      return (
++        <Slot
++          {...rest}
++          ref={ref}
++          nativeID={nativeID}
++          testID={testID}
++          className={className}
++          style={resolvedStyle}
++          accessibilityLabel={accessibilityLabel}
++          accessibilityRole={accessibilityRole}
++          accessibilityState={toAccessibilityState({
++            disabled,
++            "aria-checked": ariaChecked,
++            "aria-selected": ariaSelected,
++            "aria-pressed": ariaPressed,
++            "aria-current": ariaCurrent,
++            "aria-expanded": ariaExpanded,
++          })}
++          aria-disabled={ariaDisabled}
++          aria-expanded={ariaExpanded}
++          aria-controls={ariaControls}
++          disabled={disabled}
++          focusable={focusable}
++          hitSlop={hitSlop}
++          onPress={disabled ? undefined : onPress}
++          onLongPress={disabled ? undefined : longPress}
++          onKeyDown={androidKeyDown(onKeyDown)}
++        >
++          {children}
++        </Slot>
++      );
++    }
++    return (
++      <html.button
++        id={nativeID}
++        data-testid={testID}
++        aria-label={accessibilityLabel}
++        disabled={disabled}
++        tabIndex={tabIndexFor(focusable)}
++      >
++        {hostRenderer((nativeProps) => (
++          <RNPressable
++            {...strictHostProps(nativeProps, accessibilityRole)}
++            ref={ref as unknown as Ref<PressableInstance>}
++            onPress={onPress ? () => onPress() : undefined}
++            onLongPress={longPress ? () => longPress() : undefined}
++            onLayout={
++              onLayout
++                ? (event) =>
++                    onLayout({
++                      width: event.nativeEvent.layout.width,
++                      height: event.nativeEvent.layout.height,
++                    })
++                : undefined
++            }
++            accessibilityHint={ariaInvalid ? "유효하지 않은 입력" : undefined}
++            aria-disabled={ariaDisabled}
++            aria-checked={ariaChecked}
++            aria-selected={ariaSelected}
++            aria-expanded={ariaExpanded}
++            aria-labelledby={ariaLabelledBy}
++            accessibilityState={toAccessibilityState({
++              disabled,
++              "aria-checked": ariaChecked,
++              "aria-selected": ariaSelected,
++              "aria-pressed": ariaPressed,
++              "aria-current": ariaCurrent,
++              "aria-expanded": ariaExpanded,
++            })}
++            accessibilityValue={toAccessibilityValue({
++              "aria-valuenow": ariaValueNow,
++              "aria-valuemin": ariaValueMin,
++              "aria-valuemax": ariaValueMax,
++            })}
++            {...({
++              "aria-pressed": ariaPressed,
++              "aria-controls": ariaControls,
++            } as Record<string, unknown>)}
++            hitSlop={hitSlop}
++            className={className}
++            style={resolvedStyle}
++            onKeyDown={androidKeyDown(onKeyDown)}
++            {...rest}
++          >
++            {children}
++          </RNPressable>
++        ))}
++      </html.button>
++    );
++  },
++);
++Pressable.displayName = "Pressable";
++
++function shiftKeyFromKeyCase(key: string): boolean {
++  return key.length === 1 && key !== key.toLowerCase();
++}
++
++const TextInput = forwardRef<BridgeTextInputRef, TextInputProps>(
++  (
++    {
++      className,
++      style,
++      value,
++      defaultValue,
++      placeholder,
++      editable,
++      disabled: _disabled,
++      onChangeText,
++      nativeID,
++      testID,
++      accessibilityLabelledBy,
++      accessibilityLabel,
++      autoFocus,
++      secureTextEntry,
++      inputMode,
++      autoComplete,
++      multiline,
++      maxLength,
++      caretHidden,
++      selectionColor,
++      underlineColorAndroid,
++      onKeyDown,
++      onFocus,
++      onBlur,
++      "aria-invalid": ariaInvalid,
++      "aria-describedby": _ariaDescribedBy,
++      ...rest
++    },
++    ref,
++  ) => {
++    const resolvedStyle = resolveNativeStyle(style).resolvedStyle as TextStyle | undefined;
++    const hidden = hasTransparentText(resolvedStyle, className)
++      ? hiddenTextNativeProps(resolvedStyle)
++      : undefined;
++    return (
++      <html.input
++        id={nativeID}
++        data-testid={testID}
++        aria-label={accessibilityLabel}
++        aria-labelledby={accessibilityLabelledBy}
++      >
++        {hostRenderer((nativeProps) => (
++          <RNTextInput
++            {...strictHostProps(nativeProps)}
++            ref={ref as Ref<TextInputInstance>}
++            accessibilityHint={ariaInvalid ? "유효하지 않은 입력" : undefined}
++            className={className}
++            style={(hidden?.style ?? resolvedStyle) as TextStyle | undefined}
++            value={value}
++            defaultValue={defaultValue}
++            placeholder={placeholder}
++            editable={editable}
++            onChangeText={onChangeText}
++            autoFocus={autoFocus}
++            secureTextEntry={secureTextEntry}
++            inputMode={inputMode}
++            autoComplete={autoComplete as RNTextInputProps["autoComplete"]}
++            multiline={multiline}
++            maxLength={maxLength}
++            onFocus={onFocus ? () => onFocus() : undefined}
++            onBlur={onBlur ? () => onBlur() : undefined}
++            onSelectionChange={undefined}
++            caretHidden={caretHidden ?? hidden?.caretHidden}
++            selectionColor={selectionColor ?? hidden?.selectionColor}
++            underlineColorAndroid={underlineColorAndroid ?? hidden?.underlineColorAndroid}
++            onKeyPress={
++              onKeyDown
++                ? (event) => {
++                    const key = event.nativeEvent.key;
++                    onKeyDown({
++                      key,
++                      preventDefault: () => {},
++                      shiftKey: shiftKeyFromKeyCase(key),
++                    });
++                  }
++                : undefined
++            }
++            {...rest}
++          />
++        ))}
++      </html.input>
++    );
++  },
++);
++TextInput.displayName = "TextInput";
++
++const Image = forwardRef<BridgeImageRef, ImageProps>(
++  (
++    {
++      className,
++      style,
++      source,
++      alt: _alt,
++      onError,
++      accessibilityLabel,
++      nativeID,
++      testID,
++      ...rest
++    },
++    ref,
++  ) => (
++    <html.img id={nativeID} data-testid={testID}>
++      {hostRenderer((nativeProps) => (
++        <RNImage
++          {...strictHostProps(nativeProps)}
++          ref={ref as Ref<ImageInstance>}
++          accessibilityLabel={accessibilityLabel}
++          source={source}
++          className={className}
++          style={resolveNativeStyle(style).resolvedStyle as ImageStyle}
++          onError={onError ? () => onError() : undefined}
++          {...rest}
++        />
++      ))}
++    </html.img>
++  ),
++);
++Image.displayName = "Image";
++
++export { View, Text, Pressable, TextInput, Image };
+diff --git a/src/bridge/native-roles.ts b/src/bridge/native-roles.ts
+index d622c401543d710dd8dae641d30f3e6f4407985c..dc6eee5b161ec006cb3424723dca32f7027a2824 100644
+--- a/src/bridge/native-roles.ts
++++ b/src/bridge/native-roles.ts
+@@ -1,9 +1,13 @@
++import type { ComponentProps } from "react";
++import type { View as RNView } from "react-native";
+ import type {
+   BridgeKeyEvent,
+   BridgeRole,
+   PressableProps,
+ } from "./types";
+ 
++type NativeAccessibilityRole = ComponentProps<typeof RNView>["accessibilityRole"];
++
+ export const RN_VALID_ROLES = new Set([
+   "none", "button", "link", "search", "image", "keyboardkey", "text",
+   "adjustable", "imagebutton", "header", "summary", "alert", "checkbox",
+@@ -22,10 +26,10 @@ export const RN_ROLE_FALLBACK: Partial<Record<BridgeRole, string>> = {
+   slider: "adjustable",
+ };
+ 
+-export const toNativeRole = (role?: BridgeRole) => {
++export const toNativeRole = (role?: BridgeRole): NativeAccessibilityRole => {
+   if (!role) return undefined;
+-  if (RN_VALID_ROLES.has(role)) return role;
+-  return RN_ROLE_FALLBACK[role] ?? "none";
++  if (RN_VALID_ROLES.has(role)) return role as NativeAccessibilityRole;
++  return (RN_ROLE_FALLBACK[role] ?? "none") as NativeAccessibilityRole;
+ };
+ 
+ export type NativeKeyDownLike = {
+diff --git a/src/bridge/native-style.ts b/src/bridge/native-style.ts
+index 5906215c518fe4c0c113910123e9d4cce99a4033..1292fa81240905bebff219fb7bfca1fe8fccdfff 100644
+--- a/src/bridge/native-style.ts
++++ b/src/bridge/native-style.ts
+@@ -162,7 +162,7 @@ export type HiddenTextNativeProps = {
+ export const hiddenTextNativeProps = (style: ViewStyle = {}): HiddenTextNativeProps => {
+   const { color: _color, ...rest } = style as ViewStyle & { color?: unknown };
+   return {
+-    style: { ...rest, color: NEARLY_TRANSPARENT_TEXT_COLOR } as TextStyle,
++    style: { ...rest, color: NEARLY_TRANSPARENT_TEXT_COLOR } as unknown as TextStyle,
+     caretHidden: true,
+     selectionColor: "transparent",
+     underlineColorAndroid: "transparent",

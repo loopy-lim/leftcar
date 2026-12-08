@@ -53,10 +53,10 @@
   "patchedDependencies": {
     "react-native-tcp-socket@6.4.2": "patches/react-native-tcp-socket@6.4.2.patch",
     "@unikit-bridge/react-native@0.11.0": "patches/@unikit-bridge%2Freact-native@0.11.0.patch",
-    "@unikit-bridge/ui@0.7.1": "patches/@unikit-bridge%2Fui@0.7.1.patch"
+    "@unikit-bridge/ui@0.7.2": "patches/@unikit-bridge%2Fui@0.7.2.patch"
   },
   "dependencies": {
-    "@unikit-bridge/ui": "0.7.1",
+    "@unikit-bridge/ui": "0.7.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "react-hook-form": "^7.65.0",

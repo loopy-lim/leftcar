@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { colors, typography } from "./tokens";
 import { cn } from "./cn";
+import { overlayInputClass } from "./recipes";
 import { TEXT_VARIANT_TYPE_ROLES } from "./theme-css";
 
 function luminance(hex: string): number {
@@ -29,6 +30,29 @@ describe("shared readable theme roles", () => {
 it("composes semantic type size with its color without losing either", () => {
   expect(cn("text-caption text-ink", "text-body")).toBe("text-ink text-body");
   expect(cn("text-body", "text-muted-foreground")).toBe("text-body text-muted-foreground");
+});
+
+it("overlay input replaces the inherited focus outline and ring instead of stacking under them", () => {
+  const merged = cn(
+    "focus:outline-2 focus:outline-offset-2 focus:outline-focus web:focus:outline-solid web:focus:outline-2 web:focus:outline-offset-2 focus:ring-3 focus:border-ring",
+    overlayInputClass,
+  ).split(/\s+/);
+  for (const inherited of [
+    "focus:outline-2",
+    "focus:outline-offset-2",
+    "web:focus:outline-solid",
+    "web:focus:outline-2",
+    "web:focus:outline-offset-2",
+    "focus:ring-3",
+    "focus:border-ring",
+  ]) {
+    expect(merged).not.toContain(inherited);
+  }
+  expect(merged).toContain("opacity-0");
+  expect(merged).toContain("focus:outline-0");
+  expect(merged).toContain("focus:outline-offset-0");
+  expect(merged).not.toContain("text-transparent");
+  expect(merged).not.toContain("focus:outline-none");
 });
 
 describe("TEXT_VARIANT_TYPE_ROLES", () => {

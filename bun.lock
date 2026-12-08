@@ -5,7 +5,7 @@
     "": {
       "name": "leftcar",
       "dependencies": {
-        "@unikit-bridge/ui": "0.7.1",
+        "@unikit-bridge/ui": "0.7.2",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "react-hook-form": "^7.65.0",
@@ -33,7 +33,7 @@
       "dependencies": {
         "@leftcar/ui-tokens": "workspace:*",
         "@tauri-apps/api": "^2",
-        "@unikit-bridge/ui": "0.7.1",
+        "@unikit-bridge/ui": "0.7.2",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "lucide-react": "^1.71.0",
@@ -92,7 +92,7 @@
         "@unikit-bridge/generated-react-native": "workspace:*",
         "@unikit-bridge/react-native": "^0.11.0",
         "@unikit-bridge/types": "^0.13.0",
-        "@unikit-bridge/ui": "0.7.1",
+        "@unikit-bridge/ui": "0.7.2",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "expo": "~57.0.15",
@@ -145,9 +145,9 @@
     },
   },
   "patchedDependencies": {
+    "@unikit-bridge/ui@0.7.2": "patches/@unikit-bridge%2Fui@0.7.2.patch",
     "@unikit-bridge/react-native@0.11.0": "patches/@unikit-bridge%2Freact-native@0.11.0.patch",
     "react-native-tcp-socket@6.4.2": "patches/react-native-tcp-socket@6.4.2.patch",
-    "@unikit-bridge/ui@0.7.1": "patches/@unikit-bridge%2Fui@0.7.1.patch",
   },
   "overrides": {
     "brace-expansion": "5.0.12",
@@ -828,7 +828,7 @@
 
     "@unikit-bridge/types": ["@unikit-bridge/types@0.13.0", "", {}, "sha512-PRuCC81uIqUduhBDEap7R7xnoxcd7z+1AgPyc3N1/caka+wxh6Re2ltUorDvI7YGIYyF7Bh20NiiaEYP9raSUA=="],
 
-    "@unikit-bridge/ui": ["@unikit-bridge/ui@0.7.1", "", { "dependencies": { "@stylexjs/stylex": "0.15.4" }, "peerDependencies": { "@tiptap/extensions": "^3.0.0", "@tiptap/markdown": "^3.0.0", "@tiptap/pm": "^3.0.0", "@tiptap/react": "^3.0.0", "@tiptap/starter-kit": "^3.0.0", "@ui-sdk/core": "0.1.0-beta.6", "class-variance-authority": "^0.7.0", "clsx": "^2.1.0", "lightningcss": "~1.30.1", "lucide-react": "^1.71.0", "lucide-react-native": "^1.71.0", "react": "^19.0.0", "react-dom": "^19.0.0", "react-hook-form": "^7.0.0", "react-native": ">=0.81.0", "react-native-reanimated": ">=4.0.0", "react-native-svg": ">=15.0.0", "react-native-webview": "^14.0.0", "react-strict-dom": "0.0.55", "tailwind-merge": "^3.0.0", "uniwind": ">=1.13.0" }, "optionalPeers": ["@tiptap/extensions", "@tiptap/markdown", "@tiptap/pm", "@tiptap/react", "@tiptap/starter-kit", "@ui-sdk/core", "lightningcss", "lucide-react", "lucide-react-native", "react-dom", "react-hook-form", "react-native", "react-native-reanimated", "react-native-svg", "react-native-webview", "react-strict-dom", "uniwind"], "bin": { "unikit-motion-css": "tools/motion-css.cjs" } }, "sha512-HkdnVqH71l8UzSLzX00oOdP0YcgQ7zBeaSrBliGhDvAJk85ZndCsD9oW3cIrTnCMYOgif6CkAcFJb7d+nHOLPQ=="],
+    "@unikit-bridge/ui": ["@unikit-bridge/ui@0.7.2", "", { "dependencies": { "@stylexjs/stylex": "0.15.4" }, "peerDependencies": { "@tiptap/extensions": "^3.0.0", "@tiptap/markdown": "^3.0.0", "@tiptap/pm": "^3.0.0", "@tiptap/react": "^3.0.0", "@tiptap/starter-kit": "^3.0.0", "@ui-sdk/core": "0.1.0-beta.6", "class-variance-authority": "^0.7.0", "clsx": "^2.1.0", "lightningcss": "~1.30.1", "lucide-react": "^1.71.0", "lucide-react-native": "^1.71.0", "react": "^19.0.0", "react-dom": "^19.0.0", "react-hook-form": "^7.0.0", "react-native": ">=0.81.0", "react-native-reanimated": ">=4.0.0", "react-native-svg": ">=15.0.0", "react-native-webview": "^14.0.0", "react-strict-dom": "0.0.55", "tailwind-merge": "^3.0.0", "uniwind": ">=1.13.0" }, "optionalPeers": ["@tiptap/extensions", "@tiptap/markdown", "@tiptap/pm", "@tiptap/react", "@tiptap/starter-kit", "@ui-sdk/core", "lightningcss", "lucide-react", "lucide-react-native", "react-dom", "react-hook-form", "react-native", "react-native-reanimated", "react-native-svg", "react-native-webview", "react-strict-dom", "uniwind"], "bin": { "unikit-motion-css": "tools/motion-css.cjs" } }, "sha512-AIs1bf1kR0hrB6Dd8vQc8Xzx+4Z72Z8+cn5JEgfaR4sEZg8FpjAkZQytfVnCdh2icaRnhacVJR8Wh3ajtuVMmA=="],
 
     "@vitejs/plugin-react": ["@vitejs/plugin-react@4.7.0", "", { "dependencies": { "@babel/core": "7.29.7", "@babel/plugin-transform-react-jsx-self": "7.29.7", "@babel/plugin-transform-react-jsx-source": "7.29.7", "@rolldown/pluginutils": "1.0.0-beta.27", "@types/babel__core": "7.20.5", "react-refresh": "0.17.0" }, "peerDependencies": { "vite": "6.4.3" } }, "sha512-gUu9hwfWvvEDBBmgtAowQCojwZmJ5mcLn3aufeCsitijs3+f2NsrPtlAWIR6OPiqljl96GVCUbLe0HyqIpVaoA=="],
 
