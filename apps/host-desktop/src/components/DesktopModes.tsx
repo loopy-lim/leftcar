@@ -1,44 +1,47 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { MonitorUp, MonitorPlay } from "lucide-react";
-import { actionLabelVariants, type SupportedLanguage, type TranslationSchema } from "@leftcar/ui-tokens";
+import { actionLabelVariants, type TranslationSchema } from "@leftcar/ui-tokens";
 import { Button, Text } from "../ui/primitives";
 
 type DesktopModesProps = {
-  language: SupportedLanguage;
   t: TranslationSchema;
   onShare?: () => void;
   shareDisabled?: boolean;
 };
 
-export function DesktopModes({ language, t, onShare, shareDisabled }: DesktopModesProps) {
-  const [viewer, setViewer] = useState<"closed" | "open" | "failed">("closed");
+export function DesktopModes({ t, onShare, shareDisabled }: DesktopModesProps) {
+  const [viewer, setViewer] = useState<"closed" | "opening" | { error: string }>("closed");
+  const viewVariant = onShare ? "primary" : "secondary";
+  const failure = typeof viewer === "object" ? viewer.error : null;
 
   async function connect() {
-    setViewer("open");
+    setViewer("opening");
     try {
-      await invoke("open_desktop_viewer", { language });
+      await invoke("viewer_open_hub");
       setViewer("closed");
-    } catch {
-      setViewer("failed");
+    } catch (error) {
+      setViewer({ error: String(error) });
     }
   }
 
-  const connectAction = viewer === "open" ? (
+  const connectAction = viewer === "opening" ? (
     <Text role="status" tone="muted">{t.host.desktopViewing}</Text>
   ) : (
-    <Button variant={onShare ? "primary" : "secondary"} onClick={() => void connect()}>
-      <MonitorPlay size={18} className={actionLabelVariants({ variant: onShare ? "primary" : "secondary" })} aria-hidden="true" />
+    <Button variant={viewVariant} onClick={() => void connect()}>
+      <MonitorPlay size={18} className={actionLabelVariants({ variant: viewVariant })} aria-hidden="true" />
       {t.host.desktopConnect}
     </Button>
   );
+  const failureNotice = failure && <Text role="alert">{t.host.desktopViewFailed} {failure}</Text>;
+
   if (!onShare) {
     // While a stream is running the other role is a shortcut beside the list,
     // not a second heading above it.
     return (
       <div className="flex flex-wrap items-center gap-2">
         {connectAction}
-        {viewer === "failed" && <Text role="alert">{t.host.desktopViewFailed}</Text>}
+        {failureNotice}
       </div>
     );
   }
@@ -52,7 +55,7 @@ export function DesktopModes({ language, t, onShare, shareDisabled }: DesktopMod
         </Button>
         {connectAction}
       </div>
-      {viewer === "failed" && <Text role="alert">{t.host.desktopViewFailed}</Text>}
+      {failureNotice}
     </section>
   );
 }

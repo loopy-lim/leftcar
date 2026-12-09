@@ -123,6 +123,106 @@ fn reproof_changes_peer_restarts_sequence_and_rejects_old_peer() {
     f.stop();
 }
 #[test]
+fn final_paste_retry_ack_after_a_media_packet_preserves_the_tail() {
+    use leftcar_viewer::input_protocol as wire;
+    let f = Fixture::launch(
+        Network::ControlGranted,
+        Box::new(CountingDecoder::default()),
+    );
+    f.media.send(b"LCS1\x01");
+    f.until(|e| matches!(e, ViewerEvent::InputStatus { enabled: true }));
+    f.h.send(ViewerCommand::SendInput(InputEvent::Text(format!(
+        "{}tail",
+        "a".repeat(400)
+    ))))
+    .unwrap();
+    let input = |p: &[u8]| p.starts_with(b"LCI1");
+    let mut clock = wire::InputScheduler::new(30);
+    clock.push(wire::InputEvent::Text {
+        text: "a".repeat(400),
+    });
+    let mut first = Vec::new();
+    for tick in 0.. {
+        if clock.next_ready(tick * 1_000_000).unwrap().event == wire::InputEvent::ReleaseAll {
+            break;
+        }
+        first = f.media.until(input);
+        assert_eq!(first[8], 6);
+    }
+    f.media.fragment(1, 0, 1, IDR);
+    let mut last = 0;
+    assert!(f.media.ack_reliable(&first, &mut last));
+    let tail = f.media.until(input);
+    assert!(tail.ends_with(b"tail"), "expected paste tail, got {tail:?}");
+    assert!(
+        f.media.ack_reliable(&tail, &mut last),
+        "Host rejected tail sequence {:?} after {last}",
+        &tail[4..8]
+    );
+    f.h.send(ViewerCommand::StopStream).unwrap();
+    f.until(|e| {
+        assert!(!matches!(e, ViewerEvent::InputDropped { .. }));
+        matches!(e, ViewerEvent::Terminated { reason } if reason == "stopped")
+    });
+    f.server.join().unwrap();
+}
+
+#[test]
+fn exhausted_utf8_paste_reports_once_and_discards_its_tail() {
+    let f = Fixture::launch(
+        Network::ControlGranted,
+        Box::new(CountingDecoder::default()),
+    );
+    f.media.send(b"LCS1\x01");
+    f.until(|e| matches!(e, ViewerEvent::InputStatus { enabled: true }));
+    f.h.send(ViewerCommand::SendInput(InputEvent::Text(
+        "한🙂".repeat(200),
+    )))
+    .unwrap();
+    let mut first = None;
+    let mut retries = 0;
+    let release = loop {
+        let p = f.media.until(|p| p.starts_with(b"LCI1"));
+        if p[8] == 5 {
+            break p;
+        }
+        assert_eq!(p[8], 6);
+        assert_eq!(&p, first.get_or_insert_with(|| p.clone()));
+        retries += 1;
+    };
+    assert!(retries > 1);
+    let next_release = f
+        .media
+        .until(|p| p.starts_with(b"LCI1") && p[4..8] != release[4..8]);
+    assert_eq!(next_release[8], 5);
+    let mut last = 0;
+    assert!(f.media.ack_reliable(&next_release, &mut last));
+    f.h.send(ViewerCommand::SendInput(InputEvent::Scroll { h: 1, v: 2 }))
+        .unwrap();
+    let next = f.media.until(|p| p.starts_with(b"LCI1") && p[8] != 5);
+    assert_eq!(next[8], 3, "text escaped after retry exhaustion");
+    assert!(f.media.ack_reliable(&next, &mut last));
+    f.h.send(ViewerCommand::StopStream).unwrap();
+    let mut losses = Vec::new();
+    let mut total = 0;
+    loop {
+        match f.h.events.recv_timeout(Duration::from_secs(3)).unwrap() {
+            ViewerEvent::InputDropped { count } => losses.push(count),
+            ViewerEvent::Stats(s) => total = s.reliable_input_drops,
+            ViewerEvent::Terminated { reason } => {
+                assert_eq!(reason, "stopped");
+                break;
+            }
+            ViewerEvent::Error(e) => panic!("{e}"),
+            _ => {}
+        }
+    }
+    assert_eq!(losses, [4]);
+    assert_eq!(total, 4);
+    f.server.join().unwrap();
+}
+
+#[test]
 fn hevc_capable_decoder_receives_cf2_and_keyframe() {
     let f = Fixture::start();
     f.media.send(CF2);
@@ -139,6 +239,43 @@ fn hevc_capable_decoder_receives_cf2_and_keyframe() {
     f.until(|e| matches!(e,ViewerEvent::Frame(v) if v.pts_us==1000));
     f.stop();
 }
+#[test]
+fn release_control_reports_disabled_without_stopping_frames() {
+    let f = Fixture::launch(
+        Network::ControlGranted,
+        Box::new(CountingDecoder::default()),
+    );
+    f.media.send(b"LCS1\x01");
+    f.until(|e| matches!(e, ViewerEvent::InputStatus { enabled: true }));
+    f.h.send(ViewerCommand::ReleaseControl).unwrap();
+    f.until(|e| matches!(e, ViewerEvent::InputStatus { enabled: false }));
+    f.media.fragment(7, 0, 1, IDR);
+    f.until(|e| matches!(e, ViewerEvent::Frame(v) if v.pts_us == 7000));
+    f.stop();
+}
+
+#[test]
+fn rejected_foreign_release_reports_error_without_stopping_frames() {
+    let f = Fixture::launch(
+        Network::ForeignRelease,
+        Box::new(CountingDecoder::default()),
+    );
+    f.h.send(ViewerCommand::ReleaseControl).unwrap();
+    loop {
+        match f.h.events.recv_timeout(Duration::from_secs(3)).unwrap() {
+            ViewerEvent::Error(error) => {
+                assert!(error.to_string().contains("no such session"));
+                break;
+            }
+            ViewerEvent::Terminated { reason } => panic!("unexpected termination: {reason}"),
+            _ => {}
+        }
+    }
+    f.media.fragment(9, 0, 1, IDR);
+    f.until(|e| matches!(e, ViewerEvent::Frame(v) if v.pts_us == 9000));
+    f.stop();
+}
+
 #[test]
 fn transient_status_loss_reconnects_while_udp_survives() {
     let f = Fixture::launch(Network::StatusLost, Box::new(CountingDecoder::default()));
@@ -487,7 +624,12 @@ fn malformed_catalog_returns_error_without_losing_worker() {
     for v in [json!([]), json!("x"), json!(17)] {
         h.send(ViewerCommand::Connect).unwrap();
         let (mut s, _) = l.accept().unwrap();
-        BufReader::new(&s).read_line(&mut String::new()).unwrap();
+        let mut requests = BufReader::new(s.try_clone().unwrap())
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap()["command"].clone());
+        assert_eq!(requests.next().unwrap(), "getStatus");
+        reply(&mut s, json!({"sessions":[]}));
+        assert_eq!(requests.next().unwrap(), "getCatalog");
         reply(&mut s, v);
         assert!(matches!(
             h.events.recv_timeout(Duration::from_secs(2)),

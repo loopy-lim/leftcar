@@ -29,7 +29,7 @@
     "@unikit-bridge/generated-react-native": "workspace:*",
     "@unikit-bridge/react-native": "^0.11.0",
     "@unikit-bridge/types": "^0.13.0",
-    "@unikit-bridge/ui": "0.5.0",
+    "@unikit-bridge/ui": "0.7.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "expo": "~57.0.15",
@@ -51,9 +51,10 @@
     "react-native-screens": "~4.26.0",
     "react-native-svg": "~15.16.0",
     "react-native-tcp-socket": "^6.4.2",
+    "react-strict-dom": "0.0.55",
     "tailwind-merge": "^3.0.0",
     "tailwindcss": "^4.3.3",
-    "uniwind": "^1.11.0"
+    "uniwind": "^1.14.1"
   },
   "devDependencies": {
     "@react-native/metro-config": "0.86.2",

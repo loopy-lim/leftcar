@@ -33,8 +33,8 @@ const assert = require('node:assert/strict');
         get_host_platform: 'macos', get_control_port: 7777, get_lan_ip: '192.168.0.42', list_input_requests: [],
       })) while (pendingCount(command)) settle(command, value);
     });
-    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(button => /Generate Pairing Code/.test(button.title) && !button.disabled));
-    await page.getByRole('button', { name: /Generate Pairing Code/ }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(button => button.textContent.trim() === 'Share my screen' && !button.disabled));
+    await page.getByRole('button', { name: 'Share my screen', exact: true }).click();
     const pairing = page.getByRole('dialog', { name: 'Generate Pairing Code', exact: true });
     await pairing.waitFor();
     await page.waitForFunction(() => pendingCount('begin_pairing') === 1);

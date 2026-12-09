@@ -2,8 +2,10 @@
 //! (0600)에 저장하며, 없으면 기본값으로 만든다. 읽지 못한 설정은
 //! 승인 토글을 끈 채 시작하되 원본을 보존하고 변경 저장을 거부한다.
 
+use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use viewer_desktop::ViewerUdpPorts;
 
 /// 실험 스위치(2026-09-17 인터랙티브 페이싱 계획의 A/B 노브). `None`은
 /// 미설정이고 shim의 기본 동작을 그대로 쓴다. 호스트가 시작 때 프로세스
@@ -55,8 +57,37 @@ pub struct HostSettings {
     /// 네이티브 표면(트레이 메뉴 등)의 UI 언어. 웹뷰의 `leftcar_lang` 설정과
     /// 같은 값이 되며, 없으면 한국어가 기본이다.
     pub language: HostLanguage,
+    pub view_diagnostics: bool,
+    pub view_scale: ViewScale,
+    pub view_udp_ports: ViewerUdpPorts,
     /// 실험 스위치 — 기본은 전부 미설정이다.
     pub experiment: ExperimentSettings,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ViewScale {
+    #[default]
+    Fit,
+    Native,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewSettings {
+    pub diagnostics_default: bool,
+    pub scale: ViewScale,
+    pub udp_ports: ViewerUdpPorts,
+}
+
+impl HostSettings {
+    pub fn view_settings(&self) -> ViewSettings {
+        ViewSettings {
+            diagnostics_default: self.view_diagnostics,
+            scale: self.view_scale,
+            udp_ports: self.view_udp_ports,
+        }
+    }
 }
 
 /// 호스트 UI 언어. 웹뷰의 `leftcar_lang`(localStorage)과 같은 "ko"/"en" 값을
@@ -133,6 +164,9 @@ fn read_settings(path: Option<&Path>) -> Result<HostSettings, String> {
             .get("wanAccess")
             .and_then(|v| v.as_bool())
             .unwrap_or(false),
+        view_diagnostics: parsed["viewDiagnostics"].as_bool().unwrap_or(false),
+        view_scale: ViewScale::deserialize(&parsed["viewScale"]).unwrap_or_default(),
+        view_udp_ports: ViewerUdpPorts::deserialize(&parsed["viewUdpPorts"]).unwrap_or_default(),
         experiment: parsed
             .get("experiment")
             .and_then(|v| v.as_object())
@@ -186,6 +220,9 @@ fn persist(path: &Path, settings: &HostSettings) -> Result<(), String> {
         "streamingBadge": settings.streaming_badge,
         "wanAccess": settings.wan_access,
         "language": settings.language.as_str(),
+        "viewDiagnostics": settings.view_diagnostics,
+        "viewScale": settings.view_scale,
+        "viewUdpPorts": settings.view_udp_ports,
         "experiment": {
             "maxEncodeInFlight": settings.experiment.max_encode_in_flight,
             "queueMaxAgeMs": settings.experiment.queue_max_age_ms,
@@ -356,13 +393,33 @@ impl SharedSettings {
         self.update_field(|s| s.experiment = experiment)
     }
 
+    pub fn set_view_settings(
+        &self,
+        diagnostics_default: Option<bool>,
+        scale: Option<ViewScale>,
+        udp_ports: Option<ViewerUdpPorts>,
+    ) -> Result<ViewSettings, String> {
+        self.update_field(|s| {
+            if let Some(enabled) = diagnostics_default {
+                s.view_diagnostics = enabled;
+            }
+            if let Some(scale) = scale {
+                s.view_scale = scale;
+            }
+            if let Some(udp_ports) = udp_ports {
+                s.view_udp_ports = udp_ports;
+            }
+            s.view_settings()
+        })
+    }
+
     pub fn language(&self) -> HostLanguage {
         self.get().language
     }
 
     /// 메모리 값을 바꾸고 디스크에 영속한다. 영속에 실패하면 오류를 반환하고
     /// 메모리 값은 바꾸지 않는다 — 호출자(UI)가 실패를 사용자에게 보여 준다.
-    fn update_field(&self, mutate: impl FnOnce(&mut HostSettings)) -> Result<(), String> {
+    fn update_field<T>(&self, mutate: impl FnOnce(&mut HostSettings) -> T) -> Result<T, String> {
         // 읽기→수정→영속→반영 전체를 잠금 하나에서 끝낸다. 잠금 사이에
         // 놓이면 두 세터가 같은 사본을 고쳐 나중 토글이 먼저 토글을 지워
         // 버린다(갱신 유실). 설정 변경은 드문 UI 동작이므로 파일 IO 동안
@@ -382,12 +439,12 @@ impl SharedSettings {
             })?;
         }
         let mut next = *settings;
-        mutate(&mut next);
+        let value = mutate(&mut next);
         if let Some(path) = &self.path {
             persist(path, &next)?;
         }
         *settings = next;
-        Ok(())
+        Ok(value)
     }
 
     pub fn set_privacy_curtain(&self, enabled: bool) -> Result<(), String> {
@@ -552,6 +609,34 @@ mod tests {
         assert!(reloaded.privacy_curtain);
         assert!(!reloaded.file_share, "independent fields must not leak");
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn view_defaults_and_partial_updates_survive_reload() {
+        let path = temp_path("view");
+        std::fs::write(&path, r#"{"fileShare":true}"#).unwrap();
+        let shared = SharedSettings::load_or_default(Some(path.clone()));
+        assert!(!shared.get().view_diagnostics);
+        assert_eq!(shared.get().view_scale, ViewScale::Fit);
+        assert_eq!(<[u16; 2]>::from(shared.get().view_udp_ports), [5001, 5016]);
+        let udp_ports = ViewerUdpPorts::try_from([6200, 6215]).unwrap();
+        shared
+            .set_view_settings(None, None, Some(udp_ports))
+            .unwrap();
+        shared.set_view_settings(Some(true), None, None).unwrap();
+        let snapshot = shared
+            .set_view_settings(None, Some(ViewScale::Native), None)
+            .unwrap();
+        assert_eq!(
+            serde_json::json!(snapshot),
+            serde_json::json!({"diagnosticsDefault":true,"scale":"native","udpPorts":[6200,6215]})
+        );
+        let reloaded = load_or_default(Some(&path));
+        assert!(reloaded.file_share && reloaded.view_diagnostics);
+        assert_eq!(reloaded.view_scale, ViewScale::Native);
+        assert_eq!(reloaded.view_udp_ports, udp_ports);
+        assert!(serde_json::from_str::<ViewScale>(r#""stretch""#).is_err());
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

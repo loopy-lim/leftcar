@@ -36,33 +36,21 @@ async function assertActionIconMatchesLabel(button) {
         const screenTitle = page.getByText(t.host.setupScreenStep, { exact: true });
         const inputTitle = page.getByText(t.host.inputPermBannerTitle, { exact: true });
         const createPairing = page.getByRole('button', { name: t.host.btnCreatePairing, exact: true }).first();
-        const viewerAvailable = colorScheme === 'light';
+        const recheckOnFocus = colorScheme === 'light';
+        const share = page.getByRole('button', { name: t.host.desktopShare, exact: true });
         // Pairing is offered as soon as the device list is known, before the host
         // status has answered, but it cannot run yet.
-        await page.waitForFunction(() => pendingCount('desktop_viewer_available') === 1);
-        await page.evaluate(available => settle('desktop_viewer_available', available), viewerAvailable);
         await page.waitForFunction(() => pendingCount('list_paired_device_state') > 0);
-        if (viewerAvailable) {
-          const share = page.getByRole('button', { name: t.host.desktopShare, exact: true });
-          await page.evaluate(() => settle('list_paired_device_state', 'status unavailable', true));
-          await share.waitFor();
-          assert.equal(await share.isDisabled(), true);
-        } else {
-          await page.evaluate(() => settle('list_paired_device_state', { revision: 0, devices: [] }));
-          await createPairing.waitFor();
-          assert.equal(await createPairing.isDisabled(), true);
-        }
+        await page.evaluate(() => settle('list_paired_device_state', 'status unavailable', true));
+        await share.waitFor();
+        assert.equal(await share.isDisabled(), true);
         await settleMacStatus(page);
-        assert.equal(await createPairing.count(), viewerAvailable ? 0 : 1);
-        if (!viewerAvailable) assert.equal(await createPairing.isEnabled(), true);
+        assert.equal(await createPairing.count(), 0);
         // First run: neither macOS permission is asked for while no viewer is paired.
         assert.equal(await screenTitle.count(), 0);
         assert.equal(await inputTitle.count(), 0);
         assert.equal(await page.evaluate(() => pendingCount('begin_pairing')), 0);
-        const entry = viewerAvailable
-          ? page.getByRole('button', { name: t.host.desktopShare, exact: true })
-          : createPairing;
-        await entry.click();
+        await share.click();
         const createDialog = page.getByRole('dialog', { name: t.host.pairingModalTitle, exact: true });
         await createDialog.waitFor();
         await page.waitForFunction(() => pendingCount('begin_pairing') === 1);
@@ -84,14 +72,14 @@ async function assertActionIconMatchesLabel(button) {
         await screenTitle.waitFor();
         assert.equal(await page.getByText(t.host.setupScreenStep, { exact: true }).count(), 1);
         assert.equal(await inputTitle.count(), 0);
-        assert.equal(await entry.count(), 0);
+        assert.equal(await share.count(), 0);
         assert.equal(await page.getByRole('heading', { name: t.host.idleConnectedTitle }).count(), 0);
         await page.getByRole('button', { name: t.host.btnManageDevices, exact: true }).click();
         await devicesDialog.getByRole('button', { name: t.host.btnCreatePairing, exact: true }).waitFor();
         await page.keyboard.press('Escape');
         await devicesDialog.waitFor({ state: 'detached' });
         const screenAction = page.getByRole('button', { name: t.host.openScreenCaptureSettings, exact: true });
-        if (language === 'ko' && !viewerAvailable) await page.screenshot({ path: `${uiTestDir}/host-screen-permission-wide.png` });
+        if (language === 'ko' && !recheckOnFocus) await page.screenshot({ path: `${uiTestDir}/host-screen-permission-wide.png` });
         await page.setViewportSize({ width: 360, height: 490 });
         const narrowTitle = await screenTitle.boundingBox();
         const narrowAction = await screenAction.boundingBox();
@@ -127,7 +115,7 @@ async function assertActionIconMatchesLabel(button) {
         const inputBounds = await inputAction.boundingBox();
         await assertActionIconMatchesLabel(inputAction);
         assert.ok(inputBounds.x >= 0 && inputBounds.x + inputBounds.width <= 360);
-        if (language === 'ko' && !viewerAvailable) {
+        if (language === 'ko' && !recheckOnFocus) {
           await page.screenshot({ path: `${uiTestDir}/host-input-permission.png` });
           await page.setViewportSize({ width: 780, height: 540 });
           await page.screenshot({ path: `${uiTestDir}/host-input-permission-wide.png` });
@@ -136,7 +124,7 @@ async function assertActionIconMatchesLabel(button) {
         await inputAction.focus();
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => pendingCount('get_input_permission') > 0);
-        if (viewerAvailable) {
+        if (recheckOnFocus) {
           await page.evaluate(() => {
             window.dispatchEvent(new Event('focus'));
             const newest = pendingCount('get_input_permission') - 1;
@@ -180,6 +168,33 @@ async function assertActionIconMatchesLabel(button) {
         await settings.click();
         const dialog = page.getByRole('dialog', { name: t.host.settingsTitle, exact: true });
         await dialog.waitFor();
+        const view = { diagnosticsDefault: false, scale: 'fit', udpPorts: [5001, 5016] };
+        await page.waitForFunction(() => pendingCount('get_view_settings') === 1);
+        await page.evaluate(v => settle('get_view_settings', v), view);
+        const first = dialog.getByRole('spinbutton', { name: t.host.viewUdpFirst, exact: true });
+        const last = dialog.getByRole('spinbutton', { name: t.host.viewUdpLast, exact: true });
+        const save = dialog.getByRole('button', { name: t.host.viewUdpSave, exact: true });
+        await first.fill('6000');
+        await last.fill('6064');
+        await dialog.getByText(t.host.viewUdpInvalid, { exact: true }).waitFor();
+        assert.ok(await save.isDisabled());
+        await last.fill('6063');
+        await save.click();
+        await page.waitForFunction(() => pendingCount('set_view_settings') === 1);
+        await page.evaluate(v => settle('set_view_settings', { ...v, udpPorts: [6000, 6063] }), view);
+        await dialog.getByText(t.host.viewUdpCurrent.replace('{range}', '6000–6063'), { exact: true }).waitFor();
+        assert.ok(await save.isDisabled());
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await page.waitForFunction(() => pendingCount('get_view_settings') === 1);
+        const viewing = dialog.getByRole('region', { name: t.host.viewSection, exact: true });
+        await viewing.getByText(t.host.checkingSettings, { exact: true }).waitFor();
+        await page.evaluate(() => settle('get_view_settings', 'settings unavailable', true));
+        await dialog.getByRole('alert').filter({ hasText: 'settings unavailable' }).waitFor();
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await page.waitForFunction(() => pendingCount('get_view_settings') === 1);
+        await page.evaluate(v => settle('get_view_settings', { ...v, udpPorts: [6500, 6500] }), view);
+        await dialog.getByText(t.host.viewUdpCurrent.replace('{range}', '6500'), { exact: true }).waitFor();
+        assert.equal(await first.inputValue(), '6500');
         const switchNode = dialog.getByRole('switch', { name: t.host.privacyCurtainLabel, exact: true });
         assert.equal(await switchNode.isDisabled(), true);
         await page.evaluate(() => settle('get_privacy_settings', 'status unavailable', true));
@@ -231,7 +246,11 @@ async function assertActionIconMatchesLabel(button) {
       await page.goto(`file://${process.env.UI_TEST_DIR || '/tmp/leftcar-task4-ui'}/index.html?dashboard&lang=en`);
       await page.waitForFunction(() => pendingCount('get_status') === 1 && pendingCount('list_paired_device_state') === 1);
       const createCode = page.getByRole('button', { name: t.host.btnCreatePairing });
-      await page.getByRole('heading', { name: t.host.checkingHost }).waitFor();
+      const headerStatus = page.getByRole('banner').getByRole('status');
+      await headerStatus.getByText(t.host.statusChecking, { exact: true }).waitFor();
+      for (const name of [t.host.desktopShare, t.host.desktopConnect]) {
+        await page.getByRole('button', { name, exact: true }).waitFor();
+      }
       assert.equal(await createCode.count(), 0);
       await page.evaluate(() => {
         for (const [command, value] of Object.entries({
@@ -240,11 +259,10 @@ async function assertActionIconMatchesLabel(button) {
           list_paired_device_state: { revision: 1, devices: [{ device_id: 'test', connected: true }] },
         })) settle(command, value);
       });
-      await page.getByRole('heading', { name: t.host.idleConnectedTitle }).waitFor();
-      // A paired or connected viewer can still add another device; that is a secondary action now.
-      const connectedStatus = page.getByRole('status').filter({ hasText: t.host.statusViewerConnected });
+      const connectedStatus = headerStatus.getByText(t.host.statusViewerConnected, { exact: true });
+      await connectedStatus.waitFor();
       assert.equal(await connectedStatus.count(), 1);
-      assert.equal(await createCode.count(), 1);
+      assert.equal(await createCode.count(), 0);
       const manage = page.getByRole('button', { name: t.host.btnManageDevices, exact: true });
       await manage.click();
       const manageDialog = page.getByRole('dialog', { name: t.host.btnManageDevices, exact: true });
@@ -265,7 +283,7 @@ async function assertActionIconMatchesLabel(button) {
         requestAnimationFrame(() => requestAnimationFrame(resolve));
       }));
       assert.equal(await connectedStatus.count(), 1);
-      assert.equal(await createCode.count(), 1);
+      assert.equal(await createCode.count(), 0);
       await page.keyboard.press('Control+r');
       await page.waitForFunction(() => pendingCount('list_paired_device_state') >= 1);
       await page.evaluate(() => {
@@ -273,9 +291,9 @@ async function assertActionIconMatchesLabel(button) {
           settle('list_paired_device_state', { revision: 1, devices: [{ device_id: 'test', connected: false }] });
         }
       });
-      await page.getByRole('heading', { name: t.host.idlePairedTitle }).waitFor();
+      await headerStatus.getByText(t.host.statusIdle, { exact: true }).waitFor();
       assert.equal(await connectedStatus.count(), 0);
-      assert.equal(await createCode.count(), 1);
+      assert.equal(await createCode.count(), 0);
       assert.ok(app.windows[0].minWidth <= 360 && app.windows[0].minHeight <= 360);
       await page.setViewportSize({ width: 360, height: 360 });
       assert.equal(await page.evaluate(() => document.querySelector('header').scrollWidth > innerWidth), false);

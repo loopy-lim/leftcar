@@ -138,7 +138,7 @@ fn desktop_aus(data: &[u8], hevc: bool) -> Vec<Vec<u8>> {
         current.extend_from_slice(nal.bytes);
         has_slice |= slice;
     }
-    if !current.is_empty() {
+    if has_slice {
         aus.push(current);
     }
     aus
@@ -157,6 +157,42 @@ fn frames_multislice_pictures_and_associates_prefixes_with_next_picture() {
         ],
     ];
     assert_eq!(desktop_aus(&stream.concat(), false), stream);
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+#[test]
+fn sei_before_each_idr_stays_with_its_picture_without_a_phantom_eof_frame() {
+    let aud = [0, 0, 0, 1, 9, 0x10];
+    let headers = [
+        0, 0, 0, 1, 0x67, 0x64, 0x10, 0xa, 0xac, 0xb9, 0x2d, 0x80, 0x88, 0, 0, 3, 0, 8, 0, 0, 3, 1,
+        0xe0, 0x20, 0, 0, 0, 1, 0x68, 0xee, 4, 0xcb, 0x22, 0xc0,
+    ];
+    let sei = [&[0, 0, 0, 1, 6, 5, 16][..], &[0x76; 16], &[0x80]].concat();
+    let idr = [
+        0, 0, 0, 1, 0x65, 0x88, 0x84, 0x3f, 0xfe, 0xf1, 0xdc, 0xf0, 0x29, 0x9a, 0xe5, 0xc6, 0x80,
+        0xcf, 0xad, 0xbf,
+    ];
+    let picture = [aud.as_slice(), &headers, &sei, &idr].concat();
+    let stream = [picture.as_slice(), &picture, &aud].concat();
+    let aus = desktop_aus(&stream, false);
+    assert_eq!(aus, [picture.clone(), picture]);
+    let mut decoder = match viewer_decoder::OpenH264Decoder::open() {
+        Ok(d) => d,
+        Err(viewer_decoder::DesktopDecodeError::LibraryUnavailable(_))
+            if std::env::var_os("LEFTCAR_OPENH264_PATH").is_none() =>
+        {
+            return
+        }
+        Err(e) => panic!("{e}"),
+    };
+    for (i, au) in aus.iter().enumerate() {
+        let frames = decoder.decode(au, i as i64).unwrap();
+        assert_eq!(frames.len(), 1);
+        assert_eq!(
+            (frames[0].pts_us, frames[0].width, frames[0].height),
+            (i as i64, 32, 32)
+        );
+    }
 }
 
 /// Baseline SPS/PPS + one IDR slice for 64x64. Fields are valid baseline
@@ -230,6 +266,7 @@ fn run(data: &[u8]) {
     }
     println!("AUS {}", aus.len());
 
+    // The harness owns the surfaceless codec and its configuration for all feeds on this thread.
     unsafe {
         let mut decoder =
             match viewer_decoder::AndroidDecoder::new_h264(&config.0, &config.1, 64, 64, 0, 60) {
@@ -299,6 +336,7 @@ fn multi_decode(path: &str, count: usize) {
             std::process::exit(1);
         }
     };
+    // Each surfaceless codec has a distinct native handle, exclusively used on this thread.
     unsafe {
         let mut decoders = Vec::new();
         for i in 0..count {

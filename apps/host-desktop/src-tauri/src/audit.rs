@@ -218,6 +218,10 @@ fn sanitized_fields(
             );
             copy_capped(source, &mut safe, "error");
         }
+        "input_released" => {
+            copy_u32(source, &mut safe, "session");
+            copy_device(source, &mut safe);
+        }
         "input_reassigned" => {
             copy_session_list(source, &mut safe);
             copy_u32(source, &mut safe, "to");
@@ -443,6 +447,27 @@ mod tests {
             assert_eq!(mode & 0o777, 0o600);
         }
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn input_release_persists_session_and_pseudonymous_device() {
+        let path = temp_path("input-release");
+        SessionAudit::new(Some(path.clone())).log(
+            "input_released",
+            serde_json::json!({
+                "session": 23, "device": "viewer-id", "extra": "discard"
+            }),
+        );
+        assert!(path.is_file(), "input_released was dropped");
+        let records = read_records(&path);
+        assert_eq!(records.len(), 1);
+        let record = &records[0];
+        assert_eq!(record["event"], "input_released");
+        assert_eq!(record["session"], 23);
+        assert!(record["device"].as_str().unwrap().starts_with("dev:"));
+        assert!(!record.to_string().contains("viewer-id"));
+        assert!(record.get("extra").is_none());
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

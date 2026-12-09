@@ -16,6 +16,7 @@ fn unavailable(error: impl std::fmt::Display) -> Error {
 fn library(paths: &[&Path]) -> Result<Library> {
     let mut errors = Vec::new();
     for path in paths {
+        // These paths select native CUDA/CUVID drivers, including their load-time initializers.
         match unsafe { Library::new(path) } {
             Ok(lib) => return Ok(lib),
             Err(e) => errors.push(format!("{}: {e}", path.display())),
@@ -54,8 +55,7 @@ impl ffi::Driver {
                     unmap: symbol!(cuvid, "cuvidUnmapVideoFrame64"),
                     copy: symbol!(cuda, "cuMemcpyDtoH_v2"),
                 },
-                _cuda: cuda,
-                _cuvid: cuvid,
+                libraries: Some((cuda, cuvid)),
             })
         }
     }
@@ -81,6 +81,7 @@ struct RestoreContext {
 impl RestoreContext {
     fn restore(&mut self) -> Result<()> {
         if let Some(previous) = self.previous {
+            // previous is the caller's CUcontext (possibly null) captured on this thread before binding.
             check_context(unsafe { (self.set)(previous) })?;
             self.previous = None;
         }
@@ -265,6 +266,7 @@ impl NvdecDecoder {
         self.codec = None;
         self.callbacks.borrow_mut().unmap().map_err(failed)?;
         if !self.parser.is_null() {
+            // All synchronous parse callbacks have returned and the decoder's context is current.
             check(unsafe { (self.driver.parser_destroy)(self.parser) }).map_err(failed)?;
             self.parser = ptr::null_mut();
         }
@@ -277,9 +279,13 @@ impl NvdecDecoder {
 
 impl Drop for NvdecDecoder {
     fn drop(&mut self) {
-        if self.flush().is_err() {
-            let _ = self.flush();
+        if self.flush().is_err() && self.flush().is_err() {
+            // CUVID may still hold mapped surfaces or call through parser userdata; keep its context, libraries and callback allocation alive.
+            std::mem::forget(self.driver.libraries.take());
+            std::mem::forget(Rc::clone(&self.callbacks));
+            return;
         }
+        // Both parser and decoder have been released from this owned context.
         let destroy = || unsafe { (self.driver.destroy)(self.ctx) };
         if destroy() != 0 {
             destroy();
@@ -343,6 +349,7 @@ impl Callbacks {
     fn clear_decoder(&mut self) -> Result<()> {
         self.unmap()?;
         if !self.decoder.is_null() {
+            // No surface remains mapped and this handle belongs to the current context.
             check(unsafe { (self.fns.destroy)(self.decoder) })?;
             self.decoder = ptr::null_mut();
         }
@@ -412,6 +419,7 @@ impl Callbacks {
 
     fn unmap(&mut self) -> Result<()> {
         if let Some(device) = self.mapped {
+            // The stored device pointer came from mapping this decoder and is cleared only on success.
             check(unsafe { (self.fns.unmap)(self.decoder, device) })?;
             self.mapped = None;
         }
@@ -641,6 +649,33 @@ mod tests {
         decoder.callbacks.borrow_mut().fns.unmap = retry;
         drop(decoder);
         assert_eq!(ATTEMPTS.get(), 2);
+    }
+
+    #[test]
+    fn drop_after_two_failed_releases_leaks_instead_of_destroying_context() {
+        thread_local! {
+            static UNMAPS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+            static DESTROYS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+        }
+        extern "C" fn reject(_: Handle, _: u64) -> i32 {
+            UNMAPS.set(UNMAPS.get() + 1);
+            91
+        }
+        extern "C" fn destroy(_: Handle) -> i32 {
+            DESTROYS.set(DESTROYS.get() + 1);
+            0
+        }
+        let Some((_gpu, mut decoder)) = hardware() else {
+            return;
+        };
+        decoder.decode(&HEVC[..HEVC_AUS[0]], 1).unwrap();
+        let callbacks = Rc::downgrade(&decoder.callbacks);
+        decoder.callbacks.borrow_mut().mapped = Some(42);
+        decoder.callbacks.borrow_mut().fns.unmap = reject;
+        decoder.driver.destroy = destroy;
+        drop(decoder);
+        assert_eq!((UNMAPS.get(), DESTROYS.get()), (2, 0));
+        assert_eq!(callbacks.upgrade().unwrap().borrow().mapped, Some(42));
     }
 
     #[test]

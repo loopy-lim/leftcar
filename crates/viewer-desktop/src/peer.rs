@@ -83,6 +83,23 @@ impl Drop for Link {
     }
 }
 
+pub(crate) fn viewer_socket(ports: std::ops::RangeInclusive<u16>) -> io::Result<UdpSocket> {
+    for port in ports.clone() {
+        match UdpSocket::bind(SocketAddr::from(([0, 0, 0, 0], port))) {
+            Err(e) if e.kind() == io::ErrorKind::AddrInUse => continue,
+            result => return result,
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::AddrInUse,
+        format!(
+            "no available viewer UDP port in {}..={}",
+            ports.start(),
+            ports.end()
+        ),
+    ))
+}
+
 type Handoff = (Link, VecDeque<Vec<u8>>);
 pub(crate) struct Prepared {
     pub port: u16,
@@ -90,8 +107,7 @@ pub(crate) struct Prepared {
     worker: Option<thread::JoinHandle<io::Result<Handoff>>>,
 }
 impl Prepared {
-    pub fn bind(host: IpAddr, key: [u8; 32]) -> io::Result<Self> {
-        let socket = UdpSocket::bind("0.0.0.0:0")?;
+    pub fn bind(host: IpAddr, key: [u8; 32], socket: UdpSocket) -> io::Result<Self> {
         socket.set_read_timeout(Some(Duration::from_millis(2)))?;
         let port = socket.local_addr()?.port();
         let stop = Arc::new(AtomicBool::new(false));
@@ -154,5 +170,21 @@ impl Drop for Prepared {
         if let Some(t) = self.worker.take() {
             let _ = t.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn occupied_udp_port_advances_or_reports_the_exhausted_range() {
+        let occupied = UdpSocket::bind("0.0.0.0:0").unwrap();
+        let port = occupied.local_addr().unwrap().port();
+        let error = viewer_socket(port..=port).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AddrInUse);
+        assert!(error.to_string().contains(&format!("{port}..={port}")));
+        let socket = viewer_socket(port..=u16::MAX).unwrap();
+        assert!(socket.local_addr().unwrap().port() > port);
     }
 }

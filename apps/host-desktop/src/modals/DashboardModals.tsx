@@ -11,10 +11,12 @@ import type { SessionRow } from "../sessionTypes";
 import Modal from "../Modal";
 import PairingPanel from "../PairingPanel";
 import { ExperimentsSection } from "../ExperimentsSection";
+import { ViewSettingsSection } from "../ViewSettingsSection";
 import FileShareCard from "../components/FileShareCard";
 import ExtendedDisplayCard from "../components/ExtendedDisplayCard";
 
 export interface HostSettingsModalProps {
+  onToggleLanguage: () => void;
   onClose: () => void;
   platform?: HostSnapshotView["platform"];
   t: TranslationSchema;
@@ -104,6 +106,7 @@ export function HostSettingsModal(props: HostSettingsModalProps) {
         onClose={onClose}
       >
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+          <ViewSettingsSection t={t} onToggleLanguage={props.onToggleLanguage} />
           <section className="space-y-2" aria-label={t.host.privacySection}>
             <h3 className="text-caption text-muted-foreground font-semibold">
               {t.host.privacySection}
@@ -320,6 +323,7 @@ export function StopStreamModal({
 }
 
 export interface DashboardModalsProps {
+  onToggleLanguage: () => void;
   pairingMode: PairingMode | null;
   showHelpModal: boolean;
   showSettingsModal: boolean;
@@ -376,6 +380,7 @@ export function DashboardModals(props: DashboardModalsProps) {
       )}
       {props.showSettingsModal && (
         <HostSettingsModal
+          onToggleLanguage={props.onToggleLanguage}
           onClose={props.onCloseSettings}
           platform={props.platform}
           t={props.t}

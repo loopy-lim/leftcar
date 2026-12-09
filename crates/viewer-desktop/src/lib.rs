@@ -12,7 +12,7 @@ mod openh264;
 mod store;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
-pub use store::EnginePorts;
+pub use store::{EnginePorts, ViewerUdpPorts};
 use viewer_app_core::pairing::CancelToken;
 pub use viewer_app_core::{control::records::CatalogView, pairing::HostEndpoint as HostTarget};
 pub use viewer_decoder::VideoCodec;
@@ -69,7 +69,13 @@ pub enum ViewerCommand {
         height: u32,
         fps: u32,
     },
+    Reconfigure {
+        width: u32,
+        height: u32,
+        fps: u32,
+    },
     RequestControl,
+    ReleaseControl,
     FramePresented,
     SendInput(InputEvent),
     StopStream,
@@ -112,7 +118,17 @@ pub enum PairingState {
 pub enum ViewerEvent {
     Pairing(PairingState),
     Catalog(Box<CatalogView>),
+    RecoveryPending {
+        host: HostTarget,
+        detail: Option<String>,
+    },
     StreamStarted {
+        session: u32,
+        width: u32,
+        height: u32,
+        fps: u32,
+    },
+    Reconfigured {
         session: u32,
         width: u32,
         height: u32,
@@ -124,6 +140,9 @@ pub enum ViewerEvent {
     Stats(StreamStats),
     InputStatus {
         enabled: bool,
+    },
+    InputDropped {
+        count: u32,
     },
     Terminated {
         reason: String,
@@ -217,6 +236,7 @@ pub struct StreamStats {
     pub frame_gaps: u32,
     pub incomplete_aus: u32,
     pub decoder_drops: u32,
+    pub reliable_input_drops: u32,
     pub feedback_sent: u64,
     pub naks_sent: u64,
     pub rtt_ms: Option<u64>,

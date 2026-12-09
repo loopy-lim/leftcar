@@ -7,11 +7,13 @@
 
 #![allow(non_camel_case_types)]
 
+#[cfg(unix)]
 mod android;
 mod annex_b;
 #[cfg(not(target_os = "android"))]
 mod desktop;
 
+#[cfg(unix)]
 pub use android::*;
 pub use annex_b::*;
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
@@ -63,6 +65,7 @@ mod tests {
         assert_eq!(pps[4], 0x68);
     }
 
+    #[cfg(unix)]
     #[test]
     fn decoder_max_frame_size_prefers_explicit_source_bound() {
         assert_eq!(
@@ -71,11 +74,13 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn decoder_max_frame_size_without_bound_is_none() {
         assert_eq!(decoder_max_frame_size(None, 2560, 1440), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn decoder_max_frame_size_covers_active_when_bound_is_smaller() {
         // A malformed bound below the active frame must never clip the

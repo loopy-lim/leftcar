@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
 import { compileUiStyles } from "./styles.mjs";
 const outdir = process.env.UI_TEST_DIR ?? "/tmp/leftcar-task4-ui";
 await mkdir(outdir, { recursive: true });
@@ -54,6 +55,12 @@ const extensionViewer = await Bun.build({ entrypoints: [`${import.meta.dir}/exte
 if (!extensionViewer.success) throw new Error(extensionViewer.logs.join("\n"));
 await writeFile(`${outdir}/extension-viewer.html`, '<!doctype html><meta charset="utf-8"><div id="root"></div><script src="extension-viewer.js"></script>');
 if (process.argv.includes("--extended-display")) process.exit(0);
+const desktopHost = resolve(import.meta.dir, "../../apps/host-desktop");
+const desktopBuild = spawnSync("bun", ["run", "build", "--outDir", resolve(outdir, "desktop-host"), "--emptyOutDir"], {
+  cwd: desktopHost,
+  stdio: "inherit",
+});
+if (desktopBuild.error || desktopBuild.status !== 0) throw new Error(`Desktop viewer fixture build failed (${desktopBuild.status})`);
 await writeFile(
   `${outdir}/index.html`,
   '<!doctype html><html><head><meta charset="utf-8"><title>Isolated UI regression</title></head><body><div id="root"></div><script src="entry.js"></script></body></html>',

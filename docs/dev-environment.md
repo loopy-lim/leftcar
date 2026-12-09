@@ -82,16 +82,19 @@ adb logcat -d -s Leftcar   # 스트리밍 세션 로그 덤프
   `NV_ENC_LOCK_BITSTREAM.hwEncodeStatus`는 성공 인코딩에서도 비-NVENCSTATUS
   내부값(2)을 담으므로 신뢰하지 않는다. NVENC H.264 최소 해상도는 이 드라이버
   기준 145x49(caps WIDTH_MIN/HEIGHT_MIN 실측)다.
-- 루트 워크스페이스 `cargo build`/`cargo test --workspace`는 리눅스 호스트에서
-  viewer-decoder의 `stream_receiver`/`decode_harness` 바이너리 링크가 Android NDK 심볼
-  (AMediaCodec_*)을 요구해 실패한다 — 기존 구조로, Host crate는 별도 매니페스트로
-  빌드한다(`cargo test --manifest-path apps/host-desktop/src-tauri/Cargo.toml --locked`).
+- 루트는 `cargo test --workspace --locked`, Tauri Host는 별도 매니페스트로 `cargo test --manifest-path apps/host-desktop/src-tauri/Cargo.toml --locked`를 실행한다. 같은 `CARGO_TARGET_DIR`를 공유하면 두 워크스페이스의 `android-viewer` 빌드가 충돌해 `VideoCodec` 타입 불일치가 날 수 있다. 반복 검증에는 서로 다른 target 디렉터리를 권장한다.
 - Wayland(tao 0.35) 제약: 숨은 창에 `set_ignore_cursor_events(true)`를 보내면
   tao event_loop의 `window().unwrap()`이 패닉한다. 인디케이터 배지는 리눅스에서 이
   요청을 건너뛴다(lib.rs create_indicator_window 주석). 배지는 클릭을 받는 대신
   항상 위 특성은 컴포지터가 무시할 수 있다.
 - Hyprland 0.56의 `hyprctl dispatch`는 Lua 파서를 거치므로 구형 공백 인자 문법이
   실패한다. 스크립트는 IPC 소켓에 Lua 인자 형식(`dispatch name("arg")`)으로 보낸다.
+
+### 내장 뷰어의 창과 모니터
+
+Linux 스트림 창은 같은 Tauri 창 안에서 GTK GLArea가 영상을 그리고 WebKit은 그림 밖의 컨트롤 바만 그린다. 배포 기본값 `WEBKIT_DISABLE_DMABUF_RENDERER=1`에서는 투명 웹뷰 오버레이가 깨져 위·아래 분할 배치를 쓴다. 스트림은 창의 디바이스 픽셀 크기와 원본 해상도 중 작은 범위에 맞춰 비율을 유지한다. 프레임률은 모니터 주사율과 `min(maxFps, 90)`을 넘지 않는다(기본 `maxFps=60`).
+
+Wayland에서는 창 크기와 바 설정은 복원해도 절대 위치는 복원하지 않는다. 항상 위 요청은 컴포지터에서 효과가 없을 수 있다. 이 브랜치의 Host는 XRGB8888만 제공하는 sway 출력에서 영상을 캡처하지 못한다. macOS·Windows는 허브만 구현됐고 스트림 창에는 플랫폼별 네이티브 영상 뷰가 필요하다.
 
 ## 호스트 CLI: leftcar-cli (2026-11-12)
 

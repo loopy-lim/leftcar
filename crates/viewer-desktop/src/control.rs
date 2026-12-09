@@ -3,7 +3,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
-    net::SocketAddr,
+    net::{SocketAddr, UdpSocket},
     time::{Duration, Instant},
 };
 use viewer_app_core::{
@@ -16,6 +16,8 @@ use viewer_app_core::{
     session::{ControlSession, HandleUnauthorizedContext},
 };
 
+const RECONNECT_DEADLINE: Duration = Duration::from_secs(2);
+
 #[derive(serde::Serialize, Deserialize, PartialEq, Eq, Copy, Clone)]
 #[serde(rename_all = "camelCase")]
 struct OwnedSession {
@@ -27,8 +29,11 @@ struct Engine {
     options: EngineOptions,
     control: Arc<ControlSession>,
     catalog: Option<CatalogView>,
+    recovery_pending: Option<HostTarget>,
     live: Option<(OwnedSession, MediaThread)>,
-    unfinished_start: Option<SocketAddr>,
+    quality_state: String,
+    unfinished_start: Option<(Option<u32>, SocketAddr)>,
+    socket_lease: Option<UdpSocket>,
     events: Events,
     last_poll: Instant,
     inputs: Inputs,
@@ -79,8 +84,11 @@ pub(super) fn run(
         options,
         control,
         catalog: None,
+        recovery_pending: None,
         live: None,
+        quality_state: String::new(),
         unfinished_start: None,
+        socket_lease: None,
         events,
         last_poll: Instant::now(),
         inputs,
@@ -202,6 +210,25 @@ impl Engine {
                 self.catalog = None;
                 let t = &self.options.target;
                 self.control.connect_host(&t.host, t.port, None, None)?;
+                if let Err(error) = self.recover_sessions() {
+                    if matches!(error, EngineError::Unauthorized) {
+                        return Err(error);
+                    }
+                    self.recovery_pending = Some(t.clone());
+                    let _ = self.events.send(ViewerEvent::RecoveryPending {
+                        host: t.clone(),
+                        detail: Some(error.to_string()),
+                    });
+                    if self.control.control_client().is_none() {
+                        self.control.connect_host(&t.host, t.port, None, None)?;
+                    }
+                } else if self.recovery_pending.as_ref() == Some(t) {
+                    self.recovery_pending = None;
+                    let _ = self.events.send(ViewerEvent::RecoveryPending {
+                        host: t.clone(),
+                        detail: None,
+                    });
+                }
                 let catalog = parse_catalog(self.request("getCatalog", None)?)?;
                 self.catalog = Some(catalog.clone());
                 let _ = self.events.send(ViewerEvent::Catalog(Box::new(catalog)));
@@ -212,14 +239,22 @@ impl Engine {
                 height,
                 fps,
             } => self.start(source, width, height, fps)?,
-            ViewerCommand::RequestControl => {
+            ViewerCommand::Reconfigure { width, height, fps } => {
+                self.reconfigure(width, height, fps)?
+            }
+            ViewerCommand::RequestControl | ViewerCommand::ReleaseControl => {
                 let id = self
                     .live
                     .as_ref()
                     .ok_or_else(|| state("no active stream"))?
                     .0
                     .session;
-                self.request("requestInputEnable", Some(&json!({"session":id})))?;
+                let name = if matches!(cmd, ViewerCommand::ReleaseControl) {
+                    "releaseInput"
+                } else {
+                    "requestInputEnable"
+                };
+                self.request(name, Some(&json!({"session":id})))?;
                 self.poll_input(id)?;
             }
             ViewerCommand::FramePresented | ViewerCommand::SendInput(_) => unreachable!(),
@@ -242,6 +277,7 @@ impl Engine {
     fn disconnect(&mut self) {
         self.control.disconnect_host(None);
         self.unfinished_start = None;
+        self.socket_lease = None;
         self.catalog = None;
     }
     fn idle(&self) -> Result<(), EngineError> {
@@ -258,6 +294,47 @@ impl Engine {
             .events
             .send(ViewerEvent::Pairing(PairingState::Paired(t)));
         Ok(())
+    }
+    fn reconfigure(&mut self, width: u32, height: u32, fps: u32) -> Result<(), EngineError> {
+        let Some((owned, _)) = &self.live else {
+            return Ok(());
+        };
+        let session = owned.session;
+        let valid_shape = |w: u32, h: u32, f: u32| {
+            [w, h]
+                .into_iter()
+                .all(|d| (2..=8192).contains(&d) && d.is_multiple_of(2))
+                && (1..=90).contains(&f)
+        };
+        if !valid_shape(width, height, fps) {
+            return Err(state(
+                "invalid stream shape: expected even dimensions in 2..=8192 and fps in 1..=90",
+            ));
+        }
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Reconfigured {
+            session: u32,
+            width: u32,
+            height: u32,
+            fps: u32,
+            quality_state: String,
+        }
+        let args = json!({"session":session,"width":width,"height":height,"fps":fps,"qualityState":self.quality_state});
+        let reply: Reconfigured =
+            serde_json::from_value(self.request("reconfigureStream", Some(&args))?)?;
+        if reply.session != session || !valid_shape(reply.width, reply.height, reply.fps) {
+            return Err(state("invalid reconfigureStream response"));
+        }
+        self.quality_state = reply.quality_state;
+        self.events
+            .send(ViewerEvent::Reconfigured {
+                session,
+                width: reply.width,
+                height: reply.height,
+                fps: reply.fps,
+            })
+            .map_err(|_| state("viewer closed"))
     }
     fn start(
         &mut self,
@@ -290,7 +367,8 @@ impl Engine {
             .ok_or_else(|| state("control peer address unavailable"))?;
         let mut key = [0; 32];
         self.ports.core.random.fill(&mut key);
-        let prepared = Prepared::bind(remote.ip(), key)?;
+        let socket = crate::peer::viewer_socket(self.ports.udp_ports.range())?;
+        let prepared = Prepared::bind(remote.ip(), key, socket.try_clone()?)?;
         let port = prepared.port;
         let route = std::net::UdpSocket::bind("0.0.0.0:0")?;
         route.connect(remote)?;
@@ -318,6 +396,8 @@ impl Engine {
             width: Option<u32>,
             height: Option<u32>,
             fps: Option<u32>,
+            #[serde(rename = "qualityState")]
+            quality_state: Option<String>,
         }
         let mut started_id = None;
         let response = self.request("startStream", Some(&args));
@@ -339,7 +419,7 @@ impl Engine {
                 self.ports
                     .core
                     .store
-                    .set(&self.active_key(), serde_json::to_string(&owned)?)?;
+                    .set(&self.session_key(owned), serde_json::to_string(&owned)?)?;
             }
             let reply: Started = serde_json::from_value(started)?;
             let id = reply.session;
@@ -349,6 +429,7 @@ impl Engine {
                 .peer()
                 .ok_or_else(|| state("host did not prove UDP reachability"))?;
             let fps = reply.fps.unwrap_or(fps);
+            self.quality_state = reply.quality_state.unwrap_or_else(|| "native".into());
             self.inputs.activate();
             self.events
                 .send(ViewerEvent::StreamStarted {
@@ -388,17 +469,25 @@ impl Engine {
                         None => Ok(()),
                     });
                 if let Err(cleanup) = cleanup {
-                    if started_id.is_none() {
-                        self.unfinished_start = Some(viewer);
-                    }
+                    self.unfinished_start = Some((started_id, viewer));
+                    self.socket_lease = Some(socket);
                     return Err(state(&format!("{err}; start cleanup failed: {cleanup}")));
                 }
             }
+        } else {
+            self.socket_lease = Some(socket);
         }
         result
     }
     fn stop_owned_once(&self, id: Option<u32>, viewer: SocketAddr) -> Result<(), EngineError> {
-        let status = self.status_request()?;
+        self.stop_if_owned(self.status_request()?, id, viewer)
+    }
+    fn stop_if_owned(
+        &self,
+        status: Value,
+        id: Option<u32>,
+        viewer: SocketAddr,
+    ) -> Result<(), EngineError> {
         let sessions = status["sessions"]
             .as_array()
             .ok_or_else(|| state("invalid session list"))?;
@@ -440,19 +529,11 @@ impl Engine {
             self.options.target.host, self.options.target.port
         )
     }
+    fn session_key(&self, owned: OwnedSession) -> String {
+        format!("{}:{}", self.active_key(), owned.viewer_addr)
+    }
     fn forget(&self, owned: OwnedSession) -> Result<(), EngineError> {
-        let key = self.active_key();
-        if self
-            .ports
-            .core
-            .store
-            .get(&key)?
-            .and_then(|r| serde_json::from_str::<OwnedSession>(&r).ok())
-            == Some(owned)
-        {
-            self.ports.core.store.delete(&key)?;
-        }
-        Ok(())
+        Ok(self.ports.core.store.delete(&self.session_key(owned))?)
     }
     fn status_request(&self) -> Result<Value, EngineError> {
         let origin = self.control.capture_request_context();
@@ -468,7 +549,7 @@ impl Engine {
                 let (done, wait) = mpsc::channel::<()>();
                 thread::spawn(move || {
                     if matches!(
-                        wait.recv_timeout(Duration::from_secs(2)),
+                        wait.recv_timeout(RECONNECT_DEADLINE),
                         Err(mpsc::RecvTimeoutError::Timeout)
                     ) {
                         timer.cancel()
@@ -496,19 +577,138 @@ impl Engine {
         Ok(())
     }
     fn stop_saved(&mut self) -> Result<(), EngineError> {
-        if let Some(viewer) = self.unfinished_start {
-            self.stop_owned(None, viewer)?;
+        if let Some((id, viewer)) = self.unfinished_start {
+            self.stop_owned(id, viewer)?;
+            if let Some(session) = id {
+                self.forget(OwnedSession {
+                    session,
+                    viewer_addr: viewer,
+                })?;
+            }
             self.unfinished_start = None;
-        }
-        let key = self.active_key();
-        if let Some(raw) = self.ports.core.store.get(&key)? {
-            let owned: OwnedSession = serde_json::from_str(&raw)?;
-            self.stop_owned(Some(owned.session), owned.viewer_addr)?;
-            self.forget(owned)?;
+            self.socket_lease = None;
         }
         let _ = self.events.send(ViewerEvent::Terminated {
             reason: "stopped".into(),
         });
+        Ok(())
+    }
+    fn recover_sessions(&self) -> Result<(), EngineError> {
+        let cancel = CancelToken::new();
+        let timer = cancel.clone();
+        let control = self.control.clone();
+        thread::scope(|scope| {
+            let (done, wait) = mpsc::channel::<()>();
+            scope.spawn(move || {
+                if matches!(
+                    wait.recv_timeout(RECONNECT_DEADLINE),
+                    Err(mpsc::RecvTimeoutError::Timeout)
+                ) {
+                    timer.cancel();
+                    if let Some(client) = control.control_client() {
+                        client.close();
+                    }
+                }
+            });
+            let result = self.retry_recovery(&cancel);
+            drop(done);
+            result
+        })
+    }
+    fn retry_recovery(&self, cancel: &Arc<CancelToken>) -> Result<(), EngineError> {
+        let mut errors = Vec::new();
+        for attempt in 1..=3 {
+            let result = (|| {
+                if self.control.control_client().is_none() {
+                    self.control.reconnect_host(
+                        self.control.capture_request_context(),
+                        Some(cancel.clone()),
+                    )?;
+                }
+                if cancel.is_cancelled() {
+                    return Err(state("session recovery deadline exceeded"));
+                }
+                self.recover_once(cancel)
+            })();
+            match result {
+                Ok(()) => return Ok(()),
+                Err(e @ EngineError::Unauthorized) => return Err(e),
+                Err(e) => errors.push(format!("session recovery attempt {attempt}: {e}")),
+            }
+            if cancel.is_cancelled() || (attempt < 3 && cancel.wait(200)) {
+                errors.push("session recovery deadline exceeded".into());
+                break;
+            }
+        }
+        Err(state(&errors.join("; ")))
+    }
+    fn recover_once(&self, cancel: &CancelToken) -> Result<(), EngineError> {
+        let status = self.request("getStatus", None)?;
+        let sessions = status["sessions"]
+            .as_array()
+            .ok_or_else(|| state("invalid session list"))?;
+        let legacy = self.active_key();
+        let legacy_record = self
+            .ports
+            .core
+            .store
+            .get(&legacy)?
+            .map(|s| serde_json::from_str::<OwnedSession>(&s))
+            .transpose()?;
+        let mut errors = Vec::new();
+        for row in sessions {
+            if cancel.is_cancelled() {
+                return Err(state("session recovery deadline exceeded"));
+            }
+            match self.recover_record(row, &legacy, legacy_record) {
+                Ok(()) => (),
+                Err(e @ EngineError::Unauthorized) => return Err(e),
+                Err(e) => errors.push(format!("recover session {}: {e}", row["session"])),
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(state(&errors.join("; ")))
+        }
+    }
+    fn recover_record(
+        &self,
+        row: &Value,
+        legacy: &str,
+        legacy_record: Option<OwnedSession>,
+    ) -> Result<(), EngineError> {
+        let owned = OwnedSession::deserialize(row)?;
+        let key = if legacy_record == Some(owned) {
+            legacy.to_owned()
+        } else {
+            self.session_key(owned)
+        };
+        let saved = || -> Result<_, EngineError> {
+            Ok(self
+                .ports
+                .core
+                .store
+                .get(&key)?
+                .map(|s| serde_json::from_str::<OwnedSession>(&s))
+                .transpose()?)
+        };
+        if saved()? != Some(owned) {
+            return Ok(());
+        }
+        let _reservation = match UdpSocket::bind(owned.viewer_addr) {
+            Ok(socket) => socket,
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => return Ok(()),
+            Err(e) => return Err(e.into()),
+        };
+        if saved()? == Some(owned) {
+            self.stop_if_owned(
+                self.request("getStatus", None)?,
+                Some(owned.session),
+                owned.viewer_addr,
+            )?;
+            self.ports.core.store.delete(&key)?;
+        }
         Ok(())
     }
     fn stop_id(&self, id: u32) -> Result<(), EngineError> {
@@ -537,6 +737,11 @@ impl Engine {
             self.stop_owned(Some(owned.session), owned.viewer_addr)?;
             self.forget(owned)
         })();
+        if result.is_err() {
+            self.unfinished_start = Some((Some(owned.session), owned.viewer_addr));
+        } else {
+            self.socket_lease = None;
+        }
         let mut reason = override_reason.map_or(reason, |e| e.to_string());
         if let Err(e) = &result {
             reason.push_str(&format!("; session cleanup failed: {e}"));

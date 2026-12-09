@@ -42,7 +42,7 @@ pub mod window_metrics;
 pub mod windows_backend;
 pub mod wire;
 
-mod desktop_viewer;
+mod viewer;
 
 use bootstrap::{local_lan_ip, tailscale_ip, warm_display_catalog};
 use std::sync::Arc;
@@ -194,6 +194,13 @@ fn dev_server_reachable(addr: std::net::SocketAddr) -> bool {
     false
 }
 
+#[tauri::command]
+fn get_view_settings(
+    settings: tauri::State<'_, Arc<settings::SharedSettings>>,
+) -> settings::ViewSettings {
+    settings.get().view_settings()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(debug_assertions)]
@@ -201,20 +208,52 @@ pub fn run() {
     // Tauri와 무관한 기동 순서는 bootstrap 한 벌을 사이드카(leftcar-hostd)와
     // 공유한다 — 실패 대화상자만 Tauri 앱의 몫이다.
     #[cfg(target_os = "linux")]
-    let services = bootstrap::start_host_services_with_backend(desktop_viewer::capture_backend);
+    let services = match bootstrap::platform_backend() {
+        Ok(backend) => bootstrap::start_host_services_with_backend(|| Ok(backend)).map(Some),
+        Err(error) => {
+            eprintln!("Screen sharing unavailable: {error}. Opening Leftcar in viewing mode.");
+            Ok(None)
+        }
+    };
     #[cfg(not(target_os = "linux"))]
-    let services = bootstrap::start_host_services();
+    let services = bootstrap::start_host_services().map(Some);
     let services = services.unwrap_or_else(|message| fatal_startup_error(message));
-    let warmup_backend = services.warmup_backend.clone();
+    let mut context = tauri::generate_context!();
+    if services.is_none() {
+        context.config_mut().app.windows.clear();
+    }
 
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
-        .invoke_handler(tauri::generate_handler![
+        .plugin(viewer::plugin())
+        .invoke_handler(viewer::guard(tauri::generate_handler![
             get_status,
             list_input_requests,
             get_host_platform,
-            desktop_viewer::desktop_viewer_available,
-            desktop_viewer::open_desktop_viewer,
+            viewer::viewer_open_hub,
+            viewer::hub::viewer_computers,
+            viewer::hub::viewer_forget_computer,
+            viewer::hub::viewer_discover,
+            viewer::hub::viewer_pair,
+            viewer::hub::viewer_cancel_pair,
+            viewer::hub::viewer_catalog,
+            viewer::viewer_open_display,
+            viewer::viewer_close_display,
+            viewer::viewer_control,
+            viewer::input::viewer_input,
+            viewer::viewer_set_capture,
+            viewer::viewer_set_bar,
+            viewer::viewer_set_video_visible,
+            viewer::viewer_set_policy,
+            viewer::viewer_fullscreen,
+            viewer::viewer_always_on_top,
+            viewer::viewer_subscribe,
+            viewer::viewer_window_state,
+            viewer::viewer_close_window,
+            viewer::viewer_udp_ports,
+            viewer::viewer_set_udp_ports,
+            get_view_settings,
+            viewer::update_view_settings,
             get_control_port,
             get_lan_ip,
             get_input_permission,
@@ -254,14 +293,39 @@ pub fn run() {
             add_share_files,
             list_share_queue,
             remove_share_file,
-            set_language,
+            viewer::update_language,
             get_streaming_badge,
             set_streaming_badge,
             get_wan_access,
             set_wan_access
-        ])
+        ]))
         .setup(move |app| {
-            app.manage(desktop_viewer::LaunchGate::default());
+            #[cfg(unix)]
+            {
+                let mut terminate = tauri::async_runtime::block_on(async {
+                    tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+                })?;
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    if terminate.recv().await.is_some() {
+                        handle.exit(0);
+                    }
+                });
+            }
+            let Some(services) = services else {
+                let profile =
+                    state_profile::StateProfile::from_environment(dirs::data_dir().as_deref())?;
+                app.manage(source_grants::lock_profile(
+                    &profile
+                        .file(".source-grants.lock")
+                        .ok_or("Host state directory unavailable")?,
+                )?);
+                app.manage(Arc::new(settings::SharedSettings::load_or_default(
+                    profile.file("settings.json"),
+                )));
+                tauri::async_runtime::block_on(viewer::open_hub(app.handle()))?;
+                return Ok(());
+            };
             #[cfg(target_os = "linux")]
             if let Some(window) = app.get_webview_window("main") {
                 window.set_title("Leftcar")?;
@@ -314,23 +378,7 @@ pub fn run() {
                 Ok(port) => println!("panel on 127.0.0.1:{port}"),
                 Err(error) => eprintln!("panel unavailable: {error}"),
             }
-            #[cfg(unix)]
-            {
-                // Updaters send SIGTERM when the ordinary quit request is
-                // unavailable. Route it through Tauri's Exit event so capture
-                // leases drain and the saved device approvals close cleanly.
-                // An unhandled SIGTERM looked like a crash on the next launch.
-                let mut terminate = tauri::async_runtime::block_on(async {
-                    tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-                })?;
-                let handle = app.handle().clone();
-                tauri::async_runtime::spawn(async move {
-                    if terminate.recv().await.is_some() {
-                        handle.exit(0);
-                    }
-                });
-            }
-            warm_display_catalog(warmup_backend);
+            warm_display_catalog(services.warmup_backend);
             create_indicator_window(app);
 
             // 트레이 메뉴는 웹뷰와 별개로 네이티브에서 그려지므로, settings.json에
@@ -410,7 +458,7 @@ pub fn run() {
                 }
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("tauri build")
         .run(|app, event| {
             // Reopening an already-running macOS app does not run setup again.
@@ -420,7 +468,9 @@ pub fn run() {
             if matches!(&event, tauri::RunEvent::Reopen { .. }) {
                 show_dashboard(app);
             }
-            if matches!(event, tauri::RunEvent::Exit) {
+            if matches!(event, tauri::RunEvent::Exit)
+                && app.try_state::<Arc<control::ControlServer>>().is_some()
+            {
                 // 종료 공용 시퀀스(UPnP 3초 상한 → 승인 종료 → 가상 디스플레이
                 // 2초 상한 + 감사)는 사이드카와 bootstrap 한 벌을 공유한다.
                 bootstrap::run_exit_shutdown(

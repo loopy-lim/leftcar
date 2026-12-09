@@ -1,5 +1,105 @@
 use crate::*;
+use leftcar_viewer::input_protocol as wire;
 use std::collections::VecDeque;
+
+enum Reliable {
+    Input,
+    AwaitFinalAck { release: u32 },
+    Release,
+}
+
+pub(super) struct Delivery {
+    scheduler: wire::InputScheduler,
+    reliable: Option<Reliable>,
+    last_sent: Option<SentSequence>,
+}
+
+#[derive(Clone, Copy)]
+struct SentSequence {
+    scheduled: u32,
+    wire: u32,
+}
+
+pub(super) enum InputStep {
+    Send(wire::OutboundInput),
+    Exhausted,
+    Wait,
+}
+
+impl Delivery {
+    pub fn new(fps: u32) -> Self {
+        Self {
+            scheduler: wire::InputScheduler::new(fps),
+            reliable: None,
+            last_sent: None,
+        }
+    }
+    pub fn ready(&self) -> bool {
+        self.reliable.is_none()
+    }
+    pub fn reset(&mut self) {
+        self.scheduler.reset_session();
+        self.reliable = None;
+        self.last_sent = None;
+    }
+    pub fn push(&mut self, event: wire::InputEvent) {
+        if event.is_reliable() {
+            self.reliable = Some(if event == wire::InputEvent::ReleaseAll {
+                Reliable::Release
+            } else {
+                Reliable::Input
+            });
+        }
+        self.scheduler.push(event);
+    }
+    pub fn acknowledge(&mut self, seq: u32) -> bool {
+        let Some(sent) = self.last_sent.filter(|sent| sent.wire == seq) else {
+            return false;
+        };
+        let scheduled = match self.reliable {
+            Some(Reliable::AwaitFinalAck { release }) => release,
+            _ => sent.scheduled,
+        };
+        if !self.scheduler.acknowledge(scheduled) {
+            return false;
+        }
+        self.reliable = None;
+        true
+    }
+    pub fn next(&mut self, now: u64) -> InputStep {
+        let Some(mut next) = self.scheduler.next_ready(now) else {
+            return InputStep::Wait;
+        };
+        if next.event == wire::InputEvent::ReleaseAll {
+            match self.reliable {
+                Some(Reliable::Input) => {
+                    self.reliable = Some(Reliable::AwaitFinalAck {
+                        release: next.sequence,
+                    });
+                    return InputStep::Wait;
+                }
+                Some(Reliable::AwaitFinalAck { .. }) => {
+                    self.push(wire::InputEvent::ReleaseAll);
+                    return InputStep::Exhausted;
+                }
+                _ => {}
+            }
+        }
+        if next.event.is_reliable() {
+            // Host accepts ordinary reliable input only at last + 1; unsent scheduler candidates have no wire sequence.
+            let sent = self
+                .last_sent
+                .filter(|sent| sent.scheduled == next.sequence)
+                .unwrap_or_else(|| SentSequence {
+                    scheduled: next.sequence,
+                    wire: self.last_sent.map_or(1, |sent| sent.wire.wrapping_add(1)),
+                });
+            self.last_sent = Some(sent);
+            next.sequence = sent.wire;
+        }
+        InputStep::Send(next)
+    }
+}
 
 #[derive(Clone, Default)]
 pub(crate) struct Inputs(Arc<Mutex<Option<Pending>>>);
@@ -52,6 +152,16 @@ impl Inputs {
         }
         Some(next)
     }
+    pub fn discard_pending(&self) -> u32 {
+        self.0.lock().unwrap().as_mut().map_or(0, |pending| {
+            pending
+                .batch
+                .events
+                .drain(..)
+                .filter(|e| !matches!(e, InputEvent::PointerMove { .. } | InputEvent::ReleaseAll))
+                .count() as u32
+        })
+    }
     pub fn presented(&self) {
         if let Some(b) = self.0.lock().unwrap().as_mut() {
             b.batch.presented = b.batch.presented.saturating_add(1);
@@ -103,6 +213,40 @@ impl Inputs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unacknowledged_input_drops_once_on_the_schedulers_next_release_retry() {
+        let mut clock = wire::InputScheduler::new(30);
+        let mut delivery = Delivery::new(30);
+        let text = wire::InputEvent::Text {
+            text: "paste".into(),
+        };
+        clock.push(text.clone());
+        delivery.push(text);
+        let mut release_at = None;
+        for us in (0..2_000_000).step_by(500) {
+            let step = delivery.next(us);
+            match clock.next_ready(us) {
+                None => assert!(matches!(step, InputStep::Wait)),
+                Some(packet) if packet.event == wire::InputEvent::ReleaseAll => {
+                    if let Some(start) = release_at {
+                        assert!(us > start);
+                        assert!(matches!(step, InputStep::Exhausted));
+                        assert!(
+                            matches!(delivery.next(us + 1), InputStep::Send(p) if p.event == wire::InputEvent::ReleaseAll)
+                        );
+                        assert!(matches!(delivery.next(us + 2), InputStep::Wait));
+                        return;
+                    }
+                    release_at = Some(us);
+                    assert!(matches!(step, InputStep::Wait));
+                    assert!(!delivery.acknowledge(packet.sequence));
+                }
+                Some(packet) => assert!(matches!(step, InputStep::Send(p) if p == packet)),
+            }
+        }
+        panic!("scheduler did not exhaust retries");
+    }
+
     #[test]
     fn full_reliable_queue_preserves_keys_and_latest_move() {
         let queue = Inputs::default();

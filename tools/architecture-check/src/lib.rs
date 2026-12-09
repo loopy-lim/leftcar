@@ -158,6 +158,12 @@ pub fn check_workspace(ws: &Workspace) -> Vec<Violation> {
         ),
         ("leftcar-unikit", &["control-contract"]),
         ("viewer-decoder", &[]),
+        // 데스크톱 뷰어 엔진 — 제어 평면 코어와 Android 뷰어의 순수 미디어 모듈을
+        // 라이브러리로 재사용하고, 화면 보기 앱은 엔진과 디코더만 만난다.
+        (
+            "viewer-desktop",
+            &["viewer-app-core", "android-viewer", "viewer-decoder"],
+        ),
         (
             "viewer-desktop",
             &["viewer-app-core", "android-viewer", "viewer-decoder"],
@@ -176,6 +182,9 @@ pub fn check_workspace(ws: &Workspace) -> Vec<Violation> {
                 "secure-channel",
                 "session",
                 "usb-mux",
+                "viewer-app-core",
+                "viewer-decoder",
+                "viewer-desktop",
             ],
         ),
         ("architecture-check", &[]),

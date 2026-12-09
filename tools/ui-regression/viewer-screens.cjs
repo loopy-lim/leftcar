@@ -130,6 +130,7 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       const input = page.getByRole('textbox', { name: 'Enter 6-Digit Pairing Code', exact: true });
       await input.waitFor(); await input.click();
       assert.equal(await input.evaluate(node => node === document.activeElement), true);
+      assert.deepEqual(await input.evaluate(node => { const s = getComputedStyle(node); return [s.opacity, s.outlineWidth, s.outlineStyle]; }), ['0', '0px', 'none']);
       await input.fill('ab12-34');
       assert.equal(await input.inputValue(), '1234');
       assert.equal(await input.getAttribute('inputmode'), 'numeric');

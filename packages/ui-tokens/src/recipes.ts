@@ -59,6 +59,19 @@ export const inputVariants = cva("min-h-11 rounded-md border bg-surface px-3 py-
   defaultVariants: { invalid: false },
 });
 
+/**
+ * Custom-rendered slots (OTP cells, PIN boxes) draw the value; the real input
+ * sits on top of them and only forwards touch, focus, autofill and paste.
+ * Android EditText paints `color: #00000000` as black, so the text is hidden
+ * with view opacity. RN parses only solid/dotted/dashed outline styles, so
+ * `outline-none` leaves the inherited 2px focus outline in place; the outline
+ * is cleared by width and offset instead.
+ */
+export const overlayInputClass =
+  "absolute inset-0 h-full w-full border-transparent bg-transparent opacity-0 dark:bg-transparent " +
+  "focus:border-transparent focus:ring-0 focus:outline-0 focus:outline-offset-0 " +
+  "web:focus:outline-none web:focus:outline-0 web:focus:outline-offset-0";
+
 export const noticeVariants = cva("gap-2 rounded-md border bg-subtle p-3", {
   variants: { tone: { info: "border-line bg-subtle", error: "border-danger bg-danger-subtle" } },
   defaultVariants: { tone: "info" },

@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
     fs, io,
+    ops::RangeInclusive,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -15,8 +16,44 @@ use viewer_app_core::{
 };
 
 const TARGET: &str = "desktop.lastTarget";
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "[u16; 2]", into = "[u16; 2]")]
+pub struct ViewerUdpPorts([u16; 2]);
+
+impl Default for ViewerUdpPorts {
+    fn default() -> Self {
+        Self([5001, 5016])
+    }
+}
+
+impl TryFrom<[u16; 2]> for ViewerUdpPorts {
+    type Error = &'static str;
+
+    fn try_from([first, last]: [u16; 2]) -> Result<Self, Self::Error> {
+        if first < 1024 || last < first || last - first >= 64 {
+            return Err("viewer UDP range must contain 1–64 ports between 1024 and 65535");
+        }
+        Ok(Self([first, last]))
+    }
+}
+
+impl From<ViewerUdpPorts> for [u16; 2] {
+    fn from(ports: ViewerUdpPorts) -> Self {
+        ports.0
+    }
+}
+
+impl ViewerUdpPorts {
+    pub(crate) fn range(self) -> RangeInclusive<u16> {
+        let [first, last] = self.0;
+        first..=last
+    }
+}
+
 pub struct EnginePorts {
     pub core: CorePorts,
+    pub(crate) udp_ports: ViewerUdpPorts,
 }
 
 impl EnginePorts {
@@ -38,7 +75,14 @@ impl EnginePorts {
         }
         core.recent = store;
         core.device_name = "Leftcar desktop".into();
-        Ok(Self { core })
+        Ok(Self {
+            core,
+            udp_ports: ViewerUdpPorts::default(),
+        })
+    }
+    pub fn with_udp_ports(mut self, udp_ports: ViewerUdpPorts) -> Self {
+        self.udp_ports = udp_ports;
+        self
     }
     pub fn last_target(&self) -> Result<Option<HostTarget>, EngineError> {
         Ok(self
@@ -166,5 +210,24 @@ impl RecentHostsPort for JsonStore {
             a.truncate(4);
             e["aliases"] = a.into();
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_the_desktop_udp_range_on_the_wire() {
+        let default = ViewerUdpPorts::default();
+        assert_eq!(default.range(), 5001..=5016);
+        assert_eq!(serde_json::to_string(&default).unwrap(), "[5001,5016]");
+        for invalid in ["[1023,1024]", "[5016,5001]", "[5001,5065]", "[65535,65536]"] {
+            assert!(serde_json::from_str::<ViewerUdpPorts>(invalid).is_err());
+        }
+        for valid in ["[1024,1024]", "[5001,5064]", "[65535,65535]"] {
+            let range = serde_json::from_str::<ViewerUdpPorts>(valid).unwrap();
+            assert_eq!(serde_json::to_string(&range).unwrap(), valid);
+        }
     }
 }

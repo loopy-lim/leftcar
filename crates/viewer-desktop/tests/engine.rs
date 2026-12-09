@@ -114,6 +114,19 @@ impl HostMedia {
         }
         panic!("timed out waiting for UDP message");
     }
+    fn ack_reliable(&self, packet: &[u8], last: &mut u32) -> bool {
+        assert!(packet.starts_with(b"LCI1") && packet[9] & 1 == 1);
+        let sequence = u32::from_be_bytes(packet[4..8].try_into().unwrap());
+        if sequence != *last
+            && sequence != last.wrapping_add(1)
+            && !(packet[8] == 5 && (sequence.wrapping_sub(*last) as i32) > 0)
+        {
+            return false;
+        }
+        *last = sequence;
+        self.send(&[b"LCA1".as_slice(), &packet[4..8], &[1]].concat());
+        true
+    }
     fn fragment(&self, id: u16, i: u16, count: u16, p: &[u8]) {
         let packet = [
             b"G".as_slice(),
@@ -132,6 +145,10 @@ impl HostMedia {
 enum Network {
     Healthy,
     ControlGranted,
+    ForeignRelease,
+    ReconfigureRejected,
+    ReconfigureIdle,
+    FallbackQuality,
     StatusLost,
     Unauthorized,
     StartLost,
@@ -145,25 +162,48 @@ struct Fixture {
     media: HostMedia,
     next_media: mpsc::Receiver<HostMedia>,
     stopped: mpsc::Receiver<()>,
+    reconfigurations: mpsc::Receiver<Value>,
     server: thread::JoinHandle<()>,
 }
 fn reply(stream: &mut TcpStream, v: Value) {
     writeln!(stream, "{}", json!({"ok":true,"result":v})).unwrap();
+}
+fn nearby_udp_ports() -> (UdpSocket, [u16; 2]) {
+    (0..32)
+        .find_map(|_| {
+            let first_socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+            let first = first_socket.local_addr().ok()?.port();
+            let last = first.checked_add(2)?;
+            UdpSocket::bind(SocketAddr::from(([0, 0, 0, 0], first + 1))).ok()?;
+            UdpSocket::bind(SocketAddr::from(([0, 0, 0, 0], last))).ok()?;
+            Some((first_socket, [first, last]))
+        })
+        .expect("find three adjacent UDP ports")
 }
 impl Fixture {
     fn start() -> Self {
         Self::launch(Network::Healthy, Box::new(CountingDecoder::default()))
     }
     fn launch(mode: Network, decoder: Box<dyn FrameDecoder>) -> Self {
+        let (_lease, range) = nearby_udp_ports();
+        Self::launch_with_ports(mode, decoder, ViewerUdpPorts::try_from(range).unwrap())
+    }
+    fn launch_with_ports(
+        mode: Network,
+        decoder: Box<dyn FrameDecoder>,
+        udp_ports: ViewerUdpPorts,
+    ) -> Self {
         let dir = Temp::new();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         let (tx, rx) = mpsc::channel();
         let (stop_tx, stopped) = mpsc::channel();
+        let (reconfig_tx, reconfigurations) = mpsc::channel();
         let server = thread::spawn(move || {
             let mut viewer_port = None;
             let mut replaced = false;
             let mut stops = 0;
+            let mut released = false;
             'connections: loop {
                 let (mut stream, _) = listener.accept().unwrap();
                 stream
@@ -192,15 +232,51 @@ impl Fixture {
                                 replaced = true;
                                 continue 'connections;
                             }
-                            reply(
-                                &mut stream,
-                                json!({"session":42,"width":256,"height":128,"fps":30}),
-                            );
+                            let mut result =
+                                json!({"session":42,"width":256,"height":128,"fps":30});
+                            if mode == Network::FallbackQuality {
+                                result["qualityState"] = "fallback".into();
+                            }
+                            reply(&mut stream, result);
                             tx.send(host).unwrap();
+                        }
+                        "reconfigureStream" => {
+                            reconfig_tx.send(v["args"].clone()).unwrap();
+                            if mode == Network::ReconfigureRejected {
+                                writeln!(
+                                    stream,
+                                    "{}",
+                                    json!({"ok":false,"error":"unsupported shape"})
+                                )
+                                .unwrap();
+                            } else {
+                                reply(
+                                    &mut stream,
+                                    json!({"session":42,"width":1600,"height":900,"fps":50,"qualityState":"fallback"}),
+                                );
+                            }
                         }
                         "requestInputEnable" => {
                             assert_eq!(v["args"]["session"], 42);
                             reply(&mut stream, json!({"state":"requested"}));
+                        }
+                        "releaseInput" => {
+                            assert_eq!(v["args"]["session"], 42);
+                            assert!(!released, "duplicate releaseInput");
+                            if mode == Network::ForeignRelease {
+                                writeln!(
+                                    stream,
+                                    "{}",
+                                    json!({"ok":false,"error":"no such session"})
+                                )
+                                .unwrap();
+                            } else {
+                                released = true;
+                                reply(&mut stream, json!({"state":"released"}));
+                            }
+                        }
+                        "getStatus" if viewer_port.is_none() => {
+                            reply(&mut stream, json!({"sessions":[]}))
                         }
                         "getStatus" if mode == Network::StatusLost && !replaced => {
                             replaced = true;
@@ -226,7 +302,7 @@ impl Fixture {
                         }
                         "getStatus" => reply(
                             &mut stream,
-                            json!({"sessions":[{"session":42,"viewerAddr":format!("127.0.0.1:{}", viewer_port.unwrap()),"inputEnabled":mode == Network::ControlGranted}]}),
+                            json!({"sessions":[{"session":42,"viewerAddr":format!("127.0.0.1:{}", viewer_port.unwrap()),"inputEnabled":matches!(mode, Network::ControlGranted | Network::ForeignRelease) && !released}]}),
                         ),
                         "stopStream" => {
                             assert_eq!(v["args"]["session"], 42);
@@ -255,7 +331,7 @@ impl Fixture {
                 panic!("control disconnected without stopStream");
             }
         });
-        let ports = EnginePorts::open(&dir.0).unwrap();
+        let ports = EnginePorts::open(&dir.0).unwrap().with_udp_ports(udp_ports);
         ports
             .core
             .store
@@ -279,6 +355,9 @@ impl Fixture {
             h.events.recv_timeout(Duration::from_secs(2)).unwrap(),
             ViewerEvent::Catalog(_)
         ));
+        if mode == Network::ReconfigureIdle {
+            h.send(reconfigure::request()).unwrap();
+        }
         h.send(ViewerCommand::StartStream {
             source: SourceSelector::Id("local:0".into()),
             width: 256,
@@ -290,10 +369,11 @@ impl Fixture {
             mode,
             Network::StartLost | Network::StartLostStopLost | Network::BadStart
         ) {
-            assert!(matches!(
-                h.events.recv_timeout(Duration::from_secs(2)).unwrap(),
-                ViewerEvent::StreamStarted { session: 42, .. }
-            ));
+            let event = h.events.recv_timeout(Duration::from_secs(2)).unwrap();
+            assert!(
+                matches!(event, ViewerEvent::StreamStarted { session: 42, .. }),
+                "{event:?}"
+            );
         }
         let media = rx.recv_timeout(Duration::from_secs(2)).unwrap();
         Self {
@@ -302,6 +382,7 @@ impl Fixture {
             media,
             next_media: rx,
             stopped,
+            reconfigurations,
             server,
         }
     }
@@ -328,9 +409,27 @@ impl Fixture {
         self.server.join().unwrap();
     }
 }
+#[path = "support/reconfigure.rs"]
+mod reconfigure;
 #[path = "support/regressions.rs"]
 mod regressions;
+#[path = "support/windows.rs"]
+mod windows;
 const IDR: &[u8] = &[0, 0, 0, 1, 0x65, 0x88, 0x84];
+
+#[test]
+fn stream_offers_the_next_free_port_inside_the_configured_range() {
+    let (_occupied, [first, _]) = nearby_udp_ports();
+    let range = [first, first + 1];
+    let f = Fixture::launch_with_ports(
+        Network::Healthy,
+        Box::new(CountingDecoder::default()),
+        ViewerUdpPorts::try_from(range).unwrap(),
+    );
+    assert_eq!(f.media.viewer.port(), range[1]);
+    f.stop();
+}
+
 #[test]
 fn sealed_proof_parity_repair_and_decoder_events_in_order() {
     let f = Fixture::start();

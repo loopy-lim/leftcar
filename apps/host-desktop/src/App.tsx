@@ -114,7 +114,8 @@ function useDashboardLanguage() {
   useEffect(() => {
     localStorage.setItem("leftcar_lang", language);
     document.documentElement.lang = language;
-    void invoke("set_language", { language }).catch(() => {});
+    void invoke("set_language", { language })
+      .catch((error: unknown) => console.error("Leftcar language sync:", error));
   }, [language]);
 
   const toggleLanguage = useCallback(() => {
@@ -458,7 +459,6 @@ function Dashboard() {
           status={status}
           actions={actions}
           deviceState={deviceState}
-          language={language}
           t={t}
           pendingApprovals={pendingPairings.length}
           onOpenPairing={() => openPairing("create")}
@@ -502,6 +502,7 @@ function Dashboard() {
       />
 
       <DashboardModals
+        onToggleLanguage={toggleLanguage}
         pairingMode={pairingMode}
         showHelpModal={showHelpModal}
         showSettingsModal={showSettingsModal}

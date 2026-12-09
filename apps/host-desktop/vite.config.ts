@@ -13,5 +13,6 @@ export default defineConfig({
   envPrefix: ["TAURI_"],
   build: {
     target: "safari15",
+    rollupOptions: { input: { index: "index.html", viewer: "viewer.html" } },
   },
 });

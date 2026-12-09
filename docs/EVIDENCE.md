@@ -1,4 +1,15 @@
 
+## Tauri 내장 데스크톱 뷰어 — 2026-12-06
+
+- **실제 제어·영상·입력 경로**: R1은 Hyprland의 격리된 Host에 로컬 시험 페이지에서 실제 Tauri IPC로 페어링하고 카탈로그에서 화면을 열었다. NVDEC 영상에서 원격 테스트 카드의 다섯 색을 확인했다. 바 높이 12/30/120px 전환과 영상 숨김·복귀 후에도 창이 유지됐다. 최신 Host는 resize 후 `reconfigured`로 1140×640, 996×560(각 60fps)을 응답했다. 이는 협상된 형식이지 측정한 표시율이 아니다.
+- **승인과 반납**: 시험 창의 GTK motion/button/wheel 및 `viewer_input`의 Shift down/up이 승인 후 목적지 Host의 Wayland `motion_absolute`·`button`·`axis`·`key`에 도달했다. 최신 Host의 `releaseInput` 뒤 상태는 `disabled`, 앱 종료 뒤 세션은 `[]`. 0.1.14 deb Host에는 이 명령이 없어 `command.not_found`가 정상이며 성공으로 세지 않았다. 로컬 원문: `~/.cache/leftcar-tmp/core-viewer/REPORT.ko.md`, 같은 디렉터리의 `smoke/{smoke12-packaged,smoke11-latest,latest-wayland}.log`.
+- **React UI 단독**: U1은 React Doctor `100 / 100`, Host Vitest 23개 통과를 기록했다. Chromium + **mock IPC**로 허브 폭 420/920, 스트림 폭 480/1280에서 첫 실행·연결·제어 대기·실패와 복구 등 32장을 캡처했다. `~/.cache/leftcar-tmp/{viewer-doctor-final,viewer-typecheck-vitest-final,viewer-final-render}.log`. 이 캡처는 GTK E2E가 아니며 R1의 시험 페이지도 최종 React 화면이 아니다. 최종 패키지에서 두 경로를 잇는 스모크와 화면 감사는 별도다.
+
+- **검토 후 재검증**: 구버전 0.1.14 Host가 제어 반납을 거절하면 뷰어는 캡처를 끄고 실패 이유와 재시도를 표시했다. 최신 Host에서는 `viewOnly`가 되었고 영상은 유지됐다. 창 제목과 테마도 열린 뷰어에서 바뀌었다. 로컬 원문: `~/.cache/leftcar-tmp/fix-live.DHoJK04X/{latest8,legacy8}.log`.
+- **최종 Linux 내부 패키지**: `host-linux-internal-manifest.json` 검증 통과. 두 아카이브의 `usr/bin`에는 `leftcar-host-desktop`과 `leftcar-cli`만 있다. 격리된 Hyprland에서 AppImage의 실제 허브로 deb Host에 페어링했다. 열린 화면 목록을 벗어나지 않고 승인된 화면이 나타났고, 영상·제어 반납·공유 종료·재시도를 확인했다. AppImage 종료 뒤 deb Host 상태는 `sessions=[]`였다. 첫 실행은 455×490·875×505, 영상과 복구 화면은 525×395·710×440에서 확인했다. 로컬 원문과 캡처: `~/.cache/leftcar-tauri-package.CRRpq3/{smoke-isolated-final.log,native-fgf3juhl/}`.
+- **창별 이벤트**: Tauri 채널을 호출한 창의 세션에만 연결하며, 뷰어에는 일반 이벤트 구독 권한을 부여하지 않는다. 세션 두 개와 구독 교체를 `viewer_events_belong_to_the_subscribed_session`으로 검사한다. `test:ui`는 현재 소스로 데스크톱 뷰어 픽스처를 다시 빌드하고 화면을 확인한다.
+- **범위 밖**: 초기 통합 deb는 캡처 소켓이 없는 Xwayland에서 허브만 표시하고 Host 패널 없이 종료했다. X11 캡처·수신, 두 실제 머신 간 연결, macOS·Windows의 스트림 실행은 검증하지 않았다.
+
 ## 기존 베이스라인 결함 해소(Linux 최초 전체 녹색) — 2026-11-03
 
 NVENC 작업(위 섹션) 이후 남았던 세 가지 기존 상태를 같은 세션에서 해소했다. 등급: E3(구현·단위) + E4(체커·테스트 실행).
@@ -22,5 +33,5 @@ NVENC 작업(위 섹션) 이후 남았던 세 가지 기존 상태를 같은 세
   - `bun tools/release-manifest.mjs verify <manifest>` → `Manifest source hash and all current artifact hashes verified`
   - deb 데이터: `usr/bin/leftcar-cli`, `usr/bin/leftcar-host-desktop`, 아이콘, `.desktop`; `Depends: libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0`.
   - 실행(bwrap로 `${XDG_RUNTIME_DIR}/leftcar`와 `XDG_DATA_HOME`을 격리해 다른 개발 인스턴스 상태를 보존): deb 바이너리와 AppImage `AppRun` 모두 Hyprland에 "Leftcar Host" 창을 띄우고(`hyprctl clients`, mapped=true) `display catalog warm: 1 display(s)`, 제어 서버·mDNS·패널 파일을 남겼다. `leftcar-cli status` → `플랫폼 linux / LAN IP 192.168.0.7 / 제어 포트 <port> / 세션 없음`.
-- **CI·릴리스**: `ci.yml` `linux-host` 잡(ubuntu: Tauri Linux 라이브러리 설치 → `cargo test`/`clippy` of Host crate → `bun run build host-linux-internal` → 아티팩트 `linux-host-packages`). `release.yml` `build-linux` 잡은 태그마다 패키지를 만들고, `publish`는 저장소 변수 `LEFTCAR_RELEASE_LINUX=true`일 때만 공개 자산에 포함한다(실뷰어 수용 전 공개 안정판 아님).
+- **CI·릴리스**: `ci.yml` `linux-host` 잡(ubuntu: Tauri Linux 라이브러리 설치 → Host crate `cargo test`/`clippy`). 패키지 빌드는 `release.yml` `build-linux` 잡이 한다 — 0.1.15 배포 준비 커밋(d9e2c22)의 영역별 검증 구조(설치 파일은 Release 워크플로에서만)에 맞춰 리베이스했다. `release.yml` `build-linux` 잡은 태그마다 패키지를 만들고, `publish`는 저장소 변수 `LEFTCAR_RELEASE_LINUX=true`일 때만 공개 자산에 포함한다(실뷰어 수용 전 공개 안정판 아님).
 - **한계**: 미서명. GNOME(Mutter)·X11 미지원. 소프트웨어 폴백용 `openh264`는 deb 의존성에 없다(배포판별 패키지명이 다름). deb `Description`이 `(none)`이다(tauri.conf.json에 해당 키 없음). 이 머신의 시스템 bun이 1.4.1 핀과 달라(1.4.3) `npx bun@1.4.1`로 진입했다 — 환경 문제이며 저장소 변경은 아니다. CI 실행은 푸시 후 확인해야 한다.
