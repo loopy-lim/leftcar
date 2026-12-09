@@ -2327,6 +2327,9 @@ impl ControlServer {
     }
 
     pub fn request_input_permission(&self) -> Result<bool, String> {
+        if self.backend.input_permission()? {
+            return Ok(true);
+        }
         self.backend.request_input_permission()
     }
 
@@ -6897,6 +6900,15 @@ mod tests {
         let session = server.snapshot().sessions.remove(0);
         assert!(session.input_enabled);
         assert_eq!(session.input_rate_hz, 120);
+    }
+
+    #[test]
+    fn input_permission_request_recognizes_an_existing_grant() {
+        let server = ControlServer::new(input_test_backend(true), test_pairing(), test_identity());
+        assert!(server.request_input_permission().unwrap());
+
+        let server = ControlServer::new(input_test_backend(false), test_pairing(), test_identity());
+        assert!(!server.request_input_permission().unwrap());
     }
 
     #[test]
