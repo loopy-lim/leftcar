@@ -1,0 +1,20 @@
+$ vitest run apps/host-desktop/src/Privacy.test.ts apps/host-desktop/src/streamTermination.test.ts apps/host-desktop/src/hostState.test.ts apps/viewer-expo/src/control.test.ts
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ✓ apps/host-desktop/src/hostState.test.ts (1 test) 2ms
+ ✓ apps/host-desktop/src/Privacy.test.ts (2 tests) 2ms
+ ✓ apps/host-desktop/src/streamTermination.test.ts (6 tests) 3ms
+stderr | apps/viewer-expo/src/control.test.ts > formatErrorMessage and socket error handling > formats Error objects, strings, error code objects, and null/undefined without undefined
+[leftcar] unmapped control error: custom error
+[leftcar] unmapped control error: string error
+[leftcar] unmapped control error: msg error
+[leftcar] unmapped control error: err property
+
+ ✓ apps/viewer-expo/src/control.test.ts (19 tests) 586ms
+
+ Test Files  4 passed (4)
+      Tests  28 passed (28)
+   Start at  17:47:35
+   Duration  1.12s (transform 183ms, setup 0ms, collect 300ms, tests 592ms, environment 0ms, prepare 180ms)
+

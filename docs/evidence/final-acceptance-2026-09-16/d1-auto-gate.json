@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "scope": "stream-status-only; excludes source workload, Surface latency and physical input acceptance",
+  "session": 2,
+  "sampleCount": 181,
+  "elapsedSeconds": 181.11440287495498,
+  "configuration": [
+    2560,
+    1440,
+    60,
+    "rateControl"
+  ],
+  "gates": [
+    {
+      "name": "liveness",
+      "verdict": "PASS",
+      "detail": "session=2; present=181/181; every state must be running"
+    },
+    {
+      "name": "coverage",
+      "verdict": "PASS",
+      "detail": "elapsed=181.114s; max gap=1.036s; required=180.0s"
+    },
+    {
+      "name": "configuration",
+      "verdict": "PASS",
+      "detail": "One complete resolution, target FPS and encoder mode per comparison segment"
+    },
+    {
+      "name": "minimum-resolution",
+      "verdict": "PASS",
+      "detail": "Every sample must have a short side of at least 1440 pixels"
+    },
+    {
+      "name": "telemetry",
+      "verdict": "FAIL",
+      "detail": "Capture and receiver FPS required in every selected sample"
+    },
+    {
+      "name": "render",
+      "verdict": "FAIL",
+      "detail": "107/181 motion samples meet target ratio 0.95"
+    },
+    {
+      "name": "counter-continuity",
+      "verdict": "PASS",
+      "detail": "Missing/reset counters: []"
+    },
+    {
+      "name": "loss",
+      "verdict": "FAIL",
+      "detail": "receiverFrameGaps delta=8; allowed=0"
+    },
+    {
+      "name": "recovery-budget",
+      "verdict": "FAIL",
+      "detail": "recoveryKeyframes delta=46; allowed=0"
+    },
+    {
+      "name": "bitrate-floor",
+      "verdict": "PASS",
+      "detail": "bitrateFloorCollapseCount delta=0; allowed=0"
+    },
+    {
+      "name": "send-health",
+      "verdict": "PASS",
+      "detail": "udpSendFailures delta=0; allowed=0"
+    }
+  ],
+  "counterDeltas": {
+    "receiverFrameGaps": 8,
+    "receiverPairedIdrEpisodes": 0,
+    "receiverPairedIdrResumes": 0,
+    "receiverIncompleteAus": 38,
+    "udpSendFailures": 0,
+    "recoveryKeyframes": 46,
+    "recoveryRequestsSuppressed": 947,
+    "bitrateFloorCollapseCount": 0
+  },
+  "sampledTelemetry": {
+    "captureFps": {
+      "samples": 181,
+      "p50": 60,
+      "p95": 61,
+      "max": 61
+    },
+    "encodeOutputFps": {
+      "samples": 181,
+      "p50": 60,
+      "p95": 61,
+      "max": 61
+    },
+    "renderedFps": {
+      "samples": 180,
+      "p50": 57,
+      "p95": 61,
+      "max": 63
+    },
+    "receiverInputRttMs": {
+      "samples": 0,
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "receiverSplitWireMs": {
+      "samples": 0,
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "receiverSplitCaptureAgeMs": {
+      "samples": 0,
+      "p50": null,
+      "p95": null,
+      "max": null
+    }
+  },
+  "measurementBoundary": "Percentiles of status snapshots (input RTT may already be smoothed). Not per-event percentiles, panel presentation, or physical input-to-photon latency.",
+  "verdict": "FAIL"
+}

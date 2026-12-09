@@ -1,0 +1,6 @@
+polling 127.0.0.1:7777 every 1.0s — Ctrl-C to stop
+23:04:10 | s18 2560x1440@57 rateControl 1Mbps cap=57 enc=57 rend=61 gaps=37 recov=126 idrRes=0 wire=- age=- inRtt=- stopped
+23:04:11 | s18 2560x1440@8 rateControl 0Mbps cap=8 enc=8 rend=61 gaps=37 recov=126 idrRes=0 wire=- age=- inRtt=- stopped
+23:04:12 | s18 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=61 gaps=37 recov=126 idrRes=0 wire=- age=- inRtt=- stopped
+23:04:13 | s18 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=61 gaps=37 recov=126 idrRes=0 wire=- age=- inRtt=- stopped
+23:04:14 | s18 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=61 gaps=37 recov=126 idrRes=0 wire=- age=- inRtt=- stopped

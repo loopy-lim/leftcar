@@ -1,0 +1,26 @@
+{
+  "verdict": "VERIFIED_AT_BOUNDARIES_WITH_CONTINUOUS_SOURCE_AND_SESSION_LOGS",
+  "browser": "Google Chrome native",
+  "hostSource": "Display 0",
+  "startVisual": "fgs-after-return.png",
+  "endVisual": "s6-tablet-workload-end.png",
+  "sourceCadence": {
+    "samples": 182,
+    "allVisible": true,
+    "allFocused": true,
+    "allRunning": true,
+    "allFullscreen": true,
+    "canvasSizes": [
+      [
+        3840,
+        2160
+      ]
+    ],
+    "errors": [],
+    "frameFailureDelta": 0,
+    "rafFps": 59.96648639151127,
+    "maxGapSeconds": 1.0079350471496582,
+    "coveredSeconds": 180.99765396118164
+  },
+  "boundary": "Boundary screenshots plus continuous cadence/status; not an optical recording of every received frame"
+}

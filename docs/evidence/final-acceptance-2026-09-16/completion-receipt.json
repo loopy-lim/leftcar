@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "recordedAt": "2026-09-16T12:44:52.532070+00:00",
+  "overallVerdict": "FAIL_WITH_UNVERIFIED_ITEMS",
+  "allRequestedTestsCompleted": false,
+  "productionCodeChangedThisRun": false,
+  "installedIdentities": {
+    "apkSha256": "8432ffeb1056c6df042a47fe50c19e57295ec0b6e666c191259c7ac746c45b5d",
+    "hostBinarySha256": "f0121d907ea966cdc24e04c770168a09503938df60702f1305a6536aa6c6a0d7",
+    "hostShimSha256": "79a094130b527b2d75f1a5b59ae041ad75e17eeaaa904d3c05daaec78fd575e9"
+  },
+  "automated": {
+    "testsPassed": 471,
+    "typescript": 59,
+    "rust": 264,
+    "android": 136,
+    "measurement": 12,
+    "typecheck": "PASS",
+    "reactDoctorScore": 100,
+    "diffCheck": "PASS"
+  },
+  "d1Auto": {
+    "verdict": "FAIL",
+    "durationSeconds": 181.11440287495498,
+    "rttSnapshots": {
+      "samples": 181,
+      "min": 14,
+      "p5": 16,
+      "p50": 25,
+      "p95": 47,
+      "max": 70
+    },
+    "counterDeltas": {
+      "receiverFrameGaps": 8,
+      "receiverPairedIdrEpisodes": 0,
+      "receiverPairedIdrResumes": 0,
+      "receiverIncompleteAus": 38,
+      "udpSendFailures": 0,
+      "recoveryKeyframes": 46,
+      "recoveryRequestsSuppressed": 947,
+      "bitrateFloorCollapseCount": 0
+    },
+    "outputContinuity": "UNKNOWN",
+    "meanReleaseFps": null,
+    "captureAgeFormalVerdict": "UNKNOWN"
+  },
+  "d2Custom16": {
+    "verdict": "EXCLUDED_FROM_CONTROLLED_COMPARISON",
+    "reason": "Host workload hidden or not focused during measurement; other tablet benchmark foreground after measurement",
+    "firstInvalidSourceTime": 1789560832.2694762,
+    "badSourceSamples": 5,
+    "totalSourceSamples": 182
+  },
+  "clarity": {
+    "start": "PASS_FUNCTIONAL_ONLY",
+    "backgroundReturnWithMain": "PASS_WITH_NEW_SESSION",
+    "oldSession": 6,
+    "replacementSession": 7,
+    "mainRemovedReturn": "FAIL_BLACK_WINDOW",
+    "recoveryAfterReopeningMainSession": 8,
+    "explicitCloseAfterMainRemoval": "UNRESOLVED_REOPEN_OBSERVED"
+  },
+  "codecCapabilityQuery": "PASS_ADVERTISED_ONLY",
+  "h264ActualStreaming": "UNVERIFIED_RECONFIGURE_UDP_PROOF_FAILURE",
+  "physicalInput": "UNVERIFIED_NO_PHYSICAL_ACTION_RECEIPT",
+  "wan": "UNVERIFIED_SAME_LAN_DIRECT_PATH_ONLY",
+  "longSoak": "NOT_RUN_SHORT_GATE_FAILED",
+  "parsecComparison": "NOT_RUN",
+  "cleanup": {
+    "hostActiveSessions": 0,
+    "streamConnectionServiceActive": false,
+    "viewerProcessRestarted": true,
+    "appDataCleared": false,
+    "installedNewApk": false,
+    "temporaryInputDexRemoved": true,
+    "udpStability": "auto",
+    "udpProof": "final-expert.png",
+    "profile": "balanced1440p",
+    "profileProof": "final-balanced.png",
+    "tailscaleRetained": true
+  }
+}

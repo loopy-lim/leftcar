@@ -1,0 +1,39 @@
+{
+  "recorded": {
+    "trials": 3,
+    "observations": 543,
+    "medianTrialDrainP95Ms": 20.994,
+    "medianTrialTailP95Ms": 22.687,
+    "drainOverFrameBudget": 148,
+    "tailOverFrameBudget": 362,
+    "preparedDatagramsPerTrial": 5395,
+    "packetBytesBeforeEncryptionPerTrial": 7405766
+  },
+  "burst16": {
+    "trials": 3,
+    "observations": 543,
+    "medianTrialDrainP95Ms": 12.424,
+    "medianTrialTailP95Ms": 15.831,
+    "drainOverFrameBudget": 1,
+    "tailOverFrameBudget": 19,
+    "preparedDatagramsPerTrial": 5395,
+    "packetBytesBeforeEncryptionPerTrial": 7405766
+  },
+  "custom16": {
+    "trials": 3,
+    "observations": 543,
+    "medianTrialDrainP95Ms": 9.353,
+    "medianTrialTailP95Ms": 11.399,
+    "drainOverFrameBudget": 0,
+    "tailOverFrameBudget": 3,
+    "preparedDatagramsPerTrial": 5395,
+    "packetBytesBeforeEncryptionPerTrial": 7405766
+  },
+  "interpretation": {
+    "chosenNextDeviceCandidate": "existing custom16 double-rate option",
+    "productDefaultsChanged": false,
+    "physicalAcceptance": false,
+    "p95Definition": "median of three separate trial p95 values; not pooled frame-level p95",
+    "boundary": "same 181 sampled AU sizes per trial, same sampled bitrate and FEC, production userInteractive network queue, no sendto/encryption/network/decoder/display"
+  }
+}

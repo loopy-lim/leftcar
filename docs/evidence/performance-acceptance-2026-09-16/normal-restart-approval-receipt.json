@@ -1,0 +1,9 @@
+{
+  "recordedAt": "2026-09-16T17:53:08.634839+09:00",
+  "method": "SIGTERM -> Tauri Exit -> launch",
+  "exitWithinSeconds": 5,
+  "cleanJournalAfterExit": true,
+  "sameDeviceRecordsAfterRestart": true,
+  "reviewedDeviceCount": 2,
+  "newApprovalsMadeDuringTest": false
+}

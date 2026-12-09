@@ -1,0 +1,7 @@
+{
+  "installedAt": "2026-09-16T16:52:03.556114+09:00",
+  "apkSha256": "b4dfb87613ce6dff547617be1d3501985f6074c15b7e231a1c115a9884ec0c4e",
+  "device": "TB710FU",
+  "installedApkMatches": true,
+  "method": "adb install -r; installed APK readback SHA-256"
+}

@@ -1,0 +1,12 @@
+{
+  "source": "b2-paced-clock-auto",
+  "selection": "largest total bytes among consecutive 300 non-keyframe trace records",
+  "frames": 300,
+  "capturedSeconds": 4.996,
+  "originalStartCaptureWallMs": 1789555171526,
+  "originalEndCaptureWallMs": 1789555176522,
+  "minBytes": 32367,
+  "maxBytes": 110227,
+  "meanBytes": 59455.29666666667,
+  "note": "Synthetic contents; nearest 1Hz bitrate and burst/FEC snapshots; arrivals normalized to exactly 60fps."
+}

@@ -1,0 +1,11 @@
+{
+  "installedAt": "2026-09-16T18:41:10.901200+09:00",
+  "apkSha256": "8432ffeb1056c6df042a47fe50c19e57295ec0b6e666c191259c7ac746c45b5d",
+  "device": "TB710FU",
+  "installedApkMatches": true,
+  "method": "adb install -r; installed APK readback SHA-256",
+  "androidTests": 136,
+  "reactDoctor": 100,
+  "typecheck": "PASS",
+  "buildLog": "connection-service-build-final.log"
+}

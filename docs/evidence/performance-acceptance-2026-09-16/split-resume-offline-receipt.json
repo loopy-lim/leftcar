@@ -1,0 +1,18 @@
+{
+  "recordedAt": "2026-09-16T16:37:22.197212+09:00",
+  "artifact": "viewer-split-resume-offline.apk",
+  "apkSha256": "b4dfb87613ce6dff547617be1d3501985f6074c15b7e231a1c115a9884ec0c4e",
+  "installed": false,
+  "deviceAccess": false,
+  "android": {
+    "tests": 133,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "typecheck": "PASS",
+  "reactDoctor": 100,
+  "relatedTypeScriptTests": 22,
+  "splitResume": "source and JVM regression PASS; physical PENDING",
+  "physicalTests": "PAUSED_BY_USER_OUTSIDE"
+}

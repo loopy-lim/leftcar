@@ -1,0 +1,80 @@
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ✓ apps/viewer-expo/src/adaptive-resolution.test.ts (28 tests) 6ms
+ ✓ apps/viewer-expo/src/clipboard-sync.test.ts (27 tests) 24ms
+ ✓ apps/viewer-expo/src/adaptive-launch-stream.test.ts (16 tests) 13ms
+ ✓ apps/viewer-expo/src/streaming-policy.test.ts (19 tests) 30ms
+ ✓ apps/viewer-expo/src/pairing.test.ts (41 tests) 159ms
+stderr | apps/viewer-expo/src/reserved-stream.test.ts > reserved production launch lifecycle > uses the original Host for cleanup when selection has changed
+[leftcar] Host stop request failed Host selection changed
+
+ ✓ apps/viewer-expo/src/reserved-stream.test.ts (11 tests) 14ms
+ ✓ apps/viewer-expo/src/launch-stream.test.ts (35 tests) 141ms
+ ✓ apps/viewer-expo/src/viewer-preferences.test.ts (17 tests) 5ms
+ ✓ apps/viewer-expo/src/session.test.ts (18 tests) 444ms
+ ✓ apps/viewer-expo/src/decoder-budget.test.ts (23 tests) 5ms
+ ✓ apps/viewer-expo/src/encoder-experiment.test.ts (15 tests) 7ms
+stderr | apps/viewer-expo/src/control.test.ts > formatErrorMessage and socket error handling > formats Error objects, strings, error code objects, and null/undefined without undefined
+[leftcar] unmapped control error: custom error
+[leftcar] unmapped control error: string error
+[leftcar] unmapped control error: msg error
+[leftcar] unmapped control error: err property
+
+ ✓ apps/viewer-expo/src/window-aspect-ratio.test.ts (11 tests) 7ms
+ ✓ apps/viewer-expo/src/connect-flow.test.ts (11 tests) 422ms
+ ✓ apps/viewer-expo/src/catalog-helpers.test.ts (19 tests) 6ms
+ ✓ apps/viewer-expo/src/receiver-telemetry.test.ts (14 tests) 4ms
+ ✓ apps/viewer-expo/src/secure-channel.test.ts (8 tests) 68ms
+ ✓ apps/viewer-expo/src/decoder-reservations.test.ts (8 tests) 4ms
+ ✓ apps/viewer-expo/src/stream-termination.test.ts (12 tests) 4ms
+ ✓ apps/viewer-expo/src/control.test.ts (19 tests) 649ms
+stdout | apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > removes a user-closed window immediately so later recovery cannot reopen it
+[leftcar] close event port=5007 matches=1 generation=undefined owned=undefined
+[leftcar] native window closed session=6 port=5007
+[leftcar] window cleanup complete session=6
+
+stdout | apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > stops a late replacement when the window was closed during recovery
+[leftcar] close event port=5007 matches=1 generation=undefined owned=undefined
+[leftcar] native window closed session=6 port=5007
+[leftcar] window cleanup complete session=6
+
+stderr | apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > keeps a failed window retryable without requiring the catalog
+[leftcar] window recovery/cleanup failed network unavailable
+
+stdout | apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > ignores invalid ports and terminal reasons instead of closing another window
+[leftcar] close event port=5999 matches=0 generation=undefined owned=undefined
+
+stdout | apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > ignores a delayed close from the previous native generation on the same port
+[leftcar] close event port=5007 matches=1 generation=old-generation owned=new-generation
+[leftcar] close event port=5007 matches=1 generation=new-generation owned=new-generation
+[leftcar] native window closed session=6 port=5007
+[leftcar] window cleanup complete session=6
+
+ ✓ apps/viewer-expo/src/stream-recovery.test.ts (8 tests) 8ms
+ ✓ apps/viewer-expo/src/display-resize.test.ts (5 tests) 6ms
+ ✓ apps/viewer-expo/src/recent-hosts.test.ts (9 tests) 5ms
+ ✓ apps/viewer-expo/src/udp-stability.test.ts (5 tests) 5ms
+ ✓ apps/viewer-expo/src/panel-density.test.ts (7 tests) 5ms
+ ✓ apps/viewer-expo/src/stream-resolution.test.ts (8 tests) 3ms
+ ✓ apps/viewer-expo/src/auto-reconnect.test.ts (7 tests) 3ms
+ ✓ apps/viewer-expo/src/stream-profile.test.ts (5 tests) 4ms
+ ✓ apps/viewer-expo/src/display-size.test.ts (8 tests) 3ms
+ ✓ apps/viewer-expo/src/localized-error.test.ts (4 tests) 2ms
+ ✓ apps/viewer-expo/src/stream-session-store.test.ts (2 tests) 3ms
+ ✓ apps/viewer-expo/src/discovery-hint.test.ts (4 tests) 2ms
+ ✓ apps/viewer-expo/src/transport-switch.test.ts (6 tests) 2ms
+ ✓ apps/viewer-expo/src/i18n.test.ts (3 tests) 2ms
+ ✓ apps/viewer-expo/src/cameraPermission.test.ts (4 tests) 2ms
+ ✓ apps/viewer-expo/src/transport-label.test.ts (4 tests) 2ms
+ ✓ apps/viewer-expo/src/usb.test.ts (4 tests) 5ms
+ ✓ apps/viewer-expo/src/stream-termination-native.test.ts (1 test) 12ms
+ ✓ apps/viewer-expo/src/status-polling.test.ts (1 test) 1ms
+ ✓ apps/viewer-expo/src/file-transfer.test.ts (17 tests) 1674ms
+   ✓ sendFile > streams sequential chunks with progress and finishes with the host path 1620ms
+
+ Test Files  39 passed (39)
+      Tests  464 passed (464)
+   Start at  23:18:01
+   Duration  2.27s (transform 1.45s, setup 0ms, collect 3.36s, tests 3.76s, environment 5ms, prepare 2.31s)
+

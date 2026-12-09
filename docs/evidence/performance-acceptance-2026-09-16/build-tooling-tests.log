@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ✓ tools/build.tooling.test.mjs (9 tests) 478ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  04:12:22
+   Duration  1.66s (transform 57ms, setup 0ms, collect 287ms, tests 478ms, environment 0ms, prepare 150ms)
+

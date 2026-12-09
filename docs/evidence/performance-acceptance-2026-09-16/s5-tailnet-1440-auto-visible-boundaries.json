@@ -1,0 +1,19 @@
+{
+  "start": {
+    "hostBefore": 1789550228.572043,
+    "hostAfter": 1789550228.627776,
+    "deviceTime": 1789550226.9158218
+  },
+  "apkSha256": "b4dfb87613ce6dff547617be1d3501985f6074c15b7e231a1c115a9884ec0c4e",
+  "devicePid": 15236,
+  "workloadBrowser": "Google Chrome native macOS foreground fullscreen window",
+  "hostBinarySha256": "e1cb4694e7c8400670afbfa45d5dc0b10adbe6466a7578ac7b4967861c444870",
+  "hostShimSha256": "757fbfef9920c40dd29900a9f2096dd1092107f5c4c63282500127cba3ed25ce",
+  "end": {
+    "hostBefore": 1789550411.264103,
+    "hostAfter": 1789550411.421535,
+    "deviceTime": 1789550409.7097263
+  },
+  "collectorReturncode": 0,
+  "workloadBrowserCorrection": "Collector label was hardcoded to IAB; native Chrome was the actual single cadence source. IAB was stopped and navigated to about:blank before this interval."
+}

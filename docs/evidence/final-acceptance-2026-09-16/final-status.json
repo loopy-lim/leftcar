@@ -1,0 +1,11 @@
+{
+  "time": 1789562661.432828,
+  "command": "getStatus",
+  "args": {},
+  "response": {
+    "ok": true,
+    "result": {
+      "sessions": []
+    }
+  }
+}

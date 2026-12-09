@@ -1,0 +1,9 @@
+polling 127.0.0.1:7777 every 1.0s — Ctrl-C to stop
+23:19:35
+23:19:36 | s22 3840x2160@42 splitVertical 13Mbps cap=50 enc=42 rend=- gaps=0 recov=1 idrRes=0 wire=- age=- inRtt=- running
+23:19:37 | s22 3840x2160@60 splitVertical 2Mbps cap=59 enc=60 rend=54 gaps=0 recov=1 idrRes=1 wire=- age=- inRtt=- running
+23:19:38 | s22 3840x2160@59 splitVertical 2Mbps cap=60 enc=59 rend=58 gaps=0 recov=1 idrRes=1 wire=37 age=49 inRtt=10 running
+23:19:39 | s22 3840x2160@59 splitVertical 2Mbps cap=60 enc=59 rend=57 gaps=0 recov=1 idrRes=1 wire=6 age=43 inRtt=10 running
+23:19:40 | s22 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=43 gaps=1 recov=2 idrRes=1 wire=10 age=46 inRtt=10 running
+23:19:41 | s22 3840x2160@55 splitVertical 7Mbps cap=61 enc=55 rend=48 gaps=1 recov=2 idrRes=2 wire=6 age=41 inRtt=10 running
+23:19:42 | s22 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=57 gaps=1 recov=2 idrRes=2 wire=10 age=47 inRtt=10 running

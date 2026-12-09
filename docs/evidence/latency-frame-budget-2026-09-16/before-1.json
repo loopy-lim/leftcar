@@ -1,0 +1,20 @@
+{
+  "arrivalLatenessUs" : {
+    "max" : 382210,
+    "p50" : 201329,
+    "p95" : 377409
+  },
+  "boundary" : "Production FEC, pacing, retransmit bookkeeping, AEAD and UDP sendto on IPv4 loopback (1400-byte plaintext). Recorded delta sizes, fixed 60fps arrivals. No real compressed content, network path, tablet decode or display; not video acceptance.",
+  "capacityWithin60Fps" : false,
+  "frames" : 300,
+  "meanSendUs" : 17889.626666666667,
+  "receivedDatagrams" : 18387,
+  "schema" : 1,
+  "sendUs" : {
+    "max" : 31046,
+    "p50" : 17692,
+    "p95" : 25276
+  },
+  "sentDatagrams" : 18387,
+  "succeeded" : 300
+}

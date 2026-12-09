@@ -1,0 +1,13 @@
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ✓ apps/viewer-expo/src/stream-termination.test.ts (12 tests) 7ms
+ ✓ apps/viewer-expo/src/stream-session-store.test.ts (2 tests) 3ms
+ ✓ apps/viewer-expo/src/stream-recovery.test.ts (7 tests) 5ms
+ ✓ apps/viewer-expo/src/reserved-stream.test.ts (8 tests) 20ms
+
+ Test Files  4 passed (4)
+      Tests  29 passed (29)
+   Start at  22:19:40
+   Duration  744ms (transform 227ms, setup 0ms, collect 762ms, tests 34ms, environment 0ms, prepare 194ms)
+

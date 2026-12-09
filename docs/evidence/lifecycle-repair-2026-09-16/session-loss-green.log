@@ -1,0 +1,11 @@
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ✓ apps/viewer-expo/src/catalog-helpers.test.ts (19 tests) 6ms
+ ✓ apps/viewer-expo/src/session.test.ts (18 tests) 192ms
+
+ Test Files  2 passed (2)
+      Tests  37 passed (37)
+   Start at  22:43:38
+   Duration  565ms (transform 153ms, setup 0ms, collect 174ms, tests 198ms, environment 0ms, prepare 65ms)
+

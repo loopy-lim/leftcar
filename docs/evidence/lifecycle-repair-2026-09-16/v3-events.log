@@ -1,0 +1,18 @@
+--------- beginning of main
+09-16 22:46:21.095 21929 21929 I LeftcarStream: onCreate: instanceId=src-5001 port=5001 host=[tailscale-ip-2]
+09-16 22:46:21.128 21929 21929 I LeftcarStream: surfaceCreated: debounce generation=2 instanceId=src-5001 port=5001
+09-16 22:46:21.128 21929 21929 I LeftcarStream: surfaceCreated: debounce generation=3 instanceId=src-5001 port=5001
+09-16 22:46:21.133 21929 21929 I LeftcarStream: connection service started ownersEmpty=false
+09-16 22:46:21.433 21929 21929 I LeftcarStream: stable Surface attach returned 0 after 1 geometry changes, host=[tailscale-ip-2], source=3840x2160, fps=60, split=true
+09-16 22:46:50.118 21929 21929 I LeftcarStream: surfaceDestroyed: stop=DETACH_RENDERER generation=4 geometryChanges=1 instanceId=src-5001
+09-16 22:46:50.219 21929 21929 I LeftcarStream: detachSurface returned 0; waiting for Surface recreation
+09-16 22:46:50.221 21929 21929 I LeftcarStream: surfaceDestroyed: stop=NONE generation=5 geometryChanges=1 instanceId=src-5001
+09-16 22:48:34.802 21929 21929 I LeftcarStream: surfaceCreated: debounce generation=6 instanceId=src-5001 port=5001
+09-16 22:48:34.803 21929 21929 I LeftcarStream: surfaceCreated: debounce generation=7 instanceId=src-5001 port=5001
+09-16 22:48:35.112 21929 21929 W LeftcarStream: split render recovery requires React/Host re-preparation; instanceId=src-5001 port=5001
+09-16 22:48:36.555 21929 21929 I LeftcarStream: surfaceDestroyed: retired holder ignored instanceId=src-5001
+09-16 22:48:36.556 21929 21929 I LeftcarStream: surfaceDestroyed: retired holder ignored instanceId=src-5001
+09-16 22:48:36.556 21929 21929 I LeftcarStream: rebuilt stream surfaces split=true source=3840x2160 port=5001; awaiting SurfaceHolder callbacks
+09-16 22:48:36.559 21929 21929 I LeftcarStream: surfaceCreated: debounce generation=9 instanceId=src-5001 port=5001
+09-16 22:48:36.560 21929 21929 I LeftcarStream: surfaceCreated: debounce generation=10 instanceId=src-5001 port=5001
+09-16 22:48:36.863 21929 21929 I LeftcarStream: stable Surface attach returned 0 after 1 geometry changes, host=[tailscale-ip-2], source=3840x2160, fps=60, split=true

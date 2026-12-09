@@ -1,0 +1,13 @@
+{
+  "recordedAt": "2026-09-16T18:17:32.670814+09:00",
+  "affectedTrials": [
+    "s2-tailnet-1440-auto",
+    "s2-tailnet-1440-custom16",
+    "s3-tailnet-1440-custom16-mtu1200",
+    "s4-lan-1440-custom16"
+  ],
+  "finding": "IAB source telemetry proved animation within IAB but did not prove that Host Display 0 captured that page. A later tablet frame showed a different desktop. Earlier trial content cannot be established retrospectively.",
+  "disposition": "DIAGNOSTIC_ONLY_CAPTURED_WORKLOAD_UNVERIFIED",
+  "notClaimed": "The later screenshot does not prove which content was captured throughout each earlier interval. Transport/output counters remain observations; controlled high-motion comparison is invalid.",
+  "correctedSetup": "Native macOS Google Chrome foreground fullscreen fixture; tablet visually showed matching seeded texture, shapes and elapsed counter before s5. Stopped IAB and navigated it to about:blank to eliminate duplicate cadence records."
+}

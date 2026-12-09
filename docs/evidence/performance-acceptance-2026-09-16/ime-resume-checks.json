@@ -1,0 +1,21 @@
+{
+  "android": {
+    "tests": 131,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "rustViewer": {
+    "passed": 260,
+    "failed": 0
+  },
+  "swiftInputLanguageUdp": "PASS",
+  "typecheck": "PASS",
+  "reactDoctor": 100,
+  "relatedTypeScriptTests": 59,
+  "nativeTcpRoot": "~/dev/ll3/leftcar/node_modules/react-native-tcp-socket",
+  "physicalCapsLock": "PENDING",
+  "physicalResume1440p": "PENDING",
+  "physicalResumeSplit": "NOT_IMPLEMENTED",
+  "performance": "NOT_ACCEPTED"
+}

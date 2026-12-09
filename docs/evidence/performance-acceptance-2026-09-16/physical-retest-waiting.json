@@ -1,0 +1,15 @@
+{
+  "time": "2026-09-16T13:50:48.036054+09:00",
+  "state": "AWAITING_USER_RECONNECT",
+  "collectorsStopped": [
+    {
+      "pid": 72910,
+      "artifact": "ime-resume-live-r2.log"
+    },
+    {
+      "pid": 49783,
+      "artifact": "mac-ime-apply-r1.log"
+    }
+  ],
+  "resumeCollection": "Read device logcat and Mac unified input logs on user confirmation; no typed text is recorded"
+}

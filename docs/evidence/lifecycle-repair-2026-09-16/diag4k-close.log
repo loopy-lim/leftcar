@@ -1,0 +1,11 @@
+polling 127.0.0.1:7777 every 1.0s — Ctrl-C to stop
+23:14:40 | s21 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=58 gaps=5 recov=1 idrRes=1 wire=6 age=44 inRtt=11 running
+23:14:41 | s21 3840x2160@57 splitVertical 2Mbps cap=57 enc=57 rend=58 gaps=5 recov=1 idrRes=1 wire=6 age=44 inRtt=11 running
+23:14:42 | s21 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=58 gaps=5 recov=1 idrRes=1 wire=6 age=44 inRtt=11 running
+23:14:43 | s21 3840x2160@59 splitVertical 2Mbps cap=59 enc=59 rend=58 gaps=5 recov=1 idrRes=1 wire=6 age=44 inRtt=11 running
+23:14:44 | s21 3840x2160@59 splitVertical 2Mbps cap=59 enc=59 rend=58 gaps=5 recov=1 idrRes=1 wire=6 age=44 inRtt=11 running
+23:14:45 | s21 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=58 gaps=5 recov=1 idrRes=1 wire=6 age=44 inRtt=11 running
+23:14:46 | s21 3840x2160@60 splitVertical 2Mbps cap=61 enc=60 rend=58 gaps=5 recov=1 idrRes=1 wire=6 age=44 inRtt=11 running
+23:14:47 | s21 3840x2160@61 splitVertical 2Mbps cap=60 enc=61 rend=58 gaps=5 recov=1 idrRes=1 wire=6 age=44 inRtt=11 running
+23:14:48 | s21 3840x2160@27 splitVertical 1Mbps cap=27 enc=27 rend=58 gaps=5 recov=1 idrRes=1 wire=6 age=44 inRtt=11 error
+23:14:49 | s21 3840x2160@0 splitVertical 0Mbps cap=0 enc=0 rend=58 gaps=5 recov=1 idrRes=1 wire=6 age=44 inRtt=11 error

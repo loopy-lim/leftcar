@@ -1,0 +1,215 @@
+{
+  "boundary": "distributions of periodic status snapshots, not additive per-frame percentiles",
+  "metrics": {
+    "captureToEncodeP95Us": {
+      "min": 11885,
+      "p50": 12594,
+      "p95": 14693,
+      "max": 15336
+    },
+    "captureQueueWaitP95Us": {
+      "min": 207,
+      "p50": 275,
+      "p95": 404,
+      "max": 494
+    },
+    "encodeOutputP95Us": {
+      "min": 11689,
+      "p50": 12267,
+      "p95": 14333,
+      "max": 14856
+    },
+    "packetizationP95Us": {
+      "min": 135,
+      "p50": 205,
+      "p95": 904,
+      "max": 1014
+    },
+    "encodeSubmitCallP95Us": {
+      "min": 12459,
+      "p50": 14629,
+      "p95": 15877,
+      "max": 16313
+    },
+    "encoderCallbackP95Us": {
+      "min": 11689,
+      "p50": 12267,
+      "p95": 14333,
+      "max": 14856
+    },
+    "sendBlockP95Us": {
+      "min": 4603,
+      "p50": 5877,
+      "p95": 7636,
+      "max": 8011
+    },
+    "sendPaceP95Us": {
+      "min": 14073,
+      "p50": 18179,
+      "p95": 21285,
+      "max": 21794
+    },
+    "encodeInFlight": {
+      "min": 0,
+      "p50": 1,
+      "p95": 1,
+      "max": 1
+    },
+    "pendingFrameOldestAgeUs": {
+      "min": 0,
+      "p50": 0,
+      "p95": 67124,
+      "max": 117903
+    },
+    "currentBitrate": {
+      "min": 6967296,
+      "p50": 10733184,
+      "p95": 14000000,
+      "max": 14000000
+    },
+    "kbps": {
+      "min": 8334,
+      "p50": 15216,
+      "p95": 19836,
+      "max": 20558
+    },
+    "receiverRttMs": {
+      "min": 14,
+      "p50": 25,
+      "p95": 47,
+      "max": 57
+    },
+    "receiverWireMs": {
+      "min": 10,
+      "p50": 26,
+      "p95": 59,
+      "max": 77
+    },
+    "receiverOutputBurstDiscards": {
+      "min": 55,
+      "p50": 219,
+      "p95": 341,
+      "max": 353
+    },
+    "receiverStaleFrames": {
+      "min": 1135,
+      "p50": 2401,
+      "p95": 3113,
+      "max": 3175
+    },
+    "receiverInputDrops": {
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "receiverIncompleteAus": {
+      "min": 0,
+      "p50": 8,
+      "p95": 8,
+      "max": 8
+    },
+    "recoveryKeyframes": {
+      "min": 14,
+      "p50": 19,
+      "p95": 22,
+      "max": 22
+    },
+    "encoderFrameDrops": {
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "networkQueueDropped": {
+      "min": 168,
+      "p50": 253,
+      "p95": 311,
+      "max": 311
+    },
+    "captureQueueDropped": {
+      "min": 18,
+      "p50": 26,
+      "p95": 31,
+      "max": 31
+    },
+    "lastAuBytes": {
+      "min": 10562,
+      "p50": 21471,
+      "p95": 31972,
+      "max": 48066
+    },
+    "lastAuDatagrams": {
+      "min": 14,
+      "p50": 27,
+      "p95": 40,
+      "max": 58
+    },
+    "maxAuBytes": {
+      "min": 381882,
+      "p50": 381882,
+      "p95": 381882,
+      "max": 381882
+    },
+    "maxAuFragments": {
+      "min": 328,
+      "p50": 328,
+      "p95": 328,
+      "max": 328
+    },
+    "receiverFecRestoredFragments": {
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "receiverUnrecoverableFecGroups": {
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    }
+  },
+  "source": {
+    "file": "s6-tailnet-1440-auto-fgs.jsonl",
+    "sha256": "d1072fb7a2764526da6d41805a535bfa3dd8e01b18e9e50d5fed41ddf5762ba2",
+    "sampleCount": 181,
+    "session": 6
+  },
+  "queueSnapshotAudit": {
+    "ageGreaterThanThresholdMs": {
+      "0": 35,
+      "16.667": 24,
+      "33.333": 16,
+      "50": 14,
+      "66.667": 10,
+      "100": 4
+    },
+    "maxPendingFrames": 8,
+    "maxPendingBytes": 234432,
+    "note": "Instantaneous queued frames; excludes current frame already dequeued for transmission. Threshold counts do not measure total duration."
+  },
+  "coarseAssociation": {
+    "queue_age_gt33ms": {
+      "sampleCount": 16,
+      "rttSnapshotMedianMs": 21,
+      "wireSnapshotMedianMs": 29,
+      "renderedFpsSnapshotMedian": 57
+    },
+    "other": {
+      "sampleCount": 165,
+      "rttSnapshotMedianMs": 25,
+      "wireSnapshotMedianMs": 25,
+      "renderedFpsSnapshotMedian": 58
+    },
+    "boundary": "Non-synchronized periodic snapshots; this association cannot establish per-frame causality."
+  },
+  "counterDeltas": {
+    "networkQueueDropped": 143,
+    "receiverOutputBurstDiscards": 298,
+    "receiverInputDrops": 0,
+    "receiverStaleFrames": 2040,
+    "receiverIncompleteAus": 8,
+    "recoveryKeyframes": 8
+  }
+}

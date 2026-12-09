@@ -6,7 +6,7 @@
 
 **창 독립성 실기 검사와 자동 검사는 통과했지만 1440p60 성능은 아직 미합격이다.** 메인 화면이 사라진 뒤에도 영상 창의 복구·종료 처리를 유지하도록 수정했다. 창 수명 실기 결과와 설치본 식별은 아래 증거 및 `completion-receipt.json`에 기록한다.
 
-원본 자료: [`artifacts/lifecycle-repair-2026-09-16/`](../artifacts/lifecycle-repair-2026-09-16/).
+원본 자료: [`artifacts/lifecycle-repair-2026-09-16/`](evidence/lifecycle-repair-2026-09-16/).
 
 ## 수정한 동작
 
@@ -56,7 +56,7 @@ RTT p95 20ms 이하, 프레임 gap·복구 없는 출력 기준을 충족하지 
 
 묶음 16은 불완전 압축 프레임 수와 일부 출력 나이 표본은 낮았지만, 낮은 FPS 구간·RTT·복구 키프레임은 더 나빴다. **현재는 UDP 자동 설정을 유지한다.** 반복 교차 실험이 아닌 한 차례 순차 비교이므로 일반적인 우열이나 인과관계를 확정하지 않는다. 수신 누락과 복구 반복은 확인했지만 Wi-Fi, VPN 경로, 디코더 정체 각각의 기여도는 분리하지 못했다. UDP/P2P라는 사실만으로 성능 합격을 보장하지 않는다.
 
-판정 원본: [`performance-comparison.json`](../artifacts/lifecycle-repair-2026-09-16/performance-comparison.json), `p1-auto-*`, `p2-custom16-*`.
+판정 원본: [`performance-comparison.json`](evidence/lifecycle-repair-2026-09-16/performance-comparison.json), `p1-auto-*`, `p2-custom16-*`.
 
 ### 원본 화면 기록의 구분
 

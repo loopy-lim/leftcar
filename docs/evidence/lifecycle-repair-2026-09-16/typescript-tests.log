@@ -1,0 +1,23 @@
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ✓ apps/viewer-expo/src/stream-termination-native.test.ts (1 test) 27ms
+ ✓ apps/viewer-expo/src/stream-termination.test.ts (12 tests) 3ms
+ ✓ apps/viewer-expo/src/catalog-helpers.test.ts (18 tests) 6ms
+ ✓ apps/viewer-expo/src/stream-session-store.test.ts (2 tests) 2ms
+ ✓ apps/viewer-expo/src/stream-recovery.test.ts (8 tests) 12ms
+ ✓ apps/viewer-expo/src/reserved-stream.test.ts (8 tests) 12ms
+ ✓ apps/viewer-expo/src/launch-stream.test.ts (35 tests) 131ms
+stderr | apps/viewer-expo/src/control.test.ts > formatErrorMessage and socket error handling > formats Error objects, strings, error code objects, and null/undefined without undefined
+[leftcar] unmapped control error: custom error
+[leftcar] unmapped control error: string error
+[leftcar] unmapped control error: msg error
+[leftcar] unmapped control error: err property
+
+ ✓ apps/viewer-expo/src/control.test.ts (19 tests) 592ms
+
+ Test Files  8 passed (8)
+      Tests  103 passed (103)
+   Start at  22:25:50
+   Duration  1.20s (transform 602ms, setup 0ms, collect 1.54s, tests 784ms, environment 1ms, prepare 404ms)
+

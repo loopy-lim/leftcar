@@ -1,0 +1,8 @@
+{
+  "browser": "Arc",
+  "url": "http://127.0.0.1:58211/motion",
+  "navigationTimeOriginSeconds": 1789566677.4725711,
+  "toleranceSeconds": 3,
+  "bindingScreenshot": "perf-source-binding.png",
+  "selectionRule": "Navigation time origin, independent of visibility/running/FPS; retain all states from that document. Other document is the stopped IAB panel."
+}

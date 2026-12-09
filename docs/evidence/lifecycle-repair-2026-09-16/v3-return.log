@@ -1,0 +1,16 @@
+polling 127.0.0.1:7777 every 1.0s — Ctrl-C to stop
+22:48:36
+22:48:38
+22:48:39 | s15 3840x2160@33 splitVertical 15Mbps cap=34 enc=33 rend=- gaps=0 recov=1 idrRes=0 wire=- age=- inRtt=- running
+22:48:40 | s15 3840x2160@50 splitVertical 16Mbps cap=50 enc=50 rend=38 gaps=0 recov=1 idrRes=1 wire=- age=- inRtt=- running
+22:48:41 | s15 3840x2160@55 splitVertical 8Mbps cap=54 enc=55 rend=51 gaps=0 recov=1 idrRes=1 wire=70 age=85 inRtt=16 running
+22:48:42 | s15 3840x2160@49 splitVertical 12Mbps cap=51 enc=49 rend=53 gaps=0 recov=1 idrRes=1 wire=47 age=61 inRtt=16 running
+22:48:43 | s15 3840x2160@52 splitVertical 10Mbps cap=51 enc=52 rend=49 gaps=0 recov=1 idrRes=1 wire=33 age=74 inRtt=16 running
+22:48:44 | s15 3840x2160@48 splitVertical 5Mbps cap=48 enc=48 rend=51 gaps=0 recov=1 idrRes=1 wire=13 age=9 inRtt=16 running
+22:48:45 | s15 3840x2160@43 splitVertical 13Mbps cap=44 enc=43 rend=42 gaps=0 recov=1 idrRes=1 wire=18 age=47 inRtt=16 running
+22:48:46 | s15 3840x2160@58 splitVertical 15Mbps cap=58 enc=58 rend=52 gaps=0 recov=1 idrRes=1 wire=13 age=50 inRtt=16 running
+22:48:47 | s15 3840x2160@59 splitVertical 7Mbps cap=59 enc=59 rend=42 gaps=5 recov=1 idrRes=1 wire=37 age=74 inRtt=16 running
+22:48:48 | s15 3840x2160@60 splitVertical 10Mbps cap=60 enc=60 rend=62 gaps=5 recov=1 idrRes=1 wire=13 age=50 inRtt=16 running
+22:48:49 | s15 3840x2160@59 splitVertical 25Mbps cap=60 enc=59 rend=62 gaps=5 recov=1 idrRes=1 wire=13 age=50 inRtt=16 running
+22:48:50 | s15 3840x2160@59 splitVertical 26Mbps cap=58 enc=59 rend=59 gaps=5 recov=1 idrRes=1 wire=14 age=50 inRtt=16 running
+22:48:51 | s15 3840x2160@57 splitVertical 33Mbps cap=57 enc=57 rend=54 gaps=5 recov=1 idrRes=1 wire=17 age=55 inRtt=16 running

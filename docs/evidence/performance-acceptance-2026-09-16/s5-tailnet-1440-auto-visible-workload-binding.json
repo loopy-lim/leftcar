@@ -1,0 +1,12 @@
+{
+  "recordedAt": "2026-09-16T18:23:51.686721+09:00",
+  "trial": "s5-tailnet-1440-auto-visible",
+  "hostDisplay": 0,
+  "actualViewerSceneVerifiedBeforeTrial": true,
+  "beforeEvidence": "ADB screenshot viewed in tool history at approximately 18:14 KST showed the seeded texture/shapes and advancing elapsed counter, before reopening same source for S5",
+  "actualViewerSceneVerifiedAfterTrial": true,
+  "afterScreenshot": "s5-tablet-workload-end.png",
+  "sourceCadence": "single native Chrome instance; IAB stopped and navigated away",
+  "continuousPixelVideoRecorded": false,
+  "boundary": "Spot checks establish fixture reaches selected stream; continuity between checks is supported by cadence/foreground/status logs, not by full optical recording."
+}

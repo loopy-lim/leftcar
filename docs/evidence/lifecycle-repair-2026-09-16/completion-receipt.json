@@ -1,0 +1,74 @@
+{
+  "createdAt": 1789568754.7421298,
+  "overallAcceptance": "NOT_PASSED",
+  "installedApk": {
+    "time": 1789568349.7486029,
+    "apkSha256": "072d8faa0076d3d057625d70ebed154afc11688b07eca0d4fcbfe639d27e5027",
+    "localApkSha256": "072d8faa0076d3d057625d70ebed154afc11688b07eca0d4fcbfe639d27e5027",
+    "readbackExitCode": 0,
+    "matches": true
+  },
+  "freshTests": {
+    "typescript": 464,
+    "android": 139,
+    "total": 603,
+    "typecheck": "PASS",
+    "reactDoctor": 100,
+    "build": "PASS"
+  },
+  "lifecycle": {
+    "verdict": "PASS",
+    "mainTaskRemoved": 621,
+    "retainedVideoTask": 622,
+    "originalSession": 22,
+    "recoveredSession": 23,
+    "backgroundSeconds": 137.678,
+    "surfaceReattachSeconds": 1.816,
+    "hostSessionAbsentWithinSeconds": 2.954,
+    "postCloseEmptySamples": 9,
+    "afterMainReopenEmptySamples": 8,
+    "scope": "One final 4K split lifecycle scenario; no process-kill or performance acceptance"
+  },
+  "performance": {
+    "verdict": "FAIL",
+    "evidence": "performance-comparison.json",
+    "apkSha256": "99f12781324b77f57801f84d5237d12be26685112de7872b9370f966065d724d",
+    "finalInstalledApkPerformanceRetested": false
+  },
+  "finalState": {
+    "quality": "1440p60 balanced",
+    "qualityEvidence": "final-catalog.xml",
+    "udp": "auto",
+    "udpEvidence": "replacement-start.jsonl",
+    "activeTestSessions": [],
+    "sessionEvidence": "replacement-after-main-reopen.jsonl",
+    "testTabsClosed": true,
+    "appDataReset": false,
+    "commitCreated": false,
+    "pushed": false
+  },
+  "unverified": [
+    "physical Caps/IME, two-finger trackpad and middle-click acceptance",
+    "external WAN/relay path",
+    "long-duration performance acceptance",
+    "1440p H264 versus HEVC comparison",
+    "Parsec and physical input-to-photon comparison"
+  ],
+  "sourceSha256": {
+    "apps/viewer-expo/src/session.ts": "6e65b4cfe54d2ebc00956f0a386c38a762dd4a0d49e64aa20472a6502801977d",
+    "apps/viewer-expo/src/session.test.ts": "22de53a27e70051f9412791f640755bd342bb2ebda95f40408946118e882aaa5",
+    "apps/viewer-expo/src/catalog-helpers.ts": "9396b91c997c6332329d4f87adbf826707d505485df73e6685ef770a16da3d25",
+    "apps/viewer-expo/src/catalog-helpers.test.ts": "dceb44235351272759e29771f363876b7cd15101c1f257b8d07532295639475c",
+    "apps/viewer-expo/src/reserved-stream.ts": "06d3c72f10fa6c9527195de418e9b3dc2f32108603defa5b56fea184240aa8d0",
+    "apps/viewer-expo/src/reserved-stream.test.ts": "cbfd128b0fb3b3e4278b11b70d8a38eaf823a19dc611623f23bead670769d47f",
+    "apps/viewer-expo/src/stream-termination-policy.ts": "fcc579e081990652a20e7a0de40fb5d86740eebc7df73de4f3e452b24297be7a",
+    "apps/viewer-expo/src/stream-recovery.ts": "bb577b25204a35b1fc4874dd60ac761e79e36edc071b8a8c833e205d0876e027",
+    "apps/viewer-expo/src/stream-recovery.test.ts": "c71b7274f25dbeb7f9220cd5146c5d96f0e3fb9a22403af3e5dfc6ef1a7643d5",
+    "apps/viewer-expo/src/stream-session-store.ts": "a3d098a0fe1d4b67f89ef9b5df760e7da5941fe2c4f684a2701ba0390d82ac17",
+    "apps/viewer-expo/src/use-catalog-model.ts": "fe3268b186700338f9efaa433b33f4ebc998ec513203abb432107e87f993e581",
+    "apps/viewer-expo/src/use-stream-controller.ts": "cc1d36b3ad693789c5b1e05857f7050f705abc592bda5d137908ec6ea70e8c62",
+    "apps/viewer-expo/android/app/src/main/java/dev/leftcar/viewer/stream/StreamActivity.kt": "f2ae364e385f61f38dfb3325665659938db654310a1eca5729c35de3c8753300",
+    "apps/viewer-expo/android/app/src/main/java/dev/leftcar/viewer/stream/StreamLauncherModule.kt": "9321b42bb5f8c31e4d94afd4200ac00d93e5f0d525fc0cfa948f62cd31b1ba41",
+    "apps/viewer-expo/android/app/src/test/java/dev/leftcar/viewer/stream/StreamSplitResumeTest.kt": "f29e06e4a5f2cd464bd5e22e0349b2f64e93ba0fe09d5c50fd03a4b63f20a3bd"
+  }
+}

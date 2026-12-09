@@ -1,0 +1,20 @@
+   Compiling android-viewer v0.1.0 (~/dev/ll3/leftcar/native/android-viewer)
+error[E0277]: `output_metadata::OutputMetadata` doesn't implement `Debug`
+   --> native/android-viewer/src/renderer/split_latency.rs:312:5
+    |
+292 | #[derive(Debug, Default)]
+    |          ----- in this derive macro expansion
+...
+312 |     output_metadata: super::output_metadata::OutputMetadata,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `output_metadata::OutputMetadata`
+    |
+    = note: add `#[derive(Debug)]` to `output_metadata::OutputMetadata` or manually `impl Debug for output_metadata::OutputMetadata`
+help: consider annotating `output_metadata::OutputMetadata` with `#[derive(Debug)]`
+   --> native/android-viewer/src/renderer/output_metadata.rs:5:1
+    |
+  5 + #[derive(Debug)]
+  6 | pub struct OutputMetadata {
+    |
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `android-viewer` (lib test) due to 1 previous error

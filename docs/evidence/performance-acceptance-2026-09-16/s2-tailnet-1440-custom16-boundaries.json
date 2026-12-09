@@ -1,0 +1,16 @@
+{
+  "start": {
+    "hostBefore": 1789546920.779763,
+    "hostAfter": 1789546920.908055,
+    "deviceTime": 1789546919.0231621
+  },
+  "apkSha256": "b4dfb87613ce6dff547617be1d3501985f6074c15b7e231a1c115a9884ec0c4e",
+  "devicePid": 15236,
+  "workloadBrowser": "Codex in-app browser",
+  "end": {
+    "hostBefore": 1789547103.369659,
+    "hostAfter": 1789547103.434046,
+    "deviceTime": 1789547101.601952
+  },
+  "collectorReturncode": 0
+}

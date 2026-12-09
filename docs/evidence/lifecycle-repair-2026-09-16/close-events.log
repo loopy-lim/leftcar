@@ -1,0 +1,17 @@
+--------- beginning of main
+09-16 22:29:43.181 16831 16831 W LeftcarStream: split render recovery requires React/Host re-preparation; instanceId=src-5001 port=5001
+09-16 22:29:43.944 16831 16831 I LeftcarStream: surfaceDestroyed: retired holder ignored instanceId=src-5001
+09-16 22:29:43.944 16831 16831 I LeftcarStream: surfaceDestroyed: retired holder ignored instanceId=src-5001
+09-16 22:29:43.944 16831 16831 I LeftcarStream: rebuilt stream surfaces split=true source=3840x2160 port=5001; awaiting SurfaceHolder callbacks
+09-16 22:29:43.959 16831 16831 I LeftcarStream: surfaceCreated: debounce generation=9 instanceId=src-5001 port=5001
+09-16 22:29:43.961 16831 16831 I LeftcarStream: surfaceCreated: debounce generation=10 instanceId=src-5001 port=5001
+09-16 22:29:44.270 16831 16831 I LeftcarStream: stable Surface attach returned 0 after 1 geometry changes, host=[tailscale-ip-2], source=3840x2160, fps=60, split=true
+09-16 22:30:26.354 16831 16831 I LeftcarStream: window retained: Back confirmation port=5001
+09-16 22:34:20.020 16831 16831 I LeftcarStream: window close confirmed port=5001
+09-16 22:34:20.697 16831 16831 I LeftcarStream: surfaceDestroyed: stop=FINAL_RELEASE generation=11 geometryChanges=1 instanceId=src-5001
+09-16 22:34:20.698 16831 16831 I LeftcarStream: final release queued for onDestroy
+09-16 22:34:20.699 16831 16831 I LeftcarStream: surfaceDestroyed: stop=NONE generation=12 geometryChanges=1 instanceId=src-5001
+09-16 22:34:20.709 16831 16831 I LeftcarStream: window destroyed port=5001 finishing=true configuration=false
+09-16 22:34:20.709 16831 16831 I LeftcarStream: onDestroy: final release instanceId=src-5001 attached=false
+09-16 22:34:20.756 16831 16831 I LeftcarStream: connection service stopped
+09-16 22:34:46.551 16831 16868 I ReactNativeJS: Running "main"

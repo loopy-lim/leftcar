@@ -1,0 +1,17 @@
+--------- beginning of main
+09-16 23:05:37.223 27146 27185 I ReactNativeJS: Running "main"
+09-16 23:06:30.016 27146 27146 I LeftcarStream: onCreate: instanceId=src-5001 port=5001 host=[tailscale-ip-2]
+09-16 23:06:30.054 27146 27146 I LeftcarStream: surfaceCreated: debounce generation=2 instanceId=src-5001 port=5001
+09-16 23:06:30.061 27146 27146 I LeftcarStream: connection service started ownersEmpty=false
+09-16 23:06:30.358 27146 27146 I LeftcarStream: stable Surface attach returned 0 after 1 geometry changes, host=[tailscale-ip-2], source=2560x1440, fps=60, split=false
+09-16 23:06:44.378 27146 27146 I LeftcarStream: window retained: Back confirmation port=5001
+09-16 23:07:05.712 27146 27146 I LeftcarStream: window close confirmed port=5001
+09-16 23:07:05.712 27146 27146 I LeftcarStream: window close event port=5001 generation=1147305544721761 current=1147305544721761
+09-16 23:07:05.715 27146 27185 I ReactNativeJS: [leftcar] close event port=5001 matches=1 generation=1147305544721761 owned=1147305544721761
+09-16 23:07:05.715 27146 27185 I ReactNativeJS: [leftcar] native window closed session=19 port=5001
+09-16 23:07:06.328 27146 27146 I LeftcarStream: surfaceDestroyed: stop=FINAL_RELEASE generation=3 geometryChanges=1 instanceId=src-5001
+09-16 23:07:06.328 27146 27146 I LeftcarStream: final release queued for onDestroy
+09-16 23:07:06.331 27146 27146 I LeftcarStream: window destroyed port=5001 finishing=true configuration=false
+09-16 23:07:06.331 27146 27146 I LeftcarStream: onDestroy: final release instanceId=src-5001 attached=false
+09-16 23:07:06.352 27146 27146 I LeftcarStream: connection service stopped
+09-16 23:07:06.399 27146 27185 I ReactNativeJS: [leftcar] window cleanup complete session=19

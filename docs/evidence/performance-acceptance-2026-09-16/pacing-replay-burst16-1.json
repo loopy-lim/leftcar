@@ -1,0 +1,28 @@
+{
+  "boundary" : "independent sampled delta AU sizes; production packet preparation and sleep pacing only; excludes capture encode crypto sendto network receiver display; not physical acceptance",
+  "drainOverFrameBudget" : 2,
+  "mode" : "burst16",
+  "observations" : 181,
+  "pacedBursts" : 402,
+  "pacingDrainUs" : {
+    "max" : 21691,
+    "p50" : 5027,
+    "p95" : 13671
+  },
+  "pacingIncludingTailUs" : {
+    "max" : 25971,
+    "p50" : 10041,
+    "p95" : 16925
+  },
+  "packetBytesBeforeEncryption" : 7405766,
+  "packetPreparationUs" : {
+    "max" : 5991,
+    "p50" : 275,
+    "p95" : 1037
+  },
+  "preparedDatagrams" : 5395,
+  "rounds" : 1,
+  "schema" : 1,
+  "sourceSamples" : 181,
+  "totalDebitOverFrameBudget" : 11
+}

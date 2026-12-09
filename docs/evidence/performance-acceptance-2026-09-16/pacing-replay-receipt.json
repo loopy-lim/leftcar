@@ -1,0 +1,14 @@
+{
+  "valid": true,
+  "trials": 3,
+  "modes": [
+    "recorded",
+    "burst16",
+    "custom16"
+  ],
+  "sampleCountPerTrial": 181,
+  "deviceAccess": false,
+  "streamConflict": false,
+  "probeSha256": "a13cc4b032ab76442d0017653f2c5387bfdd746589442c69950c63b657cc8735",
+  "boundary": "host packet preparation and sleep pacing only; no network or video rendering"
+}

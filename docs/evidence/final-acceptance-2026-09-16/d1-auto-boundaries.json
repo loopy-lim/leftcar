@@ -1,0 +1,18 @@
+{
+  "start": {
+    "hostBefore": 1789560412.3698611,
+    "hostAfter": 1789560412.49226,
+    "deviceTime": 1789560410.560188
+  },
+  "apkSha256": "8432ffeb1056c6df042a47fe50c19e57295ec0b6e666c191259c7ac746c45b5d",
+  "devicePid": 12588,
+  "workloadBrowser": "chrome-display0-verified",
+  "hostBinarySha256": "f0121d907ea966cdc24e04c770168a09503938df60702f1305a6536aa6c6a0d7",
+  "hostShimSha256": "79a094130b527b2d75f1a5b59ae041ad75e17eeaaa904d3c05daaec78fd575e9",
+  "end": {
+    "hostBefore": 1789560594.722879,
+    "hostAfter": 1789560594.780399,
+    "deviceTime": 1789560592.8949182
+  },
+  "collectorReturncode": 0
+}

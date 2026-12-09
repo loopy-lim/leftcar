@@ -1,0 +1,12 @@
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ✓ apps/viewer-expo/src/session.test.ts (15 tests) 146ms
+ ✓ apps/viewer-expo/src/pairing.test.ts (41 tests) 152ms
+ ✓ apps/viewer-expo/src/connect-flow.test.ts (11 tests) 420ms
+
+ Test Files  3 passed (3)
+      Tests  67 passed (67)
+   Start at  12:39:52
+   Duration  1.03s (transform 254ms, setup 0ms, collect 368ms, tests 718ms, environment 0ms, prepare 116ms)
+

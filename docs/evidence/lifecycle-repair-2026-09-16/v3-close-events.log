@@ -1,0 +1,21 @@
+--------- beginning of main
+09-16 22:46:50.118 21929 21929 I LeftcarStream: surfaceDestroyed: stop=DETACH_RENDERER generation=4 geometryChanges=1 instanceId=src-5001
+09-16 22:46:50.219 21929 21929 I LeftcarStream: detachSurface returned 0; waiting for Surface recreation
+09-16 22:46:50.221 21929 21929 I LeftcarStream: surfaceDestroyed: stop=NONE generation=5 geometryChanges=1 instanceId=src-5001
+09-16 22:48:34.802 21929 21929 I LeftcarStream: surfaceCreated: debounce generation=6 instanceId=src-5001 port=5001
+09-16 22:48:34.803 21929 21929 I LeftcarStream: surfaceCreated: debounce generation=7 instanceId=src-5001 port=5001
+09-16 22:48:35.112 21929 21929 W LeftcarStream: split render recovery requires React/Host re-preparation; instanceId=src-5001 port=5001
+09-16 22:48:36.555 21929 21929 I LeftcarStream: surfaceDestroyed: retired holder ignored instanceId=src-5001
+09-16 22:48:36.556 21929 21929 I LeftcarStream: surfaceDestroyed: retired holder ignored instanceId=src-5001
+09-16 22:48:36.556 21929 21929 I LeftcarStream: rebuilt stream surfaces split=true source=3840x2160 port=5001; awaiting SurfaceHolder callbacks
+09-16 22:48:36.559 21929 21929 I LeftcarStream: surfaceCreated: debounce generation=9 instanceId=src-5001 port=5001
+09-16 22:48:36.560 21929 21929 I LeftcarStream: surfaceCreated: debounce generation=10 instanceId=src-5001 port=5001
+09-16 22:48:36.863 21929 21929 I LeftcarStream: stable Surface attach returned 0 after 1 geometry changes, host=[tailscale-ip-2], source=3840x2160, fps=60, split=true
+09-16 22:49:04.989 21929 21929 I LeftcarStream: window retained: Back confirmation port=5001
+09-16 22:49:29.562 21929 21929 I LeftcarStream: window close confirmed port=5001
+09-16 22:49:30.161 21929 21929 I LeftcarStream: surfaceDestroyed: stop=FINAL_RELEASE generation=11 geometryChanges=1 instanceId=src-5001
+09-16 22:49:30.161 21929 21929 I LeftcarStream: final release queued for onDestroy
+09-16 22:49:30.169 21929 21929 I LeftcarStream: surfaceDestroyed: stop=NONE generation=12 geometryChanges=1 instanceId=src-5001
+09-16 22:49:30.189 21929 21929 I LeftcarStream: window destroyed port=5001 finishing=true configuration=false
+09-16 22:49:30.190 21929 21929 I LeftcarStream: onDestroy: final release instanceId=src-5001 attached=false
+09-16 22:49:30.226 21929 21929 I LeftcarStream: connection service stopped

@@ -1,0 +1,157 @@
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ❯ apps/viewer-expo/src/stream-recovery.test.ts (7 tests | 6 failed) 9ms
+   × recovery owned by native windows > restores split video after the catalog unsubscribes and detaches 5ms
+     → expected [ 6 ] to deeply equal [ 7 ]
+   × recovery owned by native windows > removes a user-closed window immediately so later recovery cannot reopen it 1ms
+     → expected [ { session: 6, port: 5007, …(16) } ] to deeply equal []
+   × recovery owned by native windows > stops a late replacement when the window was closed during recovery 0ms
+     → finish is not a function
+   × recovery owned by native windows > coalesces native failure notifications while one restore is pending 0ms
+     → finish is not a function
+   × recovery owned by native windows > shares the recovery claim with catalog actions 1ms
+     → expected 6 to be 7 // Object.is equality
+   × recovery owned by native windows > keeps a failed window retryable without requiring the catalog 1ms
+     → expected null to be 'network unavailable' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > restores split video after the catalog unsubscribes and detaches
+AssertionError: expected [ 6 ] to deeply equal [ 7 ]
+
+- Expected
++ Received
+
+  Array [
+-   7,
++   6,
+  ]
+
+ ❯ apps/viewer-expo/src/stream-recovery.test.ts:38:55
+     36|     h.emit({ port: 5007, reason: 5 });
+     37|     await settle();
+     38|     expect(h.store.getSnapshot().map(s => s.session)).toEqual([7]);
+       |                                                       ^
+     39|     expect(h.store.getSnapshot()[0]?.port).toBe(5007);
+     40|     expect(h.listening()).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > removes a user-closed window immediately so later recovery cannot reopen it
+AssertionError: expected [ { session: 6, port: 5007, …(16) } ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   Object {
++     "activeTarget": Object {
++       "fps": 60,
++       "height": 2160,
++       "width": 3840,
++     },
++     "captureBackend": "screenCaptureKit",
++     "contentMode": "interactive",
++     "encoderExperiment": "splitVertical",
++     "fallbackTarget": null,
++     "fps": 60,
++     "height": 2160,
++     "mediaKey": "fixture",
++     "mediaTransport": "udp",
++     "port": 5007,
++     "qualityState": "native",
++     "session": 6,
++     "sourceIndex": 0,
++     "sourceName": "Display 0",
++     "sourceTarget": Object {
++       "fps": 60,
++       "height": 2160,
++       "width": 3840,
++     },
++     "startedAt": 1,
++     "viewerIps": Array [
++       "[tailscale-ip-1]",
++     ],
++     "width": 3840,
++   },
++ ]
+
+ ❯ apps/viewer-expo/src/stream-recovery.test.ts:48:35
+     46|     const h = setup(); h.store.detachCatalog();
+     47|     h.emit({ port: 5007, reason: 0 });
+     48|     expect(h.store.getSnapshot()).toEqual([]);
+       |                                   ^
+     49|     h.emit({ port: 5007, reason: 5 });
+     50|     await settle();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > stops a late replacement when the window was closed during recovery
+TypeError: finish is not a function
+ ❯ apps/viewer-expo/src/stream-recovery.test.ts:60:5
+     58|     h.emit({ port: 5007, reason: 5 });
+     59|     h.emit({ port: 5007, reason: 0 });
+     60|     finish({ ...active(), session: 7 });
+       |     ^
+     61|     await settle();
+     62|     expect(h.store.getSnapshot()).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > coalesces native failure notifications while one restore is pending
+TypeError: finish is not a function
+ ❯ apps/viewer-expo/src/stream-recovery.test.ts:74:5
+     72|     h.emit({ port: 5007, reason: 4 });
+     73|     h.emit({ port: 5007, reason: 5 });
+     74|     finish(active()); await settle();
+       |     ^
+     75|     expect(h.store.getSnapshot()[0]?.session).toBe(7);
+     76|     expect(nextSession).toBe(8);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > shares the recovery claim with catalog actions
+AssertionError: expected 6 to be 7 // Object.is equality
+
+- Expected
++ Received
+
+- 7
++ 6
+
+ ❯ apps/viewer-expo/src/stream-recovery.test.ts:86:47
+     84|     h.store.recoveryInFlight.delete(6);
+     85|     h.emit({ port: 5007, reason: 5 }); await settle();
+     86|     expect(h.store.getSnapshot()[0]?.session).toBe(7);
+       |                                               ^
+     87|     h.store.update(() => []);
+     88|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  apps/viewer-expo/src/stream-recovery.test.ts > recovery owned by native windows > keeps a failed window retryable without requiring the catalog
+AssertionError: expected null to be 'network unavailable' // Object.is equality
+
+- Expected: 
+"network unavailable"
+
++ Received: 
+null
+
+ ❯ apps/viewer-expo/src/stream-recovery.test.ts:94:40
+     92|     const h = setup(async s => { if (fail) throw new Error("network un…
+     93|     h.emit({ port: 5007, reason: 5 }); await settle();
+     94|     expect(h.store.getRecoveryError()).toBe("network unavailable");
+       |                                        ^
+     95|     expect(h.store.getSnapshot()[0]?.session).toBe(6);
+     96|     expect(h.store.recoveryInFlight.size).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)
+   Start at  22:17:11
+   Duration  593ms (transform 32ms, setup 0ms, collect 32ms, tests 9ms, environment 0ms, prepare 33ms)
+

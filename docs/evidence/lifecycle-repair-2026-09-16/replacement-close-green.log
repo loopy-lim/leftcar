@@ -1,0 +1,13 @@
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+stderr | apps/viewer-expo/src/reserved-stream.test.ts > reserved production launch lifecycle > uses the original Host for cleanup when selection has changed
+[leftcar] Host stop request failed Host selection changed
+
+ ✓ apps/viewer-expo/src/reserved-stream.test.ts (11 tests) 13ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  23:17:25
+   Duration  541ms (transform 115ms, setup 0ms, collect 202ms, tests 13ms, environment 0ms, prepare 39ms)
+

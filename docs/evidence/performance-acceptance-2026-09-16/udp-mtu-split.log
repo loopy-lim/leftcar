@@ -1,0 +1,9 @@
+split genuine-PLI: block start
+split genuine-PLI: session built
+2026-09-16 17:35:36.403 leftcar-split-test[20161:150258831] Leftcar split recovery split-genuine-pli-test: viewer or transport requested IDR
+split genuine-PLI: first PLI rebuilt once ok
+2026-09-16 17:35:36.404 leftcar-split-test[20161:150258831] Leftcar split recovery split-genuine-pli-test: viewer or transport requested IDR
+split genuine-PLI: immediate PLI rebuilt fresh ok
+split genuine-PLI: pending boundary coalesced ok
+2026-09-16 17:35:36.404 leftcar-split-test[20161:150258831] Leftcar split recovery split-genuine-pli-test: split pair send failed
+split genuine-PLI: invalidate rebuilds ok

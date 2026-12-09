@@ -1,0 +1,11 @@
+polling 127.0.0.1:7777 every 1.0s — Ctrl-C to stop
+23:23:12 | s23 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=60 gaps=0 recov=1 idrRes=1 wire=26 age=61 inRtt=13 running
+23:23:13
+23:23:14
+23:23:15
+23:23:16
+23:23:17
+23:23:18
+23:23:19
+23:23:20
+23:23:21

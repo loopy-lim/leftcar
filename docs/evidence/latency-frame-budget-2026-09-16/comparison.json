@@ -1,0 +1,41 @@
+{
+  "before": {
+    "meanSendUsMedian": 18333.31,
+    "arrivalP95Us": [
+      377409,
+      506640,
+      523714
+    ],
+    "sendP95Us": [
+      25276,
+      27119,
+      25450
+    ],
+    "framesTotal": 900,
+    "receivedTotal": 55161,
+    "sentTotal": 55161
+  },
+  "after": {
+    "meanSendUsMedian": 15403.093333333334,
+    "arrivalP95Us": [
+      9577,
+      14862,
+      8841
+    ],
+    "sendP95Us": [
+      21219,
+      22750,
+      21457
+    ],
+    "framesTotal": 900,
+    "receivedTotal": 55161,
+    "sentTotal": 55161
+  },
+  "scope": "Host IPv4 loopback send capacity, fixed 60fps replay of recorded high-motion delta sizes; not physical video acceptance.",
+  "regressionVerdict": "PASS",
+  "fixtureSha256": "951de0fd4357628a8b3a5250665f90cd86f29486a02990be082cb514803b6f94",
+  "binarySha256": {
+    "before": "9d47663686b385036a662f2159c21f9263972cf74b3bcad5aab21106c45c3a66",
+    "after": "d72dd945ca6a291128a1ee365b3e5e628d30742d038b3596b091fb0225921026"
+  }
+}

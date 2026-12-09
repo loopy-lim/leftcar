@@ -1,0 +1,18 @@
+--------- beginning of main
+         1789565308.545 16831 16831 I LeftcarStream: onCreate: instanceId=src-5001 port=5001 host=[tailscale-ip-2]
+         1789565308.597 16831 16831 I LeftcarStream: surfaceCreated: debounce generation=2 instanceId=src-5001 port=5001
+         1789565308.598 16831 16831 I LeftcarStream: surfaceCreated: debounce generation=3 instanceId=src-5001 port=5001
+         1789565308.608 16831 16831 I LeftcarStream: connection service started ownersEmpty=false
+         1789565308.902 16831 16831 I LeftcarStream: stable Surface attach returned 0 after 1 geometry changes, host=[tailscale-ip-2], source=3840x2160, fps=60, split=true
+         1789565348.354 16831 16831 I LeftcarStream: surfaceDestroyed: stop=DETACH_RENDERER generation=4 geometryChanges=1 instanceId=src-5001
+         1789565348.454 16831 16831 I LeftcarStream: detachSurface returned 0; waiting for Surface recreation
+         1789565348.456 16831 16831 I LeftcarStream: surfaceDestroyed: stop=NONE generation=5 geometryChanges=1 instanceId=src-5001
+         1789565382.879 16831 16831 I LeftcarStream: surfaceCreated: debounce generation=6 instanceId=src-5001 port=5001
+         1789565382.880 16831 16831 I LeftcarStream: surfaceCreated: debounce generation=7 instanceId=src-5001 port=5001
+         1789565383.181 16831 16831 W LeftcarStream: split render recovery requires React/Host re-preparation; instanceId=src-5001 port=5001
+         1789565383.944 16831 16831 I LeftcarStream: surfaceDestroyed: retired holder ignored instanceId=src-5001
+         1789565383.944 16831 16831 I LeftcarStream: surfaceDestroyed: retired holder ignored instanceId=src-5001
+         1789565383.944 16831 16831 I LeftcarStream: rebuilt stream surfaces split=true source=3840x2160 port=5001; awaiting SurfaceHolder callbacks
+         1789565383.959 16831 16831 I LeftcarStream: surfaceCreated: debounce generation=9 instanceId=src-5001 port=5001
+         1789565383.961 16831 16831 I LeftcarStream: surfaceCreated: debounce generation=10 instanceId=src-5001 port=5001
+         1789565384.270 16831 16831 I LeftcarStream: stable Surface attach returned 0 after 1 geometry changes, host=[tailscale-ip-2], source=3840x2160, fps=60, split=true

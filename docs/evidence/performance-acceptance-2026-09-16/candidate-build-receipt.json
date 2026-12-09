@@ -1,0 +1,7 @@
+{
+  "hostSameSigningRequirement": true,
+  "hostFreshShimMatchesBundle": true,
+  "apkSha256": "9b1e6cb68116e5539ff828cb02207b233e1198e8447b877352889de66a9d0770",
+  "hostBinarySha256": "b68a8d621848e9e94ee519cdb2d652e9f9db05df907b2daf13ffc28d03bcbbb9",
+  "hostShimSha256": "5e5a3e4f260181966eabbfcc749f3687d016590ed51a7556d92399edf0b2c418"
+}

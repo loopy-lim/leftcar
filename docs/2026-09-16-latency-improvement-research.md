@@ -12,7 +12,7 @@
 
 ### 1.1 현재 실패를 설명하는 로컬 근거
 
-유효한 기준은 S6 `2560×1440@60 / HEVC RTVC / Tailscale direct / UDP auto / 즉시 Surface 출력`이다. 실제 고동작 장면과 태블릿 표시 대응을 확인한 181.31초 기록이며, APK SHA는 `8432ffeb1056c6df042a47fe50c19e57295ec0b6e666c191259c7ac746c45b5d`다. 같은 LAN에서의 Tailscale 직접 연결이므로 외부 인터넷 경로의 성능 증거는 아니다. [S6 측정 결과](/Users/loopy/dev/ll3/leftcar/artifacts/performance-acceptance-2026-09-16/s6-tailnet-1440-auto-fgs-metrics.json), [기존 검증 보고서](2026-09-16-adb-acceptance-followup.md)
+유효한 기준은 S6 `2560×1440@60 / HEVC RTVC / Tailscale direct / UDP auto / 즉시 Surface 출력`이다. 실제 고동작 장면과 태블릿 표시 대응을 확인한 181.31초 기록이며, APK SHA는 `8432ffeb1056c6df042a47fe50c19e57295ec0b6e666c191259c7ac746c45b5d`다. 같은 LAN에서의 Tailscale 직접 연결이므로 외부 인터넷 경로의 성능 증거는 아니다. [S6 측정 결과](evidence/performance-acceptance-2026-09-16/s6-tailnet-1440-auto-fgs-metrics.json), [기존 검증 보고서](2026-09-16-adb-acceptance-followup.md)
 
 | 관측 | S6 결과 | 판단 범위 |
 | --- | --- | --- |
@@ -25,7 +25,7 @@
 | 네트워크 / 복구 | RTT 스냅샷 p95 47ms, 새 복구 키프레임 8회 | 앱의 probe RTT에는 수신 루프 처리 대기도 영향을 줄 수 있다. |
 | 누적 카운터 변화 | Host networkQueueDropped +143, decoded output discard +298, decoder input drop 0 | 구간이 다르고 영향이 겹칠 수 있으므로 더해 손실 프레임 수로 삼지 않는다. |
 
-근거: [원본 상태 JSONL](/Users/loopy/dev/ll3/leftcar/artifacts/performance-acceptance-2026-09-16/s6-tailnet-1440-auto-fgs.jsonl), [단계별 스냅샷 재분석](/Users/loopy/dev/ll3/leftcar/artifacts/performance-acceptance-2026-09-16/s6-stage-snapshot-audit.json). 기존 gate를 같은 원본에 다시 적용해 출력 안정성·loss·recovery 실패가 재현됐다.
+근거: [원본 상태 JSONL](evidence/performance-acceptance-2026-09-16/s6-tailnet-1440-auto-fgs.jsonl), [단계별 스냅샷 재분석](evidence/performance-acceptance-2026-09-16/s6-stage-snapshot-audit.json). 기존 gate를 같은 원본에 다시 적용해 출력 안정성·loss·recovery 실패가 재현됐다.
 
 **관측과 원인 가설은 구분한다.** 33.33ms 초과 대기 표본의 RTT 중앙값은 21ms, 나머지는 25ms였다. 현재 낮은 해상도의 시계열만으로 “무선 RTT가 올라서 모든 대기가 생겼다”라고 단정할 수 없다. queue age, 전송 중인 프레임, 복구 요청, 수신·출력 시각을 프레임별로 연결해야 한다. `maxAuBytes=381,882`는 구간 시작부터 동일한 생애 최대값이므로 S6 중 관측한 키프레임 크기로 해석하지 않는다.
 

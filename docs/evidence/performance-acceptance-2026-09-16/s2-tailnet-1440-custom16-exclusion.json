@@ -1,0 +1,7 @@
+{
+  "verdict": "EXCLUDED",
+  "reason": "Concurrent tablet app tests moved Leftcar out of foreground during collection; source viewport also changed. Not a controlled pacing comparison.",
+  "samples": 181,
+  "activeSessionSamples": 2,
+  "recordedAt": "2026-09-16T17:27:19.131740+09:00"
+}

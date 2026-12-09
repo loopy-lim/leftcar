@@ -1,0 +1,38 @@
+$ vitest run apps/host-desktop/src/PairingPanel.test.tsx
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+stderr | apps/host-desktop/src/PairingPanel.test.tsx > lets an existing paired device review its saved display access
+Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:
+1. You might have mismatching versions of React and the renderer (such as React DOM)
+2. You might be breaking the Rules of Hooks
+3. You might have more than one copy of React in the same app
+See https://react.dev/link/invalid-hook-call for tips about how to debug and fix this problem.
+
+ ❯ apps/host-desktop/src/PairingPanel.test.tsx (1 test | 1 failed) 80ms
+   × lets an existing paired device review its saved display access 79ms
+     → Cannot read properties of null (reading 'useContext')
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/host-desktop/src/PairingPanel.test.tsx > lets an existing paired device review its saved display access
+TypeError: Cannot read properties of null (reading 'useContext')
+ ❯ Object.useContext node_modules/react/cjs/react.development.js:1212:25
+ ❯ useLucideContext node_modules/lucide-react/src/context.ts:42:39
+ ❯ node_modules/lucide-react/src/Icon.ts:39:9
+ ❯ Object.react_stack_bottom_frame node_modules/.bun/react-dom@19.2.3+83d5fd7b249dbeef/node_modules/react-dom/cjs/react-dom-server-legacy.node.development.js:9808:18
+ ❯ renderWithHooks node_modules/.bun/react-dom@19.2.3+83d5fd7b249dbeef/node_modules/react-dom/cjs/react-dom-server-legacy.node.development.js:5062:19
+ ❯ renderElement node_modules/.bun/react-dom@19.2.3+83d5fd7b249dbeef/node_modules/react-dom/cjs/react-dom-server-legacy.node.development.js:6017:39
+ ❯ retryNode node_modules/.bun/react-dom@19.2.3+83d5fd7b249dbeef/node_modules/react-dom/cjs/react-dom-server-legacy.node.development.js:6428:21
+ ❯ renderNodeDestructive node_modules/.bun/react-dom@19.2.3+83d5fd7b249dbeef/node_modules/react-dom/cjs/react-dom-server-legacy.node.development.js:6367:11
+ ❯ finishFunctionComponent node_modules/.bun/react-dom@19.2.3+83d5fd7b249dbeef/node_modules/react-dom/cjs/react-dom-server-legacy.node.development.js:5106:13
+ ❯ renderElement node_modules/.bun/react-dom@19.2.3+83d5fd7b249dbeef/node_modules/react-dom/cjs/react-dom-server-legacy.node.development.js:6025:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  17:45:44
+   Duration  777ms (transform 90ms, setup 0ms, collect 202ms, tests 80ms, environment 0ms, prepare 39ms)
+
+error: script "test" exited with code 1

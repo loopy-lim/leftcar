@@ -1,0 +1,25 @@
+{
+  "recordedAt": "2026-09-16T17:52:34.567989+09:00",
+  "hostBinarySha256": "e1cb4694e7c8400670afbfa45d5dc0b10adbe6466a7578ac7b4967861c444870",
+  "shimSha256": "757fbfef9920c40dd29900a9f2096dd1092107f5c4c63282500127cba3ed25ce",
+  "grantSummary": [
+    {
+      "reviewed": true,
+      "sourceCount": 1,
+      "input": true
+    },
+    {
+      "reviewed": true,
+      "sourceCount": 1,
+      "input": true
+    }
+  ],
+  "grantJournalDirtyWhileRunning": true,
+  "source": "current Host source and route MTU shim; full release build",
+  "checks": {
+    "sourceGrantTests": 23,
+    "relatedTypeScriptTests": 28,
+    "typecheck": "PASS",
+    "reactDoctor": 100
+  }
+}

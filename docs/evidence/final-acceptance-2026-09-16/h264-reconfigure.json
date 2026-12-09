@@ -1,0 +1,16 @@
+{
+  "time": 1789561424.466235,
+  "command": "reconfigureStream",
+  "args": {
+    "session": 4,
+    "width": 2560,
+    "height": 1440,
+    "fps": 60,
+    "qualityState": "native",
+    "encoderExperiment": "rateControl"
+  },
+  "response": {
+    "ok": false,
+    "error": "replacement stream failed: UDP reachability proof failed for [tailscale-ip-1]:5005"
+  }
+}

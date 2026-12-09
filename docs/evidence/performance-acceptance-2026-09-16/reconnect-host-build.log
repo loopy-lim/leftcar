@@ -1,0 +1,51 @@
+$ tauri build --config src-tauri/tauri.macos.conf.json --bundles app --target "aarch64-apple-darwin" -- --locked
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `bun run build`
+$ bun run --cwd ../.. check:react-runtime && tsc --noEmit && vite build
+$ bun tools/check-react-runtime-versions.mjs
+React runtime versions are exact and compatible (19.2.3).
+vite v6.4.3 building for production...
+transforming...
+✓ 1898 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   2.32 kB │ gzip:   1.07 kB
+dist/assets/index-lEpP8sFr.css   35.46 kB │ gzip:   6.88 kB
+dist/assets/index-BOyWQt6W.js   396.71 kB │ gzip: 119.36 kB
+✓ built in 1.20s
+   Compiling objc2-exception-helper v0.1.1
+   Compiling tokio v1.53.1
+   Compiling leftcar-host-desktop v0.1.2 (~/dev/ll3/leftcar/apps/host-desktop/src-tauri)
+   Compiling objc2 v0.6.4
+   Compiling block2 v0.6.2
+   Compiling objc2-core-foundation v0.3.2
+   Compiling dispatch2 v0.3.1
+   Compiling objc2-foundation v0.3.2
+   Compiling objc2-core-graphics v0.3.2
+   Compiling objc2-app-kit v0.3.2
+   Compiling objc2-web-kit v0.3.2
+   Compiling muda v0.19.3
+   Compiling tao v0.35.3
+   Compiling window-vibrancy v0.6.0
+   Compiling arboard v3.6.1
+   Compiling rfd v0.15.4
+   Compiling wry v0.55.1
+   Compiling tauri-runtime v2.11.3
+   Compiling tray-icon v0.24.2
+   Compiling tauri-runtime-wry v2.11.4
+   Compiling tauri v2.11.5
+   Compiling tauri-plugin-clipboard-manager v2.3.3
+    Finished `release` profile [optimized] target(s) in 1m 11s
+       Built application at: ~/dev/ll3/leftcar/apps/host-desktop/src-tauri/target/aarch64-apple-darwin/release/leftcar-host-desktop
+    Bundling Leftcar Host.app (~/dev/ll3/leftcar/apps/host-desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Leftcar Host.app)
+     Signing with identity "[signing-identity]"
+Signing with identity "[signing-identity]"
+Signing ~/dev/ll3/leftcar/apps/host-desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Leftcar Host.app/Contents/MacOS/leftcar-host-desktop
+~/dev/ll3/leftcar/apps/host-desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Leftcar Host.app/Contents/MacOS/leftcar-host-desktop: replacing existing signature
+Signing with identity "[signing-identity]"
+Signing ~/dev/ll3/leftcar/apps/host-desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Leftcar Host.app
+~/dev/ll3/leftcar/apps/host-desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Leftcar Host.app: replacing existing signature
+        Warn skipping app notarization, no APPLE_ID & APPLE_PASSWORD & APPLE_TEAM_ID or APPLE_API_KEY & APPLE_API_ISSUER & APPLE_API_KEY_PATH environment variables found
+    Finished 1 bundle at:
+        ~/dev/ll3/leftcar/apps/host-desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Leftcar Host.app
+

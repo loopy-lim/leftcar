@@ -1,0 +1,13 @@
+✔ Select projects › @leftcar/host-desktop, @leftcar/viewer-android, @leftcar/viewer-expo
+✔ Scanned 143 files in 2.3s
+
+React Doctor — leftcar
+Score: 100 / 100 Great
+
+✔ No issues found!
+  Full diagnostics written to $TMPDIR/react-doctor-7dda7dba-86b8-4d98-a865-2d4d4763a9ed
+npm notice
+npm notice New minor version of npm available! 11.18.0 -> 11.19.1
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v11.19.1
+npm notice To update run: npm install -g npm@11.19.1
+npm notice

@@ -1,0 +1,1 @@
+pong from [peer] ([tailscale-ip-1]) via [lan-ip-1]:37849 in 10ms

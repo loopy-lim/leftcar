@@ -1,0 +1,16 @@
+{
+  "verifiedAt": 1789530242.860838,
+  "package": "leftcar.ll3.kr",
+  "device": "TB710FU",
+  "apkSha256": "fcc922b0c9effbf70ec7cdb6f191cc061ef793330baf712bcefd4c24c8a39085",
+  "installedApkSha256": "fcc922b0c9effbf70ec7cdb6f191cc061ef793330baf712bcefd4c24c8a39085",
+  "installedPath": "/data/app/~~qcSrPCxxM6HJ5Upywu-qUg==/leftcar.ll3.kr-Ga9ut-A28GVp8q5diGZhuA==/base.apk",
+  "androidUnitTests": 126,
+  "failures": 0,
+  "reactDoctorScore": 100,
+  "typecheck": "PASS",
+  "physicalScroll": "WAITING_FOR_RECONNECT",
+  "physicalLanguageSwitch": "WAITING_FOR_RECONNECT",
+  "physicalMiddleClick": "WAITING_FOR_RECONNECT",
+  "streamChanges": "scroll fallback only; video pipeline matches previous measurement candidate"
+}

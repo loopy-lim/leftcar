@@ -1,0 +1,10 @@
+{
+  "native/macos-capture-shim/Sources/Transport/UdpFramePacingBudget.swift": true,
+  "native/macos-capture-shim/Sources/Transport/UdpPacingPolicy.swift": true,
+  "native/macos-capture-shim/Sources/Transport/CaptureSession+UdpPacket.swift": true,
+  "native/macos-capture-shim/Sources/Capture/CaptureSession+Setup.swift": true,
+  "native/macos-capture-shim/Tests/UdpFramePacingBudgetTests.swift": true,
+  "tools/network-probe/UdpSendReplayProbe.swift": true,
+  "tools/build-macos-capture-shim.zsh": true,
+  "docs/2026-09-16-udp-frame-budget-improvement.md": true
+}

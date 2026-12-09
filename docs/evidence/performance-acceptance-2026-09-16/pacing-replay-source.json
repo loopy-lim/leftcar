@@ -1,0 +1,6 @@
+{
+  "source": "s1-1440-high-motion.jsonl",
+  "sha256": "f4e30bdcff190dcab42a45529fd8e082d71f6a38de8d496ae2edfe7abfec6c31",
+  "sampleCount": 181,
+  "note": "1 Hz AU snapshots, not the complete per-frame trace; keyframe identity unavailable; replays delta classification only"
+}

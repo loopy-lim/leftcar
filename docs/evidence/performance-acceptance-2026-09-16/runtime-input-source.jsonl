@@ -1,0 +1,3 @@
+2026-09-16 18:23:12.412 leftcar-read-input-source[67944:150947156] Error received in message reply handler: Connection invalid
+2026-09-16 18:23:12.412 leftcar-read-input-source[67944:150947170] Connection Invalid error for service com.apple.hiservices-xpcservice.
+{"inputSource":"com.apple.keylayout.ABC","hostTime":1789550592.4140968}

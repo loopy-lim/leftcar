@@ -1,0 +1,11 @@
+{
+  "time": 1789562432.638772,
+  "command": "stopStream",
+  "args": {
+    "session": 10
+  },
+  "response": {
+    "ok": true,
+    "result": {}
+  }
+}

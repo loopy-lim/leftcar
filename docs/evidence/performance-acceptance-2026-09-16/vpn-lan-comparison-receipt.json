@@ -1,0 +1,17 @@
+{
+  "recordedAt": "2026-09-16T18:09:35.285341+09:00",
+  "authorization": "User approved temporary Lenovo Tailscale disconnect for LAN comparison and restoration afterward",
+  "vpnBefore": "connected, exit node None",
+  "androidRouteBefore": "[lan-ip-2] dev tun1 src [tailscale-ip-1]",
+  "vpnOffRoute": "[lan-ip-2] dev wlan0 src [lan-ip-1]",
+  "vpnOffPingMs": [
+    8.237,
+    8.778
+  ],
+  "macRouteToLan": "en0 MTU 1500",
+  "macRouteToTailnet": "utun3 MTU 1280",
+  "lanCatalogAndStream": "Connected using existing saved credential without a new Host approval",
+  "trial": "s4-lan-1440-custom16",
+  "restoration": "PASS: Tailscale switch checked true, Connected visible, tailnet ping succeeds",
+  "restoredAt": "2026-09-16T18:10:53.854122+09:00"
+}

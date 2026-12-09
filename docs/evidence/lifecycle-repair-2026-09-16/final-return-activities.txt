@@ -1,0 +1,600 @@
+ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)
+Display #0 (activities from top to bottom):
+  * Task{a7c8d62 #613 type=standard I=leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    mLastNonFullscreenBounds=Rect(160, 220 - 3040, 1840)
+    isSleeping=false
+    topResumedActivity=ActivityRecord{110539863 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity t613, isEmbedded=false}
+    * Hist  #0: ActivityRecord{110539863 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity t613, isEmbedded=false}
+      packageName=leftcar.ll3.kr processName=leftcar.ll3.kr
+      launchedFromUid=10326 launchedFromPackage=leftcar.ll3.kr launchedFromFeature=null userId=0
+      app=ProcessRecord{c673ce2 19803:leftcar.ll3.kr/u0a326}
+      Intent { dat=leftcar-stream://session/[tailscale-ip-2]/5001/5001 flg=0x30080000 xflg=0x4 cmp=leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity (has extras) }
+      rootOfTask=true task=Task{a7c8d62 #613 type=standard I=leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+      taskAffinity=null
+      mActivityComponent=leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity
+      baseDir=/data/app/~~in_wzU56yo2IrLOBeRlq0g==/leftcar.ll3.kr-ZTas0nVKbanARyhx8QY_5Q==/base.apk
+      dataDir=/data/user/0/leftcar.ll3.kr
+      stateNotNeeded=false componentSpecified=true mActivityType=standard
+      compat={400dpi always-compat} theme=0x7f12000d
+      mLastReportedConfigurations:
+        mGlobalConfig={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.9469 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+        mOverrideConfig={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_90} s.3 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+      mLastReportedActivityWindowInfo=ActivityWindowInfo{isEmbedded=false, taskBounds=Rect(0, 0 - 3200, 2000), taskFragmentBounds=Rect(0, 0 - 3200, 2000)}
+      CurrentConfiguration={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_90} s.4 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+      RequestedOverrideConfiguration={0.0 ?mcc0mnc ?localeList ?layoutDir ?swdp ?wdp ?hdp ?density ?lsize ?long ?ldr ?wideColorGamut ?orien ?uimode ?night ?mot-uimode ?touch ?keyb/?/? ?nav/? winConfig={ mBounds=Rect(0, 0 - 0, 0) mAppBounds=null mMaxBounds=Rect(0, 0 - 0, 0) mDisplayRotation=undefined mWindowingMode=undefined mAreBoundsLetterboxed=false mActivityType=standard mAlwaysOnTop=undefined mRotation=undefined} themeResource=null ?fontWeightAdjustment inPcmode =0}
+      taskDescription: label="Display 0" icon=null iconResource=/0 iconFilename=null primaryColor=0
+        backgroundColor=ff303030 statusBarColor=0 navigationBarColor=0
+       backgroundColorFloating=ff424242
+      launchFailed=false launchCount=0 lastLaunchTime=-1m52s598ms
+      mHaveState=false mIcicle=null
+      state=RESUMED delayedResume=false finishing=false
+      keysPaused=false inHistory=true idle=true
+      occludesParent=true mNoDisplay=false immersive=false launchMode=0
+      mActivityType=standard
+      windows=[Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}]
+      windowType=2
+      mOccludesParent=true
+      overrideOrientation=SCREEN_ORIENTATION_UNSPECIFIED
+      requestedOrientation=SCREEN_ORIENTATION_UNSPECIFIED
+      mVisibleRequested=true mVisible=true mClientVisible=true reportedDrawn=true reportedVisible=true
+      mNumInterestingWindows=5 mNumDrawnWindows=5 allDrawn=true)
+      startingData=null firstWindowDrawn=true
+      nowVisible=true lastVisibleTime=-14s941ms
+      windowFullscreen=false
+      resizeMode=RESIZE_MODE_RESIZEABLE
+      manifest-orientation=SCREEN_ORIENTATION_UNSPECIFIED
+      mLastReportedMultiWindowMode=false mLastReportedPictureInPictureMode=false
+      supportsSizeChanges=SIZE_CHANGES_UNSUPPORTED_METADATA
+      configChanges=0x80000fb3
+      neverSandboxDisplayApis=false
+      alwaysSandboxDisplayApis=false
+      restartmode=user_continue
+      isTransparentPolicyRunning=false
+      areBoundsLetterboxed=false
+      isLetterboxRunning=false
+
+  * Task{fd02d22 #1 type=home U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Task{c5c990e #6 type=home I=com.zui.launcher/.drawer.DrawerLauncher U=0 rootTaskId=1 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      mLastPausedActivity: ActivityRecord{204970294 u0 com.zui.launcher/.drawer.DrawerLauncher t6, isEmbedded=false}
+      isSleeping=false
+      * Hist  #0: ActivityRecord{204970294 u0 com.zui.launcher/.drawer.DrawerLauncher t6, isEmbedded=false}
+        packageName=com.zui.launcher processName=com.zui.launcher
+        launchedFromUid=0 launchedFromPackage=null launchedFromFeature=null userId=0
+        app=ProcessRecord{4209ca0 3845:com.zui.launcher/u0a108}
+        Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.zui.launcher/.drawer.DrawerLauncher (has extras) }
+        rootOfTask=true task=Task{c5c990e #6 type=home I=com.zui.launcher/.drawer.DrawerLauncher}
+        taskAffinity=null
+        mActivityComponent=com.zui.launcher/.drawer.DrawerLauncher
+        baseDir=/system/priv-app/ZuiLauncher/ZuiLauncher.apk
+        dataDir=/data/user/0/com.zui.launcher
+        stateNotNeeded=true componentSpecified=true mActivityType=home
+        compat={400dpi always-compat} theme=0x7f120025
+        mLastReportedConfigurations:
+          mGlobalConfig={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.9384 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+          mOverrideConfig={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_90} s.101 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+        mLastReportedActivityWindowInfo=ActivityWindowInfo{isEmbedded=false, taskBounds=Rect(0, 0 - 3200, 2000), taskFragmentBounds=Rect(0, 0 - 3200, 2000)}
+        CurrentConfiguration={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_90} s.101 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+        RequestedOverrideConfiguration={0.0 ?mcc0mnc ?localeList ?layoutDir ?swdp ?wdp ?hdp ?density ?lsize ?long ?ldr ?wideColorGamut ?orien ?uimode ?night ?mot-uimode ?touch ?keyb/?/? ?nav/? winConfig={ mBounds=Rect(0, 0 - 0, 0) mAppBounds=null mMaxBounds=Rect(0, 0 - 0, 0) mDisplayRotation=undefined mWindowingMode=undefined mAreBoundsLetterboxed=false mActivityType=home mAlwaysOnTop=undefined mRotation=undefined} themeResource=null ?fontWeightAdjustment inPcmode =0}
+        taskDescription: label="null" icon=null iconResource=/0 iconFilename=null primaryColor=fff5f5f5
+          backgroundColor=ff000000 statusBarColor=0 navigationBarColor=0
+         backgroundColorFloating=ff2b2b2b
+        launchFailed=false launchCount=0 lastLaunchTime=-1d21h50m41s380ms
+        mHaveState=true mIcicle=Bundle[mParcelledData.dataSize=12844]
+        state=STOPPED delayedResume=false finishing=false
+        keysPaused=false inHistory=true idle=true
+        occludesParent=true mNoDisplay=false immersive=false launchMode=2
+        mActivityType=home
+        windows=[Window{1c64801 u0 com.zui.launcher/com.zui.launcher.drawer.DrawerLauncher}, Window{93001dd u0 com.zui.launcher/com.zui.launcher.drawer.DrawerLauncher}]
+        windowType=2
+        mOccludesParent=true
+        overrideOrientation=SCREEN_ORIENTATION_UNSPECIFIED
+        requestedOrientation=SCREEN_ORIENTATION_UNSPECIFIED
+        mVisibleRequested=false mVisible=false mClientVisible=false reportedDrawn=false reportedVisible=false
+        mAppStopped=true
+        mNumInterestingWindows=2 mNumDrawnWindows=2 allDrawn=false)
+        nowVisible=false lastVisibleTime=-1m32s312ms
+        connections={ConnectionRecord{a75010e u0 com.zui.launcher/com.android.quickstep.TouchInteractionService:@bb6eb09 flags=0x0}}
+        windowFullscreen=false
+        resizeMode=RESIZE_MODE_RESIZEABLE
+        manifest-orientation=SCREEN_ORIENTATION_UNSPECIFIED
+        mLastReportedMultiWindowMode=false mLastReportedPictureInPictureMode=false
+        supportsSizeChanges=SIZE_CHANGES_UNSUPPORTED_METADATA
+        configChanges=0xdf3
+        neverSandboxDisplayApis=false
+        alwaysSandboxDisplayApis=false
+        restartmode=user_continue
+        isTransparentPolicyRunning=false
+        areBoundsLetterboxed=false
+        isLetterboxRunning=false
+
+  * Task{fa61344 #522 type=standard A=10284:com.tailscale.ipn U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    mLastPausedActivity: ActivityRecord{169234929 u0 com.tailscale.ipn/.MainActivity t522, isEmbedded=false}
+    isSleeping=false
+    * Hist  #0: ActivityRecord{169234929 u0 com.tailscale.ipn/.MainActivity t522, isEmbedded=false}
+      packageName=com.tailscale.ipn processName=com.tailscale.ipn
+      launchedFromUid=10108 launchedFromPackage=com.zui.launcher launchedFromFeature=null userId=0
+      app=ProcessRecord{1ff5947 12339:com.tailscale.ipn/u0a284}
+      Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 xflg=0x4 cmp=com.tailscale.ipn/.MainActivity bnds=[1241,1425][1600,1775] }
+      rootOfTask=true task=Task{fa61344 #522 type=standard A=10284:com.tailscale.ipn}
+      taskAffinity=10284:com.tailscale.ipn
+      mActivityComponent=com.tailscale.ipn/.MainActivity
+      baseDir=/data/app/~~VgnXbO28thmyo3EU1qTilA==/com.tailscale.ipn-Rk9poAwJJvuI22UdQtqCgQ==/base.apk
+      dataDir=/data/user/0/com.tailscale.ipn
+      splitDir=[/data/app/~~VgnXbO28thmyo3EU1qTilA==/com.tailscale.ipn-Rk9poAwJJvuI22UdQtqCgQ==/split_config.arm64_v8a.apk, /data/app/~~VgnXbO28thmyo3EU1qTilA==/com.tailscale.ipn-Rk9poAwJJvuI22UdQtqCgQ==/split_config.ko.apk, /data/app/~~VgnXbO28thmyo3EU1qTilA==/com.tailscale.ipn-Rk9poAwJJvuI22UdQtqCgQ==/split_config.xxhdpi.apk]
+      stateNotNeeded=false componentSpecified=true mActivityType=standard
+      compat={400dpi always-compat} theme=0x7f100191
+      mLastReportedConfigurations:
+        mGlobalConfig={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.9394 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+        mOverrideConfig={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_90} s.3 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+      mLastReportedActivityWindowInfo=ActivityWindowInfo{isEmbedded=false, taskBounds=Rect(0, 0 - 3200, 2000), taskFragmentBounds=Rect(0, 0 - 3200, 2000)}
+      CurrentConfiguration={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_90} s.9 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+      RequestedOverrideConfiguration={0.0 ?mcc0mnc ?localeList ?layoutDir ?swdp ?wdp ?hdp ?density ?lsize ?long ?ldr ?wideColorGamut ?orien ?uimode ?night ?mot-uimode ?touch ?keyb/?/? ?nav/? winConfig={ mBounds=Rect(0, 0 - 0, 0) mAppBounds=null mMaxBounds=Rect(0, 0 - 0, 0) mDisplayRotation=undefined mWindowingMode=undefined mAreBoundsLetterboxed=false mActivityType=standard mAlwaysOnTop=undefined mRotation=undefined} themeResource=null ?fontWeightAdjustment inPcmode =0}
+      taskDescription: label="null" icon=null iconResource=/0 iconFilename=null primaryColor=ff000000
+        backgroundColor=ff303030 statusBarColor=ff000000 navigationBarColor=ffffffff
+       backgroundColorFloating=ff424242
+      launchFailed=false launchCount=0 lastLaunchTime=-9h44m12s808ms
+      launchCookie=android.os.BinderProxy@643da72
+      mHaveState=true mIcicle=Bundle[mParcelledData.dataSize=4224]
+      state=STOPPED delayedResume=false finishing=false
+      keysPaused=false inHistory=true idle=true
+      occludesParent=true mNoDisplay=false immersive=false launchMode=2
+      mActivityType=standard
+      windows=[Window{58909a9 u0 com.tailscale.ipn/com.tailscale.ipn.MainActivity}]
+      windowType=2
+      mOccludesParent=true
+      overrideOrientation=SCREEN_ORIENTATION_UNSPECIFIED
+      requestedOrientation=SCREEN_ORIENTATION_UNSPECIFIED
+      mVisibleRequested=false mVisible=false mClientVisible=false reportedDrawn=false reportedVisible=false
+      mAppStopped=true
+      mNumInterestingWindows=1 mNumDrawnWindows=1 allDrawn=false)
+      nowVisible=false lastVisibleTime=-4h30m58s802ms
+      windowFullscreen=false
+      resizeMode=RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION
+      manifest-orientation=SCREEN_ORIENTATION_UNSPECIFIED
+      mLastReportedMultiWindowMode=false mLastReportedPictureInPictureMode=false
+      supportsSizeChanges=SIZE_CHANGES_UNSUPPORTED_METADATA
+      configChanges=0xda3
+      neverSandboxDisplayApis=false
+      alwaysSandboxDisplayApis=false
+      restartmode=user_continue
+      isTransparentPolicyRunning=false
+      areBoundsLetterboxed=false
+      isLetterboxRunning=false
+
+  * Task{ad14b45 #539 type=standard A=10163:com.google.android.gms U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    mLastPausedActivity: ActivityRecord{41221985 u0 com.google.android.gms/.octarine.ui.OctarineActivity t539, isEmbedded=false}
+    isSleeping=false
+    * Hist  #0: ActivityRecord{41221985 u0 com.google.android.gms/.octarine.ui.OctarineActivity t539, isEmbedded=false}
+      packageName=com.google.android.gms processName=com.google.android.gms.ui
+      launchedFromUid=10163 launchedFromPackage=com.google.android.gms launchedFromFeature=com.google.android.gms.notifications userId=0
+      app=ProcessRecord{f60ba8 31263:com.google.android.gms.ui/u0a163}
+      Intent { flg=0x2080000 cmp=com.google.android.gms/.octarine.ui.OctarineActivity (has extras) }
+      rootOfTask=true task=Task{ad14b45 #539 type=standard A=10163:com.google.android.gms}
+      taskAffinity=10163:com.google.android.gms
+      mActivityComponent=com.google.android.gms/.octarine.ui.OctarineActivity
+      baseDir=/data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/base.apk
+      dataDir=/data/user/0/com.google.android.gms
+      splitDir=[/data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_AdsDynamite_installtime.apk, /data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_CronetDynamite_installtime.apk, /data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_DynamiteLoader_installtime.apk, /data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_DynamiteModulesA_installtime.apk, /data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_DynamiteModulesC_installtime.apk, /data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_GoogleCertificates_installtime.apk, /data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_MapsDynamite_installtime.apk, /data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_MeasurementDynamite_installtime.apk, /data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_config.ko.apk, /data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_config.xxhdpi.apk, /data/app/~~GlyYMXd0n7piIvSvNQdT0w==/com.google.android.gms-I4awhqlyNA8YO-UbX2EJiQ==/split_maps_core_dynamite_ondemand.apk]
+      stateNotNeeded=false componentSpecified=true mActivityType=standard
+      compat={400dpi always-compat} theme=0x7f160b9f
+      mLastReportedConfigurations:
+        mGlobalConfig={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.9412 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+        mOverrideConfig={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_90} s.2 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+      mLastReportedActivityWindowInfo=ActivityWindowInfo{isEmbedded=false, taskBounds=Rect(0, 0 - 3200, 2000), taskFragmentBounds=Rect(0, 0 - 3200, 2000)}
+      CurrentConfiguration={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_90} s.2 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+      taskDescription: label="null" icon=null iconResource=/0 iconFilename=null primaryColor=ff212121
+        backgroundColor=ff303030 statusBarColor=0 navigationBarColor=ffffffff
+       backgroundColorFloating=ff424242
+      launchFailed=false launchCount=0 lastLaunchTime=-4h50m16s170ms
+      mHaveState=true mIcicle=Bundle[mParcelledData.dataSize=10200]
+      state=STOPPED delayedResume=false finishing=false
+      keysPaused=false inHistory=true idle=true
+      occludesParent=true mNoDisplay=false immersive=false launchMode=0
+      mActivityType=standard
+      windows=[Window{1683e8d u0 com.google.android.gms/com.google.android.gms.octarine.ui.OctarineActivity}]
+      windowType=2
+      mOccludesParent=true
+      overrideOrientation=SCREEN_ORIENTATION_UNSPECIFIED
+      requestedOrientation=SCREEN_ORIENTATION_UNSPECIFIED
+      mVisibleRequested=false mVisible=false mClientVisible=false reportedDrawn=false reportedVisible=false
+      mAppStopped=true
+      mNumInterestingWindows=1 mNumDrawnWindows=1 allDrawn=false)
+      nowVisible=false lastVisibleTime=-4h50m16s7ms
+      windowFullscreen=false
+      resizeMode=RESIZE_MODE_RESIZEABLE
+      manifest-orientation=SCREEN_ORIENTATION_UNSPECIFIED
+      mLastReportedMultiWindowMode=false mLastReportedPictureInPictureMode=false
+      supportsSizeChanges=SIZE_CHANGES_UNSUPPORTED_METADATA
+      configChanges=0xd83
+      neverSandboxDisplayApis=false
+      alwaysSandboxDisplayApis=false
+      restartmode=user_continue
+      isTransparentPolicyRunning=false
+      areBoundsLetterboxed=false
+      isLetterboxRunning=false
+
+  * Task{134860a #3 type=undefined U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+    mCreatedByOrganizer=true
+    * Task{67844f1 #5 type=undefined U=0 rootTaskId=3 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+      mBounds=Rect(-1, -1 - 0, 0)
+      mCreatedByOrganizer=true
+      isSleeping=false
+    * Task{15d1498 #4 type=undefined U=0 rootTaskId=3 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+      mBounds=Rect(-1, -1 - 0, 0)
+      mCreatedByOrganizer=true
+      isSleeping=false
+
+  Resumed activities in task display areas (from top to bottom):
+    Resumed: ActivityRecord{110539863 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity t613, isEmbedded=false}
+
+  ResumedActivity: ActivityRecord{110539863 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity t613, isEmbedded=false}
+
+ActivityTaskSupervisor state:
+  topDisplayFocusedRootTask=Task{a7c8d62 #613 type=standard I=leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+  Display: mDisplayId=0 (organized)
+    init=2000x3200 400dpi mMinSizeOfResizeableTaskDp=220 cur=3200x2000 app=3200x2000 rng=2000x2000-3200x3200
+    deferred=false mLayoutNeeded=false
+  mSetIgnoreOrientationRequest=true
+  overrideConfig={1.0 ?mcc0mnc [ko_KR] ldltr sw800dp w1280dp h800dp 400dpi xlrg hdr widecg land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 3200, 2000) mAppBounds=Rect(0, 0 - 3200, 2000) mMaxBounds=Rect(0, 0 - 3200, 2000) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.9295 themeResource=null fontWeightAdjustment=0 inPcmode =0}
+  mHasSetIgnoreOrientationRequest=true ignoreOrientationRequest=true
+  mLayoutSeq=37572
+  mCurrentFocus=Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+  mFocusedApp=ActivityRecord{110539863 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity t613, isEmbedded=false}
+
+  mHoldScreenWindow=Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+  mObscuringWindow=null
+  mLastWakeLockHoldingWindow=Window{dc679bb u0 SnapshotStartingWindow for taskId=613}
+  mLastWakeLockObscuringWindow=null
+
+  displayId=0
+  mWallpaperTarget=null
+  mLastWallpaperZoomOut=0.0
+  token WallpaperWindowToken{6ec8d3c showWhenLocked=true}:
+    mWallpaperX=0.0
+    mWallpaperY=0.5
+    mWallpaperXStep=NA
+    mWallpaperYStep=NA
+    mWallpaperDisplayOffsetX=NA
+    mWallpaperDisplayOffsetY=NA
+
+  mSystemGestureExclusion=SkRegion()
+
+  Display areas in top down Z order:
+    * Leaf:36:36
+    * HideDisplayCutout:32:35
+      * OneHanded:34:35
+        * AppZoomOut:34:35
+          * Leaf:34:35
+      * AppZoomOut:33:33
+        * Leaf:33:33
+      * OneHanded:32:32
+        * AppZoomOut:32:32
+          * Leaf:32:32
+    * WindowedMagnification:0:31
+      * HideDisplayCutout:26:31
+        * OneHanded:26:31
+          * AppZoomOut:26:31
+            * Leaf:26:31
+      * Leaf:24:25
+      * HideDisplayCutout:18:23
+        * OneHanded:18:23
+          * AppZoomOut:23:23
+            * Leaf:23:23
+          * Leaf:22:22
+          * AppZoomOut:20:21
+            * Leaf:20:21
+          * Leaf:19:19
+          * AppZoomOut:18:18
+            * Leaf:18:18
+      * OneHanded:17:17
+        * Leaf:17:17
+      * HideDisplayCutout:16:16
+        * OneHanded:16:16
+          * AppZoomOut:16:16
+            * Leaf:16:16
+      * OneHanded:15:15
+        * Leaf:15:15
+      * HideDisplayCutout:0:14
+        * OneHanded:0:14
+          * AppZoomOut:2:14
+            * ImePlaceholder:13:14
+              * ImeContainer
+            * Leaf:3:12
+            * DefaultTaskDisplayArea (organized)
+          * Leaf:1:1
+          * AppZoomOut:0:0
+            * Leaf:0:0
+
+  Task display areas in top down Z order:
+    TaskDisplayArea DefaultTaskDisplayArea
+      overrideConfig={0.0 ?mcc0mnc ?localeList ?layoutDir ?swdp ?wdp ?hdp ?density ?lsize ?long ?ldr ?wideColorGamut ?orien ?uimode ?night ?mot-uimode ?touch ?keyb/?/? ?nav/? winConfig={ mBounds=Rect(0, 0 - 0, 0) mAppBounds=null mMaxBounds=Rect(0, 0 - 0, 0) mDisplayRotation=undefined mWindowingMode=fullscreen mAreBoundsLetterboxed=false mActivityType=undefined mAlwaysOnTop=undefined mRotation=undefined} themeResource=null ?fontWeightAdjustment inPcmode =0}
+      mPreferredTopFocusableRootTask=Task{a7c8d62 #613 type=standard I=leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+      mLastFocusedRootTask=Task{a7c8d62 #613 type=standard I=leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+      Application tokens in top down Z order:
+      * Task{a7c8d62 #613 type=standard I=leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+        bounds=[0,0][3200,2000]
+        * ActivityRecord{110539863 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity t613, isEmbedded=false}
+      * Task{fd02d22 #1 type=home U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+        bounds=[0,0][3200,2000]
+        * Task{c5c990e #6 type=home I=com.zui.launcher/.drawer.DrawerLauncher U=0 rootTaskId=1 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+          bounds=[0,0][3200,2000]
+          * ActivityRecord{204970294 u0 com.zui.launcher/.drawer.DrawerLauncher t6, isEmbedded=false}
+      * Task{fa61344 #522 type=standard A=10284:com.tailscale.ipn U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+        bounds=[0,0][3200,2000]
+        * ActivityRecord{169234929 u0 com.tailscale.ipn/.MainActivity t522, isEmbedded=false}
+      * Task{ad14b45 #539 type=standard A=10163:com.google.android.gms U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+        bounds=[0,0][3200,2000]
+        * ActivityRecord{41221985 u0 com.google.android.gms/.octarine.ui.OctarineActivity t539, isEmbedded=false}
+      * Task{134860a #3 type=undefined U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+        bounds=[0,0][3200,2000]
+        * Task{67844f1 #5 type=undefined U=0 rootTaskId=3 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+          bounds=[-550,-550][0,0]
+        * Task{15d1498 #4 type=undefined U=0 rootTaskId=3 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+          bounds=[-550,-550][0,0]
+
+  no ScreenFreezeAnimation 
+
+  rootHomeTask=Task=1
+
+   mDeferAppearTaskMap empty 
+
+  PinnedTaskController
+    mIsImeShowing=false
+    mImeHeight=0
+    mMinAspectRatio=0.41841003
+    mMaxAspectRatio=2.39
+
+  DisplayFrames w=3200 h=2000 r=1
+
+  DisplayPolicy
+    mCarDockEnablesAccelerometer=true mDeskDockEnablesAccelerometer=true
+    mDockMode=EXTRA_DOCK_STATE_UNDOCKED mLidState=LID_OPEN
+    mAwake=true mScreenOnEarly=true mScreenOnFully=true
+    mKeyguardDrawComplete=true mWindowManagerDrawComplete=true
+    mHdmiPlugged=false
+    mLastBehavior=SHOW_TRANSIENT_BARS_BY_SWIPE
+    mShowingDream=false mDreamingLockscreen=false
+    mStatusBar=Window{922f0ab u0 StatusBar}
+    mExpandedPanel=Window{f1825f0 u0 NotificationShade}
+    isKeyguardShowing=false
+    mLeftGestureHost=Window{7a30480 u0 Taskbar}
+    mTopGestureHost=Window{922f0ab u0 StatusBar}
+    mRightGestureHost=Window{7a30480 u0 Taskbar}
+    mBottomGestureHost=Window{7a30480 u0 Taskbar}
+    mFocusedWindow=Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+    mTopFullscreenOpaqueWindowState=Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+    mTopFullscreenOpaqueWindowState_NoneOvFreeform_OnDefaultDisplay=Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+    mSystemBarColorApps={ActivityRecord{110539863 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity t613, isEmbedded=false}}
+    mNavBarColorWindowCandidate=Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+    mNavBarBackgroundWindowCandidate=Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+    mLastStatusBarAppearanceRegions=
+      AppearanceRegion{ bounds=[0,0][3200,2000]}
+    mLastLetterboxDetails=
+    mStatusBarBackgroundWindows=
+      Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+    mTopIsFullscreen=true
+    mImeInsetsConsumed=false
+    mForceShowNavigationBarEnabled=false mAllowLockscreenWhenOn=false
+    mRemoteInsetsControllerControlsSystemBars=false
+    mDecorInsetsInfo:
+      ROTATION_0={nonDecorInsets=[0,0][0,0], overrideNonDecorInsets=[0,0][0,38], configInsets=[0,0][0,0], overrideConfigInsets=[0,98][0,38], nonDecorFrame=[0,0][2000,3200], overrideNonDecorFrame=[0,0][2000,3162], configFrame=[0,0][2000,3200], overrideConfigFrame=[0,98][2000,3162]}
+      ROTATION_90={nonDecorInsets=[0,0][0,0], overrideNonDecorInsets=[0,0][0,38], configInsets=[0,0][0,0], overrideConfigInsets=[0,98][0,38], nonDecorFrame=[0,0][3200,2000], overrideNonDecorFrame=[0,0][3200,1962], configFrame=[0,0][3200,2000], overrideConfigFrame=[0,98][3200,1962]}
+      ROTATION_180={nonDecorInsets=[0,0][0,0], overrideNonDecorInsets=[0,0][0,38], configInsets=[0,0][0,0], overrideConfigInsets=[0,98][0,38], nonDecorFrame=[0,0][2000,3200], overrideNonDecorFrame=[0,0][2000,3162], configFrame=[0,0][2000,3200], overrideConfigFrame=[0,98][2000,3162]}
+      ROTATION_270={nonDecorInsets=[0,0][0,0], overrideNonDecorInsets=[0,0][0,38], configInsets=[0,0][0,0], overrideConfigInsets=[0,98][0,38], nonDecorFrame=[0,0][3200,2000], overrideNonDecorFrame=[0,0][3200,1962], configFrame=[0,0][3200,2000], overrideConfigFrame=[0,98][3200,1962]}
+    SystemGestures:
+      mDisplayCutoutTouchableRegionSize=0
+      mSwipeStartThreshold=Rect(60, 60 - 60, 60)
+      mSwipeDistanceThreshold=60
+    mPreventStatusBar=false
+    mPreventNavigationBar=false
+
+  DisplayRotation
+    mCurrentAppOrientation=SCREEN_ORIENTATION_UNSPECIFIED
+    mLastOrientation=-1
+    mRotation=1 mDeferredRotationPauseCount=0
+    mLandscapeRotation=ROTATION_90 mSeascapeRotation=ROTATION_270
+    mPortraitRotation=ROTATION_0 mUpsideDownRotation=ROTATION_180
+    mSupportAutoRotation=true
+    WindowOrientationListener
+      mEnabled=true
+      mCurrentRotation=ROTATION_90
+      mSensorType=null
+      mSensor={Sensor name="Device Orientation  Wakeup", vendor="QTI", version=1, type=27, maxRange=1.0, resolution=1.0, power=0.025, minDelay=0}
+      mRate=2
+      OrientationSensorJudge
+        mDesiredRotation=ROTATION_90
+        mProposedRotation=ROTATION_90
+        mTouching=false
+        mTouchEndedTimestampNanos=1281404028167432
+        mLastRotationResolution=1
+
+    mCarDockRotation=-1 mDeskDockRotation=-1
+    mUserRotationMode=USER_ROTATION_FREE mUserRotation=ROTATION_0 mCameraRotationMode=0 mAllowAllRotations=unknown
+    mDemoHdmiRotation=ROTATION_90 mDemoHdmiRotationLock=false mUndockedHdmiRotation=-1
+    mLidOpenRotation=-1
+    mFixedToUserRotation=false
+
+    RotationHistory
+      09-11 01:18:42.953 ROTATION_90 to ROTATION_0
+        source=null SCREEN_ORIENTATION_UNSET
+        mode=USER_ROTATION_FREE user=ROTATION_0 sensor=ROTATION_90
+        ignoreRequest=true
+      DisplayRotationCompatPolicy{ isTreatmentEnabledForDisplay=true mLastReportedOrientation=SCREEN_ORIENTATION_UNSPECIFIED topActivity=com.workspacebrowser/.MainActivity isTreatmentEnabledForActivity=falsemCameraStateMonitor= CameraIdPackageNameBiMapping={ mPackageToCameraIdMap={} } }
+       reversionSlots= NOSENSOR false, CAMERA false HALF_FOLD false
+      09-11 01:18:43.081 ROTATION_0 to ROTATION_90
+        source=null SCREEN_ORIENTATION_UNSET
+        mode=USER_ROTATION_FREE user=ROTATION_0 sensor=ROTATION_90
+        ignoreRequest=true
+      DisplayRotationCompatPolicy{ isTreatmentEnabledForDisplay=true mLastReportedOrientation=SCREEN_ORIENTATION_UNSPECIFIED topActivity=com.workspacebrowser/.MainActivity isTreatmentEnabledForActivity=falsemCameraStateMonitor= CameraIdPackageNameBiMapping={ mPackageToCameraIdMap={} } }
+       reversionSlots= NOSENSOR false, CAMERA false HALF_FOLD false
+      09-11 03:29:44.738 ROTATION_90 to ROTATION_0
+        source=null SCREEN_ORIENTATION_UNSET
+        mode=USER_ROTATION_LOCKED user=ROTATION_0 sensor=ROTATION_90
+        ignoreRequest=true
+      DisplayRotationCompatPolicy{ isTreatmentEnabledForDisplay=true mLastReportedOrientation=SCREEN_ORIENTATION_UNSPECIFIED topActivity=dev.loopy.keybridge/.MainActivity isTreatmentEnabledForActivity=falsemCameraStateMonitor= CameraIdPackageNameBiMapping={ mPackageToCameraIdMap={} } }
+       reversionSlots= NOSENSOR false, CAMERA false HALF_FOLD false
+      09-11 03:29:44.831 ROTATION_0 to ROTATION_90
+        source=null SCREEN_ORIENTATION_UNSET
+        mode=USER_ROTATION_FREE user=ROTATION_0 sensor=ROTATION_90
+        ignoreRequest=true
+      DisplayRotationCompatPolicy{ isTreatmentEnabledForDisplay=true mLastReportedOrientation=SCREEN_ORIENTATION_UNSPECIFIED topActivity=dev.loopy.keybridge/.MainActivity isTreatmentEnabledForActivity=falsemCameraStateMonitor= CameraIdPackageNameBiMapping={ mPackageToCameraIdMap={} } }
+       reversionSlots= NOSENSOR false, CAMERA false HALF_FOLD false
+      09-15 01:32:13.285 ROTATION_90 to ROTATION_0
+        source=Window{f1825f0 u0 NotificationShade} SCREEN_ORIENTATION_USER
+        mode=USER_ROTATION_LOCKED user=ROTATION_0 sensor=-2
+      DisplayRotationCompatPolicy{ isTreatmentEnabledForDisplay=false }
+       reversionSlots= NOSENSOR false, CAMERA false HALF_FOLD false
+      09-15 01:33:20.977 ROTATION_0 to ROTATION_90
+        source=Window{f1825f0 u0 NotificationShade} SCREEN_ORIENTATION_USER
+        mode=USER_ROTATION_FREE user=ROTATION_0 sensor=ROTATION_90
+      DisplayRotationCompatPolicy{ isTreatmentEnabledForDisplay=false }
+       reversionSlots= NOSENSOR false, CAMERA false HALF_FOLD false
+      09-15 13:38:19.201 ROTATION_90 to ROTATION_0
+        source=ActivityRecord{204970294 u0 com.zui.launcher/.drawer.DrawerLauncher t6, isEmbedded=false} SCREEN_ORIENTATION_UNSPECIFIED
+        mode=USER_ROTATION_LOCKED user=ROTATION_0 sensor=ROTATION_90
+        ignoreRequest=true
+      DisplayRotationCompatPolicy{ isTreatmentEnabledForDisplay=true mLastReportedOrientation=SCREEN_ORIENTATION_UNSPECIFIED topActivity=leftcar.ll3.kr/dev.leftcar.viewer.MainActivity isTreatmentEnabledForActivity=falsemCameraStateMonitor= CameraIdPackageNameBiMapping={ mPackageToCameraIdMap={} } }
+       reversionSlots= NOSENSOR false, CAMERA false HALF_FOLD false
+      09-15 13:38:19.370 ROTATION_0 to ROTATION_90
+        source=null SCREEN_ORIENTATION_UNSET
+        mode=USER_ROTATION_FREE user=ROTATION_0 sensor=ROTATION_90
+        ignoreRequest=true
+      DisplayRotationCompatPolicy{ isTreatmentEnabledForDisplay=true mLastReportedOrientation=SCREEN_ORIENTATION_UNSPECIFIED topActivity=leftcar.ll3.kr/dev.leftcar.viewer.MainActivity isTreatmentEnabledForActivity=falsemCameraStateMonitor= CameraIdPackageNameBiMapping={ mPackageToCameraIdMap={} } }
+       reversionSlots= NOSENSOR false, CAMERA false HALF_FOLD false
+
+        RotationLockHistory
+          09-16 22:29:09.524: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+          09-16 22:30:27.653: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+          09-16 22:34:49.269: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+          09-16 22:35:16.634: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+          09-16 22:38:49.798: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+          09-16 22:39:13.696: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+          09-16 22:40:20.247: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+          09-16 22:40:46.774: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+
+  InputConsumers:
+    name=recents_animation_input_consumer pid=3845 user=UserHandle{0}
+
+  WindowInsetsStateController
+    InsetsState
+      mDisplayFrame=Rect(0, 0 - 3200, 2000)
+      mDisplayCutout=DisplayCutout{insets=Rect(0, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=0 displayHeight=0 physicalDisplayWidth=0 physicalDisplayHeight=0 density={0.0} cutoutSpec={} rotation={0} scale={0.0} physicalPixelDisplaySizeRatio={0.0}}} sideOverrides=null}
+      mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=0, center=Point(0, 0)}, RoundedCorner{position=TopRight, radius=0, center=Point(0, 0)}, RoundedCorner{position=BottomRight, radius=0, center=Point(0, 0)}, RoundedCorner{position=BottomLeft, radius=0, center=Point(0, 0)}]}
+      mRoundedCornerFrame=Rect(0, 0 - 0, 0)
+      mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2960, 0 - 3165, 98) rotation=1}
+      mDisplayShape=DisplayShape{ spec=1406003047 displayWidth=2000 displayHeight=3200 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}
+        InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2000][3200,2000] visible=false flags= sideHint=NONE boundingRects=null
+        InsetsSource id=1d2b0000 type=statusBars frame=[0,0][3200,98] visible=false flags= sideHint=TOP boundingRects=null
+        InsetsSource id=1d2b0005 type=mandatorySystemGestures frame=[0,0][3200,98] visible=true flags= sideHint=TOP boundingRects=null
+        InsetsSource id=1d2b0006 type=tappableElement frame=[0,0][3200,98] visible=true flags= sideHint=TOP boundingRects=null
+        InsetsSource id=40a70001 type=navigationBars frame=[0,1962][3200,2000] visible=false flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM boundingRects=null
+        InsetsSource id=40a70004 type=systemGestures frame=[0,0][75,2000] visible=true flags= sideHint=LEFT boundingRects=null
+        InsetsSource id=40a70005 type=mandatorySystemGestures frame=[0,1962][3200,2000] visible=true flags= sideHint=BOTTOM boundingRects=null
+        InsetsSource id=40a70006 type=tappableElement frame=[0,0][0,0] visible=true flags= sideHint=NONE boundingRects=null
+        InsetsSource id=40a70024 type=systemGestures frame=[3125,0][3200,2000] visible=true flags= sideHint=RIGHT boundingRects=null
+    Control map:
+      Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}:
+        InsetsSourceControl: {3 mType=ime mSurfacePosition=Point(0, 98) mInsetsHint=Insets{left=0, top=0, right=0, bottom=0}}
+        InsetsSourceControl: {1d2b0000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=98, right=0, bottom=0}}
+        InsetsSourceControl: {40a70001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 1438) mInsetsHint=Insets{left=0, top=0, right=0, bottom=38}}
+    InsetsSourceProviders:
+      InsetsSourceProvider
+        mSource=InsetsSource id=40a70024 type=systemGestures frame=[3125,0][3200,2000] visible=true flags= sideHint=RIGHT boundingRects=null
+        mSourceFrame=Rect(3125, 0 - 3200, 2000)
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWindowContainer=Window{7a30480 u0 Taskbar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=40a70006 type=tappableElement frame=[0,0][0,0] visible=true flags= sideHint=NONE boundingRects=null
+        mSourceFrame=Rect(0, 0 - 0, 0)
+        mOverrideFrames={2011=Rect(0, 1962 - 3200, 2000), 2031=Rect(0, 0 - 0, 0)}
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWindowContainer=Window{7a30480 u0 Taskbar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=40a70005 type=mandatorySystemGestures frame=[0,1962][3200,2000] visible=true flags= sideHint=BOTTOM boundingRects=null
+        mSourceFrame=Rect(0, 1962 - 3200, 2000)
+        mOverrideFrames={2011=Rect(0, 1962 - 3200, 2000), 2031=Rect(0, 1962 - 3200, 2000)}
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWindowContainer=Window{7a30480 u0 Taskbar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=40a70004 type=systemGestures frame=[0,0][75,2000] visible=true flags= sideHint=LEFT boundingRects=null
+        mSourceFrame=Rect(0, 0 - 75, 2000)
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWindowContainer=Window{7a30480 u0 Taskbar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=40a70001 type=navigationBars frame=[0,1962][3200,2000] visible=false flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM boundingRects=null
+        mSourceFrame=Rect(0, 1962 - 3200, 2000)
+        mOverrideFrames={2011=Rect(0, 1962 - 3200, 2000), 2031=Rect(0, 1962 - 3200, 2000)}
+        mControl=InsetsSourceControl mId=40a70001 mType=navigationBars mLeash=Surface(name=Surface(name=7a30480 Taskbar)/@0x273e8ac - animation-leash of insets_animation)/@0x690eedd mInitiallyVisible=true mSurfacePosition=Point(0, 1438) mInsetsHint=Insets{left=0, top=0, right=0, bottom=38} mSkipAnimationOnce=false mImeStatsToken=null
+        mInsetsHint=Insets{left=0, top=0, right=0, bottom=38}
+        mIsLeashInitialized=true mHasPendingPosition=false
+        mWindowContainer=Window{7a30480 u0 Taskbar}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=7a30480 Taskbar)/@0x273e8ac - animation-leash of insets_animation)/@0x690eedd
+        mControlTarget=Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+      InsetsSourceProvider
+        mSource=InsetsSource id=1d2b0006 type=tappableElement frame=[0,0][3200,98] visible=true flags= sideHint=TOP boundingRects=null
+        mSourceFrame=Rect(0, 0 - 3200, 98)
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWindowContainer=Window{922f0ab u0 StatusBar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=1d2b0005 type=mandatorySystemGestures frame=[0,0][3200,98] visible=true flags= sideHint=TOP boundingRects=null
+        mSourceFrame=Rect(0, 0 - 3200, 98)
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWindowContainer=Window{922f0ab u0 StatusBar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=1d2b0000 type=statusBars frame=[0,0][3200,98] visible=false flags= sideHint=TOP boundingRects=null
+        mSourceFrame=Rect(0, 0 - 3200, 98)
+        mControl=InsetsSourceControl mId=1d2b0000 mType=statusBars mLeash=Surface(name=Surface(name=922f0ab StatusBar)/@0xa2daaa1 - animation-leash of insets_animation)/@0x6d90123 mInitiallyVisible=true mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=98, right=0, bottom=0} mSkipAnimationOnce=false mImeStatsToken=null
+        mInsetsHint=Insets{left=0, top=98, right=0, bottom=0}
+        mIsLeashInitialized=true mHasPendingPosition=false
+        mWindowContainer=Window{922f0ab u0 StatusBar}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=922f0ab StatusBar)/@0xa2daaa1 - animation-leash of insets_animation)/@0x6d90123
+        mControlTarget=Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+      ImeInsetsSourceProvider
+        mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2000][3200,2000] visible=false flags= sideHint=NONE boundingRects=null
+        mSourceFrame=Rect(0, 2000 - 3200, 2000)
+        mControl=InsetsSourceControl mId=3 mType=ime mLeash=Surface(name=Surface(name=83ac568 InputMethod)/@0xa879e26 - animation-leash of insets_animation)/@0xcf2f068 mInitiallyVisible=false mSurfacePosition=Point(0, 98) mInsetsHint=Insets{left=0, top=0, right=0, bottom=0} mSkipAnimationOnce=false mImeStatsToken=null
+        mInsetsHint=Insets{left=0, top=0, right=0, bottom=0}
+        mIsLeashInitialized=true mHasPendingPosition=false
+        mWindowContainer=Window{83ac568 u0 InputMethod}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=83ac568 InputMethod)/@0xa879e26 - animation-leash of insets_animation)/@0xcf2f068
+        mControlTarget=Window{9ef1a79 u0 leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+        mImeShowing=false mLastDrawn=false        showImePostLayout not scheduled, mImeRequester=null
+
+  InsetsPolicy
+    status: WINDOW_STATE_HIDDEN
+    nav: WINDOW_STATE_HIDDEN
+
+  KeyguardController:
+    mKeyguardShowing=false
+    mAodShowing=false
+    mKeyguardGoingAway=false
+   KeyguardShowing=false AodShowing=false KeyguardGoingAway=false DismissalRequested=false  Occluded=false DismissingKeyguardActivity=null TurnScreenOnActivity=null at display=0
+    mDismissalRequested=false
+
+  LockTaskController:
+    mLockTaskModeState=NONE
+    mLockTaskModeTasks=
+    mLockTaskPackages (userId:packages)=
+
+  mCurTaskIdForUser={0=613}
+  mUserRootTaskInFront={}
+  mVisibilityTransactionDepth=0
+  isHomeRecentsComponent=true
+  mNoHistoryActivities=[]
+
+  TaskOrganizerController:
+      android.window.ITaskOrganizer$Stub$Proxy@b2d07d uid=10208 (active):
+        (fullscreen) Task{fd02d22 #1 type=home}
+        (fullscreen) Task{134860a #3 type=undefined}
+        (multi-window) Task{15d1498 #4 type=undefined}
+        (multi-window) Task{67844f1 #5 type=undefined}
+        (fullscreen) Task{fa61344 #522 type=standard A=10284:com.tailscale.ipn}
+        (fullscreen) Task{ad14b45 #539 type=standard A=10163:com.google.android.gms}
+        (fullscreen) Task{a7c8d62 #613 type=standard I=leftcar.ll3.kr/dev.leftcar.viewer.stream.StreamActivity}
+
+  VisibleActivityProcess:[ ProcessRecord{c673ce2 19803:leftcar.ll3.kr/u0a326}]
+  NumNonAppVisibleWindowUidMap:[ 10208:1 10108:1]
+  SleepTokens={}
+activity state observer
+maps:{}
+ ActivityObserver: 0 PIObservers: []

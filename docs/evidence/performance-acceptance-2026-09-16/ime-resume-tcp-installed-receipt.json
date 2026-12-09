@@ -1,0 +1,10 @@
+{
+  "installedAt": "2026-09-16T13:49:45.137710+09:00",
+  "apkSha256": "a1a2aec26916f6c1d629c0f7b4273c597a7fe73b69caeec9a5b1eba3020ed0ce",
+  "installedApkMatches": true,
+  "hostBinarySha256": "661b1cb9461159b0bd53fce6fc5061f516f026d3bef0f51675dfc08e2ccc8fe7",
+  "hostShimSha256": "0a12cc880083c4cc68dd77b5a831e00adba9f860929c91aad6e047a7f606c3db",
+  "hostBackup": "/Applications/Leftcar Host.app.previous-f456a208-b135-473e-8179-98f9aa6ca17b",
+  "physicalValidation": "PENDING",
+  "tcpClosePatch": true
+}

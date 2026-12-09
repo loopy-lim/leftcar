@@ -47,3 +47,6 @@ __pycache__/
 
 # staged sidecar copies for tauri externalBin (rebuilt by bun run build host-linux-internal)
 apps/host-desktop/src-tauri/bin/
+
+# docs/evidence 로그는 빌드 산출물이 아니라 검증 기록이다
+!docs/evidence/**/*.log

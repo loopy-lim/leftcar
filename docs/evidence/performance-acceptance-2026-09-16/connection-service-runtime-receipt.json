@@ -1,0 +1,41 @@
+{
+  "recordedAt": "2026-09-16T18:45:02.697772+09:00",
+  "candidate": {
+    "installedAt": "2026-09-16T18:41:10.901200+09:00",
+    "apkSha256": "8432ffeb1056c6df042a47fe50c19e57295ec0b6e666c191259c7ac746c45b5d",
+    "device": "TB710FU",
+    "installedApkMatches": true,
+    "method": "adb install -r; installed APK readback SHA-256",
+    "androidTests": 136,
+    "reactDoctor": 100,
+    "typecheck": "PASS",
+    "buildLog": "connection-service-build-final.log"
+  },
+  "backgroundSeconds": 73.82355690002441,
+  "hostSessionIds": [
+    6
+  ],
+  "statusSamples": 120,
+  "allStatesRunning": true,
+  "backgroundForegroundServiceSamples": 23,
+  "backgroundServiceMaintained": true,
+  "epermSendErrors": 0,
+  "sameNativeTransportResumed": true,
+  "visualEvidence": [
+    "fgs-before-background.png",
+    "fgs-after-return.png"
+  ],
+  "verdict": "PASS_SINGLE_1440P_HOME_AND_RETURN",
+  "finalWindowCleanup": "PASS: Activity destroyed, foreground service stopped, host session removed",
+  "boundaries": [
+    "One live 1440p video window on TB710FU Android 16 over Tailscale",
+    "Does not prove split/4K return, process-death restoration, optical latency, or physical keyboard IME"
+  ],
+  "mainWindowRemoval": "PASS: catalog task removed, same video window/session continued",
+  "mainWindowRemovedRunningSamples": 30,
+  "cleanupLogs": [
+    "window-close-native.log",
+    "window-close-status.jsonl",
+    "window-close-service-final.txt"
+  ]
+}

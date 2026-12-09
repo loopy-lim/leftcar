@@ -1,0 +1,14 @@
+F
+======================================================================
+FAIL: test_1080p_cannot_pass_the_minimum_resolution (tools.test_stream_gate.StreamGateTest.test_1080p_cannot_pass_the_minimum_resolution)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/dev/ll3/leftcar/tools/test_stream_gate.py", line 37, in test_1080p_cannot_pass_the_minimum_resolution
+    self.assertNotEqual(self.run_gate(rows).returncode, 0)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 == 0
+
+----------------------------------------------------------------------
+Ran 1 test in 0.051s
+
+FAILED (failures=1)

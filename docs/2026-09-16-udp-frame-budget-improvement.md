@@ -15,7 +15,7 @@
 
 60fps는 약 16.67ms마다 새 프레임이 도착한다. 전송 처리가 평균 18ms라면 약 1.3ms씩 밀려, 수 초 만에 수백 ms의 대기가 생길 수 있다. 수정은 이 평균 처리량 부족을 해소했다. **개별 느린 전송은 남아 있다.** 수정 후 전송 p95도 16.67ms를 넘으므로 모든 프레임이 한 프레임 간격 안에 처리된다는 뜻은 아니다.
 
-원본: [비교 JSON](../artifacts/latency-frame-budget-2026-09-16/comparison.json), [프레임 표본 출처](../artifacts/latency-frame-budget-2026-09-16/fixture-provenance.json).
+원본: [비교 JSON](evidence/latency-frame-budget-2026-09-16/comparison.json), [프레임 표본 출처](evidence/latency-frame-budget-2026-09-16/fixture-provenance.json).
 
 ## 재현 방법과 판정 범위
 
@@ -64,7 +64,7 @@ tools/build-macos-capture-shim.zsh udp-send-probe /tmp/leftcar-udp-send-probe
 - 설치: `/Applications/Leftcar Host.app`
 - 수정 shim SHA-256: `79a094130b527b2d75f1a5b59ae041ad75e17eeaaa904d3c05daaec78fd575e9`
 - 직전 앱 백업: `/Applications/Leftcar Host.app.previous-83085c41-45d2-4273-acfe-3a4ee58d46ca`
-- 설치 증거: [설치 기록](../artifacts/latency-frame-budget-2026-09-16/install-receipt.json), [설치 후 응답](../artifacts/latency-frame-budget-2026-09-16/post-install.json).
+- 설치 증거: [설치 기록](evidence/latency-frame-budget-2026-09-16/install-receipt.json), [설치 후 응답](evidence/latency-frame-budget-2026-09-16/post-install.json).
 - 태블릿 APK·화면·설정은 이번 작업에서 조작하지 않았다. 이전 시험의 custom16 설정 복원은 다음 실기 검증 전에 필요하다.
 
 ## 남은 검증

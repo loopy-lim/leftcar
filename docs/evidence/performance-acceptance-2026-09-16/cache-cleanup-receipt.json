@@ -1,0 +1,24 @@
+{
+  "recordedAt": "2026-09-16T17:24:19.322124+09:00",
+  "removed": [
+    {
+      "path": "apps/host-desktop/src-tauri/target/debug",
+      "allocatedBytesBefore": 9541738496
+    },
+    {
+      "path": "apps/host-desktop/src-tauri/target/x86_64-pc-windows-msvc",
+      "allocatedBytesBefore": 1014423552
+    }
+  ],
+  "freeBytesBefore": 1771413504,
+  "freeBytesAfter": 12087136256,
+  "preserved": [
+    "source",
+    "git",
+    "APK receipts",
+    "installed apps",
+    "release bundles",
+    "performance logs",
+    "user app data"
+  ]
+}

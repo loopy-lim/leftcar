@@ -18,7 +18,7 @@
 | 실제 Caps Lock 한·영, 두 손가락, 가운데 클릭 | 미검증 | 이번 실행에서 실제 물리 입력을 받지 못함 |
 | 외부망 / 장시간 / Parsec 직접 비교 | 미검증 | 이번 경로는 같은 LAN의 Tailscale 직접 연결. 짧은 성능 기준부터 실패 |
 
-원본 로그와 JSON: [`artifacts/final-acceptance-2026-09-16/`](../artifacts/final-acceptance-2026-09-16/).
+원본 로그와 JSON: [`artifacts/final-acceptance-2026-09-16/`](evidence/final-acceptance-2026-09-16/).
 
 ## 1. 1440p 자동 전송 성능
 

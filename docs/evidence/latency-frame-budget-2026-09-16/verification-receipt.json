@@ -1,0 +1,19 @@
+{
+  "sourceSha256": {
+    "native/macos-capture-shim/Sources/Transport/UdpFramePacingBudget.swift": "c7a75336a39919bec214bf7c949aa37f9d758991379555db72ff307fb499ff48",
+    "native/macos-capture-shim/Sources/Transport/UdpPacingPolicy.swift": "9701ef1eace944abaac521ccb30c98ec48746be54e979db790419878d156d85b",
+    "native/macos-capture-shim/Sources/Transport/CaptureSession+UdpPacket.swift": "5dec830373f9c9e41dd44529d67b688138166576d382a70d6a13562450f3cf94",
+    "native/macos-capture-shim/Sources/Capture/CaptureSession+Setup.swift": "e1dcdaafe121f2d937c46a1e28f6caa1a4a90bdfc9442d2aa773c6a78e675018",
+    "native/macos-capture-shim/Tests/UdpFramePacingBudgetTests.swift": "b79e39f14b0420254067c968fb25d303af802c2119dabc0ae108c4a375bed004",
+    "tools/network-probe/UdpSendReplayProbe.swift": "41bbc4926b0c84223e03bb2c2a8b97c2d9a0ecc1ca9a2b6f824b103325f64f96",
+    "tools/build-macos-capture-shim.zsh": "3ad977830194ebe032932cff876aa70ee11a6661965ea2a2a4c1b6c95c971a01",
+    "docs/2026-09-16-udp-frame-budget-improvement.md": "c42b05b3d21a7e6b69279b2cea5b680be5e75f7752f78b67cf07e461f75bc72e"
+  },
+  "policyTestExit": 0,
+  "frameBudgetTestExit": 0,
+  "frameBudgetTestOutput": "UdpFramePacingBudgetTests: 72 packetization/budget cases, cap and recovery isolation PASS",
+  "shimBuildExit": 0,
+  "loopbackComparison": "comparison.json",
+  "tabletTestRun": false,
+  "reactSourcesChangedThisTurn": false
+}

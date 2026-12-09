@@ -1,0 +1,101 @@
+polling 127.0.0.1:7777 every 1.0s — Ctrl-C to stop
+18:48:39 | s6 2560x1440@60 rateControl 18Mbps cap=59 enc=60 rend=54 gaps=1 recov=25 idrRes=0 wire=- age=- inRtt=- running
+18:48:40 | s6 2560x1440@59 rateControl 18Mbps cap=59 enc=59 rend=54 gaps=1 recov=25 idrRes=0 wire=- age=- inRtt=- running
+18:48:41 | s6 2560x1440@60 rateControl 18Mbps cap=60 enc=60 rend=54 gaps=1 recov=25 idrRes=0 wire=- age=- inRtt=- running
+18:48:43 | s6 2560x1440@60 rateControl 17Mbps cap=60 enc=60 rend=54 gaps=1 recov=25 idrRes=0 wire=- age=- inRtt=- running
+18:48:44 | s6 2560x1440@60 rateControl 17Mbps cap=60 enc=60 rend=54 gaps=1 recov=25 idrRes=0 wire=- age=- inRtt=- running
+18:48:45 | s6 2560x1440@59 rateControl 17Mbps cap=60 enc=59 rend=54 gaps=1 recov=26 idrRes=0 wire=- age=- inRtt=- running
+18:48:46 | s6 2560x1440@61 rateControl 17Mbps cap=61 enc=61 rend=54 gaps=1 recov=26 idrRes=0 wire=- age=- inRtt=- running
+18:48:47 | s6 2560x1440@60 rateControl 19Mbps cap=60 enc=60 rend=54 gaps=1 recov=26 idrRes=0 wire=- age=- inRtt=- running
+18:48:48 | s6 2560x1440@60 rateControl 17Mbps cap=59 enc=60 rend=54 gaps=1 recov=26 idrRes=0 wire=- age=- inRtt=- running
+18:48:49 | s6 2560x1440@60 rateControl 18Mbps cap=61 enc=60 rend=54 gaps=1 recov=26 idrRes=0 wire=- age=- inRtt=- running
+18:48:50 | s6 2560x1440@60 rateControl 19Mbps cap=59 enc=60 rend=54 gaps=1 recov=26 idrRes=0 wire=- age=- inRtt=- running
+18:48:51 | s6 2560x1440@59 rateControl 18Mbps cap=60 enc=59 rend=54 gaps=1 recov=26 idrRes=0 wire=- age=- inRtt=- running
+18:48:52 | s6 2560x1440@59 rateControl 18Mbps cap=58 enc=59 rend=54 gaps=1 recov=26 idrRes=0 wire=- age=- inRtt=- running
+18:48:53 | s6 2560x1440@60 rateControl 18Mbps cap=60 enc=60 rend=54 gaps=1 recov=26 idrRes=0 wire=- age=- inRtt=- running
+18:48:54 | s6 2560x1440@57 rateControl 17Mbps cap=60 enc=57 rend=54 gaps=1 recov=27 idrRes=0 wire=- age=- inRtt=- running
+18:48:55 | s6 2560x1440@61 rateControl 19Mbps cap=60 enc=61 rend=54 gaps=1 recov=27 idrRes=0 wire=- age=- inRtt=- running
+18:48:56 | s6 2560x1440@60 rateControl 18Mbps cap=59 enc=60 rend=54 gaps=1 recov=27 idrRes=0 wire=- age=- inRtt=- running
+18:48:57 | s6 2560x1440@57 rateControl 18Mbps cap=60 enc=57 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:48:58 | s6 2560x1440@61 rateControl 18Mbps cap=60 enc=61 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:48:59 | s6 2560x1440@60 rateControl 14Mbps cap=61 enc=60 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:49:00 | s6 2560x1440@60 rateControl 12Mbps cap=60 enc=60 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:49:01 | s6 2560x1440@61 rateControl 12Mbps cap=60 enc=61 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:49:02 | s6 2560x1440@59 rateControl 11Mbps cap=60 enc=59 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:49:03 | s6 2560x1440@60 rateControl 12Mbps cap=60 enc=60 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:49:04 | s6 2560x1440@60 rateControl 12Mbps cap=61 enc=60 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:49:05 | s6 2560x1440@60 rateControl 11Mbps cap=60 enc=60 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:49:06 | s6 2560x1440@61 rateControl 12Mbps cap=60 enc=61 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:49:07 | s6 2560x1440@60 rateControl 13Mbps cap=61 enc=60 rend=54 gaps=1 recov=28 idrRes=0 wire=- age=- inRtt=- running
+18:49:08 | s6 2560x1440@58 rateControl 12Mbps cap=59 enc=58 rend=- gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:09 | s6 2560x1440@60 rateControl 12Mbps cap=60 enc=60 rend=53 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:10 | s6 2560x1440@60 rateControl 12Mbps cap=59 enc=60 rend=58 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:11 | s6 2560x1440@60 rateControl 13Mbps cap=60 enc=60 rend=59 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:12 | s6 2560x1440@58 rateControl 14Mbps cap=59 enc=58 rend=56 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:13 | s6 2560x1440@59 rateControl 13Mbps cap=59 enc=59 rend=59 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:14 | s6 2560x1440@60 rateControl 13Mbps cap=60 enc=60 rend=62 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:15 | s6 2560x1440@60 rateControl 14Mbps cap=60 enc=60 rend=60 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:16 | s6 2560x1440@60 rateControl 13Mbps cap=60 enc=60 rend=59 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:17 | s6 2560x1440@60 rateControl 14Mbps cap=60 enc=60 rend=60 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:18 | s6 2560x1440@61 rateControl 15Mbps cap=60 enc=61 rend=57 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:19 | s6 2560x1440@60 rateControl 15Mbps cap=61 enc=60 rend=59 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:20 | s6 2560x1440@60 rateControl 15Mbps cap=60 enc=60 rend=56 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:21 | s6 2560x1440@59 rateControl 15Mbps cap=59 enc=59 rend=58 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:22 | s6 2560x1440@60 rateControl 15Mbps cap=60 enc=60 rend=58 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:23 | s6 2560x1440@60 rateControl 15Mbps cap=60 enc=60 rend=56 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:24 | s6 2560x1440@60 rateControl 16Mbps cap=59 enc=60 rend=57 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:25 | s6 2560x1440@60 rateControl 17Mbps cap=61 enc=60 rend=62 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:26 | s6 2560x1440@59 rateControl 16Mbps cap=59 enc=59 rend=60 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:27 | s6 2560x1440@60 rateControl 16Mbps cap=60 enc=60 rend=58 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:28 | s6 2560x1440@59 rateControl 17Mbps cap=59 enc=59 rend=58 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:29 | s6 2560x1440@59 rateControl 16Mbps cap=59 enc=59 rend=59 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:30 | s6 2560x1440@60 rateControl 17Mbps cap=60 enc=60 rend=58 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:31 | s6 2560x1440@60 rateControl 17Mbps cap=60 enc=60 rend=60 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:32 | s6 2560x1440@60 rateControl 18Mbps cap=59 enc=60 rend=60 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:33 | s6 2560x1440@59 rateControl 18Mbps cap=60 enc=59 rend=60 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:34 | s6 2560x1440@59 rateControl 18Mbps cap=59 enc=59 rend=58 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:35 | s6 2560x1440@60 rateControl 18Mbps cap=60 enc=60 rend=52 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:36 | s6 2560x1440@60 rateControl 18Mbps cap=60 enc=60 rend=59 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:37 | s6 2560x1440@60 rateControl 18Mbps cap=61 enc=60 rend=59 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:38 | s6 2560x1440@60 rateControl 18Mbps cap=60 enc=60 rend=64 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:39 | s6 2560x1440@60 rateControl 19Mbps cap=60 enc=60 rend=57 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:40 | s6 2560x1440@60 rateControl 20Mbps cap=59 enc=60 rend=59 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:41 | s6 2560x1440@58 rateControl 18Mbps cap=60 enc=58 rend=60 gaps=1 recov=29 idrRes=0 wire=- age=- inRtt=- running
+18:49:42 | s6 2560x1440@57 rateControl 7Mbps cap=59 enc=57 rend=54 gaps=1 recov=30 idrRes=0 wire=- age=- inRtt=- running
+18:49:43 | s6 2560x1440@58 rateControl 16Mbps cap=59 enc=58 rend=16 gaps=1 recov=31 idrRes=0 wire=- age=- inRtt=- running
+18:49:44 | s6 2560x1440@27 rateControl 6Mbps cap=27 enc=27 rend=53 gaps=1 recov=32 idrRes=0 wire=- age=- inRtt=- stopped
+18:49:45 | s6 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=53 gaps=1 recov=32 idrRes=0 wire=- age=- inRtt=- stopped
+18:49:46 | s6 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=53 gaps=1 recov=32 idrRes=0 wire=- age=- inRtt=- stopped
+18:49:47 | s6 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=53 gaps=1 recov=32 idrRes=0 wire=- age=- inRtt=- stopped
+18:49:48 | s6 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=53 gaps=1 recov=32 idrRes=0 wire=- age=- inRtt=- stopped
+18:49:49
+18:49:50
+18:49:51
+18:49:52
+18:49:53
+18:49:54
+18:49:55
+18:49:56
+18:49:57
+18:49:58
+18:49:59
+18:50:00
+18:50:01
+18:50:02
+18:50:03
+18:50:04
+18:50:05
+18:50:06
+18:50:07
+18:50:08
+18:50:09
+18:50:10
+18:50:11
+18:50:12
+18:50:13
+18:50:14
+18:50:15
+18:50:16
+18:50:17
+18:50:18
+18:50:19

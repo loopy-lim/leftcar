@@ -1,0 +1,239 @@
+{
+  "apkSha256": "b4dfb87613ce6dff547617be1d3501985f6074c15b7e231a1c115a9884ec0c4e",
+  "durationSeconds": 181.28408145799767,
+  "configuration": [
+    2560,
+    1440,
+    60,
+    "rateControl"
+  ],
+  "source": {
+    "samples": 182,
+    "allVisible": true,
+    "allFocused": true,
+    "allRunning": true,
+    "allFullscreen": true,
+    "canvasSizes": [
+      [
+        3840,
+        2160
+      ]
+    ],
+    "errors": [],
+    "frameFailureDelta": 0,
+    "rafFps": 59.966883959572804,
+    "maxGapSeconds": 1.0091121196746826,
+    "coveredSeconds": 180.97998189926147
+  },
+  "captureCounterFps": 59.586037081268785,
+  "softwareReleaseCounterFps": 57.98029775667899,
+  "snapshotMetrics": {
+    "kbps": {
+      "samples": 181,
+      "min": 12840,
+      "p5": 13990,
+      "p50": 19634,
+      "p95": 21335,
+      "max": 24477
+    },
+    "captureFps": {
+      "samples": 181,
+      "min": 56,
+      "p5": 58,
+      "p50": 60,
+      "p95": 61,
+      "max": 61
+    },
+    "encodeOutputFps": {
+      "samples": 181,
+      "min": 57,
+      "p5": 58,
+      "p50": 60,
+      "p95": 61,
+      "max": 61
+    },
+    "renderedFps": {
+      "samples": 181,
+      "min": 31,
+      "p5": 53,
+      "p50": 59,
+      "p95": 62,
+      "max": 66
+    },
+    "joinedRenderedFps": {
+      "samples": 181,
+      "min": 0,
+      "p5": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "receiverSplitCaptureAgeMs": {
+      "samples": 0
+    },
+    "receiverSplitWireMs": {
+      "samples": 0
+    },
+    "pairReadyDeltaP95Us": {
+      "samples": 181,
+      "min": 0,
+      "p5": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "encodedPairCallbackP95Us": {
+      "samples": 181,
+      "min": 0,
+      "p5": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "sendBlockP95Us": {
+      "samples": 181,
+      "min": 3729,
+      "p5": 3924,
+      "p50": 5774,
+      "p95": 6968,
+      "max": 8139
+    },
+    "sendPaceP95Us": {
+      "samples": 181,
+      "min": 15078,
+      "p5": 17532,
+      "p50": 18983,
+      "p95": 20080,
+      "max": 21943
+    },
+    "encodedQueueOldestUs": {
+      "samples": 0
+    },
+    "captureQueueOldestUs": {
+      "samples": 0
+    },
+    "currentBitrate": {
+      "samples": 181,
+      "min": 8283237,
+      "p5": 9691136,
+      "p50": 14000000,
+      "p95": 16178199,
+      "max": 18200000
+    },
+    "splitEncodedQueueOldestUs": {
+      "samples": 181,
+      "min": 0,
+      "p5": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "splitCaptureQueueOldestUs": {
+      "samples": 181,
+      "min": 0,
+      "p5": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    }
+  },
+  "releaseCaptureAgeSnapshotsMs": {
+    "samples": 349,
+    "min": 29,
+    "p5": 36,
+    "p50": 47,
+    "p95": 124,
+    "max": 188
+  },
+  "networkRttSnapshotsMs": {
+    "samples": 181,
+    "min": 14,
+    "p5": 15,
+    "p50": 22,
+    "p95": 43,
+    "max": 51
+  },
+  "counterDeltas": {
+    "receiverFrameGaps": 0,
+    "receiverPairedIdrEpisodes": 0,
+    "receiverPairedIdrResumes": 0,
+    "receiverIncompleteAus": 0,
+    "udpSendFailures": 0,
+    "recoveryKeyframes": 5,
+    "recoveryRequestsSuppressed": 39,
+    "bitrateFloorCollapseCount": 0
+  },
+  "gates": [
+    {
+      "name": "host-and-receiver-status",
+      "verdict": "FAIL",
+      "detail": "stream-status-only; excludes source workload, Surface latency and physical input acceptance"
+    },
+    {
+      "name": "high-motion-source",
+      "verdict": "PASS",
+      "detail": {
+        "samples": 182,
+        "allVisible": true,
+        "allFocused": true,
+        "allRunning": true,
+        "allFullscreen": true,
+        "canvasSizes": [
+          [
+            3840,
+            2160
+          ]
+        ],
+        "errors": [],
+        "frameFailureDelta": 0,
+        "rafFps": 59.966883959572804,
+        "maxGapSeconds": 1.0091121196746826,
+        "coveredSeconds": 180.97998189926147
+      }
+    },
+    {
+      "name": "output-continuity",
+      "verdict": "PASS",
+      "detail": {
+        "identities": [
+          [
+            "15236",
+            "5001",
+            "15236-1789546425640459544-1",
+            "single",
+            "surface-release"
+          ]
+        ],
+        "samples": 351,
+        "releaseFps": 57.98029775667899
+      }
+    },
+    {
+      "name": "capture-to-software-release",
+      "verdict": "FAIL",
+      "detail": {
+        "samples": 349,
+        "min": 29,
+        "p5": 36,
+        "p50": 47,
+        "p95": 124,
+        "max": 188
+      }
+    },
+    {
+      "name": "network-rtt",
+      "verdict": "FAIL",
+      "detail": {
+        "samples": 181,
+        "min": 14,
+        "p5": 15,
+        "p50": 22,
+        "p95": 43,
+        "max": 51
+      }
+    }
+  ],
+  "softwareVideoVerdict": "FAIL",
+  "physicalInputVerdict": "UNVERIFIED",
+  "boundary": "Software output is scheduled paired Surface release for split; not optical panel timing. Percentiles are periodic snapshot samples. No physical input or Parsec A/B acceptance."
+}

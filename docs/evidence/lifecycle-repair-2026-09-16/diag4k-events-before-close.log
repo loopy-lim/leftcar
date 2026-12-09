@@ -1,0 +1,13 @@
+--------- beginning of main
+09-16 23:11:30.267 27146 27146 I LeftcarStream: surfaceDestroyed: stop=DETACH_RENDERER generation=4 geometryChanges=1 instanceId=src-5003
+09-16 23:11:30.318 27146 27146 I LeftcarStream: detachSurface returned 0; waiting for Surface recreation
+09-16 23:11:30.319 27146 27146 I LeftcarStream: surfaceDestroyed: stop=NONE generation=5 geometryChanges=1 instanceId=src-5003
+09-16 23:13:56.480 27146 27146 I LeftcarStream: surfaceCreated: debounce generation=6 instanceId=src-5003 port=5003
+09-16 23:13:56.481 27146 27146 I LeftcarStream: surfaceCreated: debounce generation=7 instanceId=src-5003 port=5003
+09-16 23:13:56.786 27146 27146 W LeftcarStream: split render recovery requires React/Host re-preparation; instanceId=src-5003 port=5003
+09-16 23:13:57.805 27146 27146 I LeftcarStream: surfaceDestroyed: retired holder ignored instanceId=src-5003
+09-16 23:13:57.805 27146 27146 I LeftcarStream: surfaceDestroyed: retired holder ignored instanceId=src-5003
+09-16 23:13:57.805 27146 27146 I LeftcarStream: rebuilt stream surfaces split=true source=3840x2160 port=5003; awaiting SurfaceHolder callbacks
+09-16 23:13:57.817 27146 27146 I LeftcarStream: surfaceCreated: debounce generation=9 instanceId=src-5003 port=5003
+09-16 23:13:57.819 27146 27146 I LeftcarStream: surfaceCreated: debounce generation=10 instanceId=src-5003 port=5003
+09-16 23:13:58.127 27146 27146 I LeftcarStream: stable Surface attach returned 0 after 1 geometry changes, host=[tailscale-ip-2], source=3840x2160, fps=60, split=true

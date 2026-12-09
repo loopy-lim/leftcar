@@ -1,0 +1,66 @@
+polling 127.0.0.1:7777 every 1.0s — Ctrl-C to stop
+23:20:18 | s22 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=60 gaps=12 recov=10 idrRes=9 wire=6 age=41 inRtt=10 running
+23:20:19 | s22 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:20 | s22 3840x2160@58 splitVertical 2Mbps cap=59 enc=58 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:21 | s22 3840x2160@61 splitVertical 2Mbps cap=60 enc=61 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:22 | s22 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:23 | s22 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:24 | s22 3840x2160@61 splitVertical 2Mbps cap=61 enc=61 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:25 | s22 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:26 | s22 3840x2160@60 splitVertical 2Mbps cap=60 enc=60 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:27 | s22 3840x2160@60 splitVertical 2Mbps cap=61 enc=60 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:28 | s22 3840x2160@60 splitVertical 3Mbps cap=59 enc=60 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:29 | s22 3840x2160@60 splitVertical 3Mbps cap=60 enc=60 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 running
+23:20:30 | s22 3840x2160@12 splitVertical 0Mbps cap=12 enc=12 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 error
+23:20:31 | s22 3840x2160@0 splitVertical 0Mbps cap=0 enc=0 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 error
+23:20:32 | s22 3840x2160@0 splitVertical 0Mbps cap=0 enc=0 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 error
+23:20:33 | s22 3840x2160@0 splitVertical 0Mbps cap=0 enc=0 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 error
+23:20:34 | s22 3840x2160@0 splitVertical 0Mbps cap=0 enc=0 rend=59 gaps=12 recov=10 idrRes=9 wire=12 age=48 inRtt=11 error
+23:20:35
+23:20:36
+23:20:37
+23:20:38
+23:20:39
+23:20:40
+23:20:41
+23:20:42
+23:20:43
+23:20:44
+23:20:45
+23:20:46
+23:20:47
+23:20:48
+23:20:49
+23:20:50
+23:20:51
+23:20:52
+23:20:53
+23:20:54
+23:20:55
+23:20:56
+23:20:57
+23:20:58
+23:20:59
+23:21:00
+23:21:01
+23:21:02
+23:21:03
+23:21:04
+23:21:05
+23:21:06
+23:21:07
+23:21:08
+23:21:09
+23:21:10
+23:21:11
+23:21:12
+23:21:13
+23:21:14
+23:21:15
+23:21:16
+23:21:17
+23:21:18
+23:21:19
+23:21:20
+23:21:21
+23:21:22

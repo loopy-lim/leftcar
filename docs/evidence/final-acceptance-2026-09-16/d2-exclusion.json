@@ -1,0 +1,7 @@
+{
+  "verdict": "EXCLUDED_FROM_CONTROLLED_COMPARISON",
+  "reason": "Host workload hidden or not focused during measurement; other tablet benchmark foreground after measurement",
+  "firstInvalidSourceTime": 1789560832.2694762,
+  "badSourceSamples": 5,
+  "totalSourceSamples": 182
+}

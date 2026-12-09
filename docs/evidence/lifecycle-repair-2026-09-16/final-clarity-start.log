@@ -1,0 +1,11 @@
+polling 127.0.0.1:7777 every 1.0s — Ctrl-C to stop
+22:39:38
+22:39:39 | s13 3840x2160@0 splitVertical 0Mbps cap=0 enc=0 rend=- gaps=0 recov=1 idrRes=0 wire=- age=- inRtt=- running
+22:39:40 | s13 3840x2160@43 splitVertical 17Mbps cap=51 enc=43 rend=53 gaps=0 recov=1 idrRes=1 wire=- age=- inRtt=- running
+22:39:41 | s13 3840x2160@59 splitVertical 6Mbps cap=59 enc=59 rend=57 gaps=0 recov=1 idrRes=1 wire=22 age=34 inRtt=12 running
+22:39:42 | s13 3840x2160@59 splitVertical 14Mbps cap=60 enc=59 rend=58 gaps=0 recov=1 idrRes=1 wire=39 age=76 inRtt=12 running
+22:39:43 | s13 3840x2160@60 splitVertical 12Mbps cap=60 enc=60 rend=58 gaps=0 recov=1 idrRes=1 wire=39 age=76 inRtt=12 running
+22:39:44 | s13 3840x2160@60 splitVertical 17Mbps cap=59 enc=60 rend=60 gaps=0 recov=1 idrRes=1 wire=12 age=48 inRtt=12 running
+22:39:45 | s13 3840x2160@59 splitVertical 29Mbps cap=59 enc=59 rend=56 gaps=0 recov=1 idrRes=1 wire=40 age=81 inRtt=12 running
+22:39:46 | s13 3840x2160@59 splitVertical 23Mbps cap=59 enc=59 rend=59 gaps=0 recov=1 idrRes=1 wire=21 age=60 inRtt=12 running
+22:39:47 | s13 3840x2160@59 splitVertical 32Mbps cap=59 enc=59 rend=60 gaps=0 recov=1 idrRes=1 wire=12 age=48 inRtt=12 running

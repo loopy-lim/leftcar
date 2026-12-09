@@ -1,0 +1,101 @@
+polling 127.0.0.1:7777 every 1.0s — Ctrl-C to stop
+18:23:12 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=57 gaps=2 recov=15 idrRes=0 wire=- age=- inRtt=- running
+18:23:13 | s5 2560x1440@59 rateControl 2Mbps cap=60 enc=59 rend=48 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:14 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=57 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:15 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=57 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:16 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=59 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:17 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=57 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:18 | s5 2560x1440@60 rateControl 1Mbps cap=59 enc=60 rend=59 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:19 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=52 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:20 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=56 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:21 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=60 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:22 | s5 2560x1440@61 rateControl 1Mbps cap=60 enc=61 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:23 | s5 2560x1440@60 rateControl 1Mbps cap=61 enc=60 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:24 | s5 2560x1440@60 rateControl 1Mbps cap=59 enc=60 rend=55 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:25 | s5 2560x1440@60 rateControl 1Mbps cap=61 enc=60 rend=60 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:26 | s5 2560x1440@60 rateControl 1Mbps cap=59 enc=60 rend=60 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:27 | s5 2560x1440@59 rateControl 1Mbps cap=60 enc=59 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:28 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=55 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:29 | s5 2560x1440@59 rateControl 1Mbps cap=60 enc=59 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:30 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=57 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:31 | s5 2560x1440@60 rateControl 1Mbps cap=59 enc=60 rend=55 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:32 | s5 2560x1440@59 rateControl 1Mbps cap=60 enc=59 rend=61 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:33 | s5 2560x1440@60 rateControl 1Mbps cap=59 enc=60 rend=61 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:34 | s5 2560x1440@60 rateControl 1Mbps cap=61 enc=60 rend=61 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:35 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=56 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:36 | s5 2560x1440@60 rateControl 1Mbps cap=59 enc=60 rend=57 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:37 | s5 2560x1440@59 rateControl 1Mbps cap=60 enc=59 rend=59 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:38 | s5 2560x1440@60 rateControl 1Mbps cap=59 enc=60 rend=59 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:39 | s5 2560x1440@59 rateControl 1Mbps cap=60 enc=59 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:40 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=57 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:41 | s5 2560x1440@61 rateControl 1Mbps cap=60 enc=61 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:42 | s5 2560x1440@60 rateControl 1Mbps cap=61 enc=60 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:43 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:44 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:45 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:46 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:47 | s5 2560x1440@60 rateControl 1Mbps cap=59 enc=60 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:48 | s5 2560x1440@60 rateControl 1Mbps cap=61 enc=60 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:49 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:50 | s5 2560x1440@61 rateControl 1Mbps cap=60 enc=61 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:51 | s5 2560x1440@59 rateControl 1Mbps cap=60 enc=59 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:52 | s5 2560x1440@60 rateControl 1Mbps cap=60 enc=60 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:53 | s5 2560x1440@61 rateControl 1Mbps cap=60 enc=61 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:54 | s5 2560x1440@59 rateControl 1Mbps cap=60 enc=59 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- running
+18:23:55 | s5 2560x1440@30 rateControl 0Mbps cap=29 enc=30 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- error
+18:23:56 | s5 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- error
+18:23:57 | s5 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- error
+18:23:58 | s5 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- error
+18:23:59 | s5 2560x1440@0 rateControl 0Mbps cap=0 enc=0 rend=58 gaps=3 recov=16 idrRes=0 wire=- age=- inRtt=- error
+18:24:00
+18:24:01
+18:24:02
+18:24:03
+18:24:04
+18:24:05
+18:24:06
+18:24:07
+18:24:08
+18:24:09
+18:24:10
+18:24:11
+18:24:12
+18:24:13
+18:24:14
+18:24:15
+18:24:16
+18:24:17
+18:24:18
+18:24:19
+18:24:20
+18:24:21
+18:24:23
+18:24:24
+18:24:25
+18:24:26
+18:24:27
+18:24:28
+18:24:29
+18:24:30
+18:24:31
+18:24:32
+18:24:33
+18:24:34
+18:24:35
+18:24:36
+18:24:37
+18:24:38
+18:24:39
+18:24:40
+18:24:41
+18:24:42
+18:24:43
+18:24:44
+18:24:45
+18:24:46
+18:24:47
+18:24:48
+18:24:49
+18:24:50
+18:24:51
+18:24:52

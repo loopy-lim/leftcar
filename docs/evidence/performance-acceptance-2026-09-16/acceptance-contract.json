@@ -1,0 +1,30 @@
+{
+  "recordedAt": "2026-09-16T03:04:37.428297+00:00",
+  "apkSha256": "9b1e6cb68116e5539ff828cb02207b233e1198e8447b877352889de66a9d0770",
+  "installedApkHashMatched": true,
+  "sources": {
+    "tools/codec-probe/TileEncoderThroughputProbe.swift": "92d0d29ca8250017b1596e5e02440c1292fe2767f4285cd12da26a3faf5fed7d",
+    "native/macos-capture-shim/Sources/Transport/CaptureSession+SplitTransport.swift": "dce42b225e3250d5eaa032772de0932336d50fbe5b898b1d0d15187df745caab",
+    "native/android-viewer/src/renderer/split_session.rs": "f7e18c3eff202b6b9e5344d23861ffb28da7587dfb2ca523487ff6793edd5675"
+  },
+  "runtimeStatus": "NO_ACTIVE_STREAM",
+  "gate": {
+    "minimumShortSide": 1440,
+    "targetFps": 60,
+    "minimumRenderedFps": 57,
+    "minimumPassingSampleRatio": 0.9,
+    "minimumHighMotionSeconds": 180,
+    "captureToSoftwareSurfaceReleaseSnapshotP95Ms": 50,
+    "networkRttSnapshotP95Ms": 20,
+    "maxNewFrameGaps": 0,
+    "maxRecoveryKeyframes": 0,
+    "maxUdpSendFailures": 0,
+    "maxBitrateFloorPressure": 0
+  },
+  "limitations": [
+    "Surface release is not physical panel scanout",
+    "Input RTT is not physical input-to-photon",
+    "Final physical keyboard, two-finger scroll and middle-click acceptance requires observed hardware events",
+    "Current candidate has no new end-to-end streaming acceptance receipt"
+  ]
+}

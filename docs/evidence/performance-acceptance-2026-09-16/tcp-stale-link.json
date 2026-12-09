@@ -1,0 +1,5 @@
+{
+  "path": "apps/viewer-expo/node_modules/react-native-tcp-socket",
+  "previousTarget": "../../../node_modules/.bun/react-native-tcp-socket@6.4.2+52cf52d670558a7c/node_modules/react-native-tcp-socket",
+  "reason": "hoisted installer uses root patched package; stale isolated link bypassed patch"
+}

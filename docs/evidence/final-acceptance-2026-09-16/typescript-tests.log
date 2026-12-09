@@ -1,0 +1,21 @@
+$ vitest run apps/viewer-expo/src/control.test.ts apps/viewer-expo/src/catalog-helpers.test.ts apps/viewer-expo/src/reserved-stream.test.ts apps/viewer-expo/src/stream-termination.test.ts apps/viewer-expo/src/stream-session-store.test.ts
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ✓ apps/viewer-expo/src/stream-termination.test.ts (12 tests) 4ms
+ ✓ apps/viewer-expo/src/stream-session-store.test.ts (2 tests) 4ms
+ ✓ apps/viewer-expo/src/catalog-helpers.test.ts (18 tests) 9ms
+ ✓ apps/viewer-expo/src/reserved-stream.test.ts (8 tests) 15ms
+stderr | apps/viewer-expo/src/control.test.ts > formatErrorMessage and socket error handling > formats Error objects, strings, error code objects, and null/undefined without undefined
+[leftcar] unmapped control error: custom error
+[leftcar] unmapped control error: string error
+[leftcar] unmapped control error: msg error
+[leftcar] unmapped control error: err property
+
+ ✓ apps/viewer-expo/src/control.test.ts (19 tests) 602ms
+
+ Test Files  5 passed (5)
+      Tests  59 passed (59)
+   Start at  21:17:52
+   Duration  1.94s (transform 831ms, setup 0ms, collect 2.02s, tests 634ms, environment 1ms, prepare 524ms)
+

@@ -1,0 +1,535 @@
+{
+  "model": "TB710FU",
+  "sdk": 36,
+  "scope": "Advertised capabilities only; not actual decode latency or throughput",
+  "codecs": [
+    {
+      "name": "c2.qti.avc.decoder",
+      "canonicalName": "c2.qti.avc.decoder",
+      "mime": "video\/avc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": false,
+      "lowLatencySupported": false,
+      "maxInstances": 16,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 524288
+        },
+        {
+          "profile": 65536,
+          "level": 524288
+        },
+        {
+          "profile": 2,
+          "level": 524288
+        },
+        {
+          "profile": 8,
+          "level": 524288
+        },
+        {
+          "profile": 524288,
+          "level": 524288
+        }
+      ]
+    },
+    {
+      "name": "OMX.qcom.video.decoder.avc",
+      "canonicalName": "c2.qti.avc.decoder",
+      "mime": "video\/avc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": true,
+      "lowLatencySupported": false,
+      "maxInstances": 16,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 524288
+        },
+        {
+          "profile": 65536,
+          "level": 524288
+        },
+        {
+          "profile": 2,
+          "level": 524288
+        },
+        {
+          "profile": 8,
+          "level": 524288
+        },
+        {
+          "profile": 524288,
+          "level": 524288
+        }
+      ]
+    },
+    {
+      "name": "c2.qti.avc.decoder.low_latency",
+      "canonicalName": "c2.qti.avc.decoder.low_latency",
+      "mime": "video\/avc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": false,
+      "lowLatencySupported": true,
+      "maxInstances": 16,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 524288
+        },
+        {
+          "profile": 65536,
+          "level": 524288
+        },
+        {
+          "profile": 2,
+          "level": 524288
+        },
+        {
+          "profile": 8,
+          "level": 524288
+        },
+        {
+          "profile": 524288,
+          "level": 524288
+        }
+      ]
+    },
+    {
+      "name": "OMX.qcom.video.decoder.avc.low_latency",
+      "canonicalName": "c2.qti.avc.decoder.low_latency",
+      "mime": "video\/avc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": true,
+      "lowLatencySupported": true,
+      "maxInstances": 16,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 524288
+        },
+        {
+          "profile": 65536,
+          "level": 524288
+        },
+        {
+          "profile": 2,
+          "level": 524288
+        },
+        {
+          "profile": 8,
+          "level": 524288
+        },
+        {
+          "profile": 524288,
+          "level": 524288
+        }
+      ]
+    },
+    {
+      "name": "c2.qti.avc.decoder.secure",
+      "canonicalName": "c2.qti.avc.decoder.secure",
+      "mime": "video\/avc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": false,
+      "lowLatencySupported": true,
+      "maxInstances": 3,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 524288
+        },
+        {
+          "profile": 65536,
+          "level": 524288
+        },
+        {
+          "profile": 2,
+          "level": 524288
+        },
+        {
+          "profile": 8,
+          "level": 524288
+        },
+        {
+          "profile": 524288,
+          "level": 524288
+        }
+      ]
+    },
+    {
+      "name": "OMX.qcom.video.decoder.avc.secure",
+      "canonicalName": "c2.qti.avc.decoder.secure",
+      "mime": "video\/avc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": true,
+      "lowLatencySupported": true,
+      "maxInstances": 3,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 524288
+        },
+        {
+          "profile": 65536,
+          "level": 524288
+        },
+        {
+          "profile": 2,
+          "level": 524288
+        },
+        {
+          "profile": 8,
+          "level": 524288
+        },
+        {
+          "profile": 524288,
+          "level": 524288
+        }
+      ]
+    },
+    {
+      "name": "c2.qti.hevc.decoder",
+      "canonicalName": "c2.qti.hevc.decoder",
+      "mime": "video\/hevc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": false,
+      "lowLatencySupported": false,
+      "maxInstances": 16,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 33554432
+        },
+        {
+          "profile": 4,
+          "level": 33554432
+        },
+        {
+          "profile": 2,
+          "level": 33554432
+        },
+        {
+          "profile": 4096,
+          "level": 33554432
+        },
+        {
+          "profile": 8192,
+          "level": 33554432
+        },
+        {
+          "profile": 8,
+          "level": 33554432
+        }
+      ]
+    },
+    {
+      "name": "OMX.qcom.video.decoder.hevc",
+      "canonicalName": "c2.qti.hevc.decoder",
+      "mime": "video\/hevc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": true,
+      "lowLatencySupported": false,
+      "maxInstances": 16,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 33554432
+        },
+        {
+          "profile": 4,
+          "level": 33554432
+        },
+        {
+          "profile": 2,
+          "level": 33554432
+        },
+        {
+          "profile": 4096,
+          "level": 33554432
+        },
+        {
+          "profile": 8192,
+          "level": 33554432
+        },
+        {
+          "profile": 8,
+          "level": 33554432
+        }
+      ]
+    },
+    {
+      "name": "c2.qti.hevc.decoder.low_latency",
+      "canonicalName": "c2.qti.hevc.decoder.low_latency",
+      "mime": "video\/hevc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": false,
+      "lowLatencySupported": true,
+      "maxInstances": 16,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 33554432
+        },
+        {
+          "profile": 4,
+          "level": 33554432
+        },
+        {
+          "profile": 2,
+          "level": 33554432
+        },
+        {
+          "profile": 4096,
+          "level": 33554432
+        },
+        {
+          "profile": 8192,
+          "level": 33554432
+        },
+        {
+          "profile": 8,
+          "level": 33554432
+        }
+      ]
+    },
+    {
+      "name": "OMX.qcom.video.decoder.hevc.low_latency",
+      "canonicalName": "c2.qti.hevc.decoder.low_latency",
+      "mime": "video\/hevc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": true,
+      "lowLatencySupported": true,
+      "maxInstances": 16,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 33554432
+        },
+        {
+          "profile": 4,
+          "level": 33554432
+        },
+        {
+          "profile": 2,
+          "level": 33554432
+        },
+        {
+          "profile": 4096,
+          "level": 33554432
+        },
+        {
+          "profile": 8192,
+          "level": 33554432
+        },
+        {
+          "profile": 8,
+          "level": 33554432
+        }
+      ]
+    },
+    {
+      "name": "c2.qti.hevc.decoder.secure",
+      "canonicalName": "c2.qti.hevc.decoder.secure",
+      "mime": "video\/hevc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": false,
+      "lowLatencySupported": true,
+      "maxInstances": 3,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 33554432
+        },
+        {
+          "profile": 4,
+          "level": 33554432
+        },
+        {
+          "profile": 2,
+          "level": 33554432
+        },
+        {
+          "profile": 4096,
+          "level": 33554432
+        },
+        {
+          "profile": 8192,
+          "level": 33554432
+        },
+        {
+          "profile": 8,
+          "level": 33554432
+        }
+      ]
+    },
+    {
+      "name": "OMX.qcom.video.decoder.hevc.secure",
+      "canonicalName": "c2.qti.hevc.decoder.secure",
+      "mime": "video\/hevc",
+      "hardwareAccelerated": true,
+      "softwareOnly": false,
+      "alias": true,
+      "lowLatencySupported": true,
+      "maxInstances": 3,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 33554432
+        },
+        {
+          "profile": 4,
+          "level": 33554432
+        },
+        {
+          "profile": 2,
+          "level": 33554432
+        },
+        {
+          "profile": 4096,
+          "level": 33554432
+        },
+        {
+          "profile": 8192,
+          "level": 33554432
+        },
+        {
+          "profile": 8,
+          "level": 33554432
+        }
+      ]
+    },
+    {
+      "name": "c2.android.avc.decoder",
+      "canonicalName": "c2.android.avc.decoder",
+      "mime": "video\/avc",
+      "hardwareAccelerated": false,
+      "softwareOnly": true,
+      "alias": false,
+      "lowLatencySupported": false,
+      "maxInstances": 32,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 65536,
+          "level": 65536
+        },
+        {
+          "profile": 1,
+          "level": 65536
+        },
+        {
+          "profile": 2,
+          "level": 65536
+        },
+        {
+          "profile": 524288,
+          "level": 65536
+        },
+        {
+          "profile": 8,
+          "level": 65536
+        }
+      ]
+    },
+    {
+      "name": "OMX.google.h264.decoder",
+      "canonicalName": "c2.android.avc.decoder",
+      "mime": "video\/avc",
+      "hardwareAccelerated": false,
+      "softwareOnly": true,
+      "alias": true,
+      "lowLatencySupported": false,
+      "maxInstances": 32,
+      "supports1440p60": true,
+      "profileLevels": [
+        {
+          "profile": 65536,
+          "level": 65536
+        },
+        {
+          "profile": 1,
+          "level": 65536
+        },
+        {
+          "profile": 2,
+          "level": 65536
+        },
+        {
+          "profile": 524288,
+          "level": 65536
+        },
+        {
+          "profile": 8,
+          "level": 65536
+        }
+      ]
+    },
+    {
+      "name": "c2.android.hevc.decoder",
+      "canonicalName": "c2.android.hevc.decoder",
+      "mime": "video\/hevc",
+      "hardwareAccelerated": false,
+      "softwareOnly": true,
+      "alias": false,
+      "lowLatencySupported": false,
+      "maxInstances": 32,
+      "supports1440p60": false,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 524288
+        },
+        {
+          "profile": 4,
+          "level": 524288
+        }
+      ]
+    },
+    {
+      "name": "OMX.google.hevc.decoder",
+      "canonicalName": "c2.android.hevc.decoder",
+      "mime": "video\/hevc",
+      "hardwareAccelerated": false,
+      "softwareOnly": true,
+      "alias": true,
+      "lowLatencySupported": false,
+      "maxInstances": 32,
+      "supports1440p60": false,
+      "profileLevels": [
+        {
+          "profile": 1,
+          "level": 524288
+        },
+        {
+          "profile": 4,
+          "level": 524288
+        }
+      ]
+    }
+  ]
+}

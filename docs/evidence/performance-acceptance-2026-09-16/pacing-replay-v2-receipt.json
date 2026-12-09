@@ -1,0 +1,15 @@
+{
+  "valid": true,
+  "trials": 3,
+  "modes": [
+    "recorded",
+    "burst16",
+    "custom16"
+  ],
+  "sampleCountPerTrial": 181,
+  "deviceAccess": false,
+  "streamConflict": false,
+  "qosClass": 33,
+  "probeSha256": "39926f11a2ca65e02b0f1cbcce661eb730a68f788008d634b14f9fbb4a4948e3",
+  "boundary": "actual production network queue priority, packet preparation and sleep pacing only; no network send or video rendering"
+}

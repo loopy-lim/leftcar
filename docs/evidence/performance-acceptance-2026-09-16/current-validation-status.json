@@ -1,0 +1,126 @@
+{
+  "recordedAt": "2026-09-16T18:51:02.867572+09:00",
+  "installedViewer": {
+    "installedAt": "2026-09-16T18:41:10.901200+09:00",
+    "apkSha256": "8432ffeb1056c6df042a47fe50c19e57295ec0b6e666c191259c7ac746c45b5d",
+    "device": "TB710FU",
+    "installedApkMatches": true,
+    "method": "adb install -r; installed APK readback SHA-256",
+    "androidTests": 136,
+    "reactDoctor": 100,
+    "typecheck": "PASS",
+    "buildLog": "connection-service-build-final.log"
+  },
+  "videoTrials": {
+    "s1-1440-high-motion": "FAIL",
+    "s1-4k-high-motion": "FAIL",
+    "s2-tailnet-1440-auto": "DIAGNOSTIC_FAIL_WORKLOAD_BINDING_UNKNOWN",
+    "s2-tailnet-1440-custom16": "EXCLUDED_CONCURRENT_DEVICE_USE",
+    "s3-tailnet-1440-custom16-mtu1200": "DIAGNOSTIC_FAIL_WORKLOAD_BINDING_UNKNOWN",
+    "s4-lan-1440-custom16": "DIAGNOSTIC_FAIL_WORKLOAD_BINDING_UNKNOWN",
+    "s5-tailnet-1440-auto-visible": "FAIL_VERIFIED_HIGH_MOTION",
+    "s6-tailnet-1440-auto-fgs": "FAIL_VERIFIED_HIGH_MOTION"
+  },
+  "encoderComparison": "four V3 cases completed; host encode only",
+  "ipAudit": "Tailscale IPv4 actual 2560x1440 video confirmed on previous candidate, same LAN; external WAN unverified",
+  "ime": "ADB Latin input reaches Host; physical Caps Lock IME sync remains UNVERIFIED. Synthetic Caps sequence did not produce Hangul.",
+  "nextPhysicalStep": "Physical Caps Lock IME and middle click, split/4K resume, and external WAN remain unverified",
+  "overall": "NOT_ACCEPTED",
+  "surfaceResume": "PASS_SINGLE_1440P: same transport resumed after 73.82s background; main catalog removal preserves video; final window closes service and host session. Split/4K still unverified.",
+  "pointer": {
+    "scroll": "USER_CONFIRMED_WORKING",
+    "middleClick": "PHYSICAL_PENDING"
+  },
+  "softwareChecks": {
+    "android": {
+      "tests": 136,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "apkBuild": "PASS"
+    },
+    "rustViewer": {
+      "passed": 260,
+      "failed": 0
+    },
+    "swiftInputLanguageUdp": "PASS",
+    "typecheck": "PASS",
+    "reactDoctor": 100,
+    "relatedTypeScriptTests": 59,
+    "nativeTcpRoot": "~/dev/ll3/leftcar/node_modules/react-native-tcp-socket",
+    "physicalCapsLock": "UNVERIFIED",
+    "physicalResume1440p": "PASS_HOME_AND_RETURN",
+    "physicalResumeSplit": "IMPLEMENTED_PHYSICAL_PENDING",
+    "performance": "NOT_ACCEPTED",
+    "host": 229
+  },
+  "physicalTests": "COMPLETED_SCOPED_ADB_TRIALS",
+  "nextViewerCandidate": {
+    "installedAt": "2026-09-16T18:41:10.901200+09:00",
+    "apkSha256": "8432ffeb1056c6df042a47fe50c19e57295ec0b6e666c191259c7ac746c45b5d",
+    "device": "TB710FU",
+    "installedApkMatches": true,
+    "method": "adb install -r; installed APK readback SHA-256",
+    "androidTests": 136,
+    "reactDoctor": 100,
+    "typecheck": "PASS",
+    "buildLog": "connection-service-build-final.log"
+  },
+  "hostPacingReplay": {
+    "recorded": {
+      "trials": 3,
+      "observations": 543,
+      "medianTrialDrainP95Ms": 20.994,
+      "medianTrialTailP95Ms": 22.687,
+      "drainOverFrameBudget": 148,
+      "tailOverFrameBudget": 362,
+      "preparedDatagramsPerTrial": 5395,
+      "packetBytesBeforeEncryptionPerTrial": 7405766
+    },
+    "burst16": {
+      "trials": 3,
+      "observations": 543,
+      "medianTrialDrainP95Ms": 12.424,
+      "medianTrialTailP95Ms": 15.831,
+      "drainOverFrameBudget": 1,
+      "tailOverFrameBudget": 19,
+      "preparedDatagramsPerTrial": 5395,
+      "packetBytesBeforeEncryptionPerTrial": 7405766
+    },
+    "custom16": {
+      "trials": 3,
+      "observations": 543,
+      "medianTrialDrainP95Ms": 9.353,
+      "medianTrialTailP95Ms": 11.399,
+      "drainOverFrameBudget": 0,
+      "tailOverFrameBudget": 3,
+      "preparedDatagramsPerTrial": 5395,
+      "packetBytesBeforeEncryptionPerTrial": 7405766
+    },
+    "interpretation": {
+      "chosenNextDeviceCandidate": "existing custom16 double-rate option",
+      "productDefaultsChanged": false,
+      "physicalAcceptance": false,
+      "p95Definition": "median of three separate trial p95 values; not pooled frame-level p95",
+      "boundary": "same 181 sampled AU sizes per trial, same sampled bitrate and FEC, production userInteractive network queue, no sendto/encryption/network/decoder/display"
+    }
+  },
+  "offlineReport": "docs/2026-09-16-offline-followup.md",
+  "adbFollowupReport": "docs/2026-09-16-adb-acceptance-followup.md",
+  "tailnetTransport": "Direct P2P verified; UDP video and input, TCP session control",
+  "mtuRegression": "RED 1452 > 1280; GREEN 60 encrypted packetization/FEC/round-trip cases",
+  "hostCandidate": "reconnect-installed-receipt.json",
+  "normalRestartApproval": "PASS: SIGTERM now follows Tauri Exit; unchanged stored device records after relaunch",
+  "sourceGrantManagement": "Existing editor restored in paired-device list; UI verified",
+  "vpnComparison": "Temporary disconnect and restoration complete; VPN ON; auto pacing restored",
+  "foregroundServiceReceipt": "connection-service-runtime-receipt.json",
+  "latestSoftwareVideoMeasurement": {
+    "trial": "s6-tailnet-1440-auto-fgs",
+    "fps": 57.36328420425438,
+    "ageSnapshotP95Ms": 150,
+    "rttSnapshotP95Ms": 47,
+    "recoveryDelta": 8,
+    "verdict": "FAIL"
+  },
+  "cleanup": "Motion workload stopped; Tailscale restored ON; automatic pacing restored; final test stream and foreground service stopped"
+}

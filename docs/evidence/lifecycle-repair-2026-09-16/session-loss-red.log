@@ -1,0 +1,147 @@
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ❯ apps/viewer-expo/src/session.test.ts (18 tests | 5 failed) 204ms
+   × connection-lost invalidation (stale connected badge) > retains the selected target for a native window after transport loss and watches replacement sockets 8ms
+     → expected null to be { client: { …(5) }, …(4) } // Object.is equality
+   × connection-lost invalidation (stale connected badge) > transport-loss recovery cannot undo an explicit select 5ms
+     → expected { request: [Function spy], …(4) } to be null
+   × connection-lost invalidation (stale connected badge) > a closed socket invalidates the session so the home badge stops claiming connected 7ms
+     → expected { request: [Function spy], …(4) } to be null
+   × connection-lost invalidation (stale connected badge) > a stale older socket closing never tears down the newer session 6ms
+     → expected { request: [Function spy], …(4) } to be { request: [Function spy], …(4) } // Object.is equality
+   × connection-lost invalidation (stale connected badge) > an unexpected close frees the auto-reconnect gate (hasClient false) 11ms
+     → expected false to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/viewer-expo/src/session.test.ts > connection-lost invalidation (stale connected badge) > retains the selected target for a native window after transport loss and watches replacement sockets
+AssertionError: expected null to be { client: { …(5) }, …(4) } // Object.is equality
+
+- Expected: 
+Object {
+  "client": Object {
+    "close": [Function spy],
+    "emitClosed": [Function emitClosed],
+    "hostKey": null,
+    "request": [Function spy],
+    "whenClosed": [Function whenClosed],
+  },
+  "credential": Object {
+    "hostKey": null,
+    "target": Object {
+      "host": "[lan-ip-4]",
+      "port": 7777,
+    },
+    "token": "[redacted]"",
+  },
+  "identity": null,
+  "selectionGeneration": 1,
+  "target": Object {
+    "host": "[lan-ip-4]",
+    "port": 7777,
+  },
+}
+
++ Received: 
+null
+
+ ❯ apps/viewer-expo/src/session.test.ts:286:45
+    284|     expect(session.controlClient()).toBeNull();
+    285|     expect(session.controlHost()).toBe("");
+    286|     expect(session.captureRequestContext()).toBe(origin);
+       |                                             ^
+    287|     await expect(session.reconnectHost()).resolves.toBe(second);
+    288|     expect(session.controlHost()).toBe("[lan-ip-4]:7777");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  apps/viewer-expo/src/session.test.ts > connection-lost invalidation (stale connected badge) > transport-loss recovery cannot undo an explicit select
+AssertionError: expected { request: [Function spy], …(4) } to be null
+
+- Expected: 
+null
+
++ Received: 
+Object {
+  "close": [Function spy],
+  "emitClosed": [Function emitClosed],
+  "hostKey": null,
+  "request": [Function spy],
+  "whenClosed": [Function whenClosed],
+}
+
+ ❯ apps/viewer-expo/src/session.test.ts:307:37
+    305|     else session.beginHostSelection();
+    306|     await expect(session.reconnectHost(origin)).rejects.toMatchObject(…
+    307|     expect(session.controlClient()).toBeNull();
+       |                                     ^
+    308|   });
+    309| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  apps/viewer-expo/src/session.test.ts > connection-lost invalidation (stale connected badge) > a closed socket invalidates the session so the home badge stops claiming connected
+AssertionError: expected { request: [Function spy], …(4) } to be null
+
+- Expected: 
+null
+
++ Received: 
+Object {
+  "close": [Function spy],
+  "emitClosed": [Function emitClosed],
+  "hostKey": null,
+  "request": [Function spy],
+  "whenClosed": [Function whenClosed],
+}
+
+ ❯ apps/viewer-expo/src/session.test.ts:322:37
+    320|     // "컴퓨터 연결됨" 배지가 거짓말을 하던 회귀를 잠근다.
+    321|     client.emitClosed();
+    322|     expect(session.controlClient()).toBeNull();
+       |                                     ^
+    323|     expect(session.controlHost()).toBe("");
+    324|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  apps/viewer-expo/src/session.test.ts > connection-lost invalidation (stale connected badge) > a stale older socket closing never tears down the newer session
+AssertionError: expected { request: [Function spy], …(4) } to be { request: [Function spy], …(4) } // Object.is equality
+
+Compared values have no visual difference.
+
+ ❯ apps/viewer-expo/src/session.test.ts:335:37
+    333|     await session.connectHost("[lan-ip-4]", 7777);
+    334|     await session.connectHost("[lan-ip-5]", 7777);
+    335|     expect(session.controlClient()).toBe(clientB);
+       |                                     ^
+    336| 
+    337|     clientA.emitClosed();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  apps/viewer-expo/src/session.test.ts > connection-lost invalidation (stale connected badge) > an unexpected close frees the auto-reconnect gate (hasClient false)
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/viewer-expo/src/session.test.ts:363:7
+    361|         now: Date.now(),
+    362|       }),
+    363|     ).toBe(true);
+       |       ^
+    364|   });
+    365| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 13 passed (18)
+   Start at  22:42:37
+   Duration  599ms (transform 104ms, setup 0ms, collect 41ms, tests 204ms, environment 0ms, prepare 33ms)
+

@@ -1,0 +1,67 @@
+   Compiling objc2-exception-helper v0.1.1
+   Compiling tauri v2.11.5
+   Compiling tokio v1.53.1
+   Compiling tauri-macros v2.6.3
+   Compiling objc2 v0.6.4
+   Compiling tauri-plugin-clipboard-manager v2.3.3
+   Compiling leftcar-host-desktop v0.1.2 (~/dev/ll3/leftcar/apps/host-desktop/src-tauri)
+   Compiling objc2-core-foundation v0.3.2
+   Compiling block2 v0.6.2
+   Compiling dispatch2 v0.3.1
+   Compiling objc2-foundation v0.3.2
+   Compiling objc2-core-graphics v0.3.2
+   Compiling tokio-stream v0.1.19
+   Compiling tokio-test v0.4.5
+   Compiling objc2-app-kit v0.3.2
+   Compiling objc2-web-kit v0.3.2
+   Compiling muda v0.19.3
+   Compiling tao v0.35.3
+   Compiling window-vibrancy v0.6.0
+   Compiling arboard v3.6.1
+   Compiling rfd v0.15.4
+   Compiling wry v0.55.1
+   Compiling tauri-runtime v2.11.3
+   Compiling tray-icon v0.24.2
+   Compiling tauri-runtime-wry v2.11.4
+    Finished `release` profile [optimized] target(s) in 1m 19s
+     Running unittests src/lib.rs (apps/host-desktop/src-tauri/target/aarch64-apple-darwin/release/deps/leftcar_host_desktop-ef36f269fc0e9afd)
+
+running 23 tests
+test control::source_grants_tests::task10_actual_profile_startup_clean_shutdown_and_failed_removal_preserve_credentials ... ok
+test control::source_grants_tests::task10_catalog_reorder_legacy_snapshot_disappearance_and_ambiguity_never_switch_identity ... ok
+test control::source_grants_tests::task10_fix1_actual_revoke_commands_surface_storage_errors_after_removal ... ok
+test control::source_grants_tests::task10_fix1_disable_after_native_retirement_controls_replacement_and_rollback ... ok
+test control::source_grants_tests::task10_fix1_host_view_order_and_expected_credential_reject_stale_approval_without_retiring_new_session ... ok
+test control::source_grants_tests::task10_fix1_native_disable_failure_revokes_actual_authority_even_if_stop_fails ... ok
+test control::source_grants_tests::task10_fix1_reused_numeric_replacement_handle_is_not_old_retirement_proof ... ok
+test control::source_grants_tests::task10_force_stop_fences_pending_reconfigure_native_construction ... ok
+test control::source_grants_tests::task10_native_retirement_failure_is_visible_and_prevents_clean_shutdown_until_retried ... ok
+test control::source_grants_tests::task10_new_devices_have_no_catalog_or_start_access_and_two_devices_are_isolated ... ok
+test control::source_grants_tests::task10_reconfigure_reads_current_input_approval_and_reauthorizes_source ... ok
+test control::source_grants_tests::task10_removal_during_native_start_prevents_capture_output_and_registration ... ok
+test control::source_grants_tests::task10_removal_during_reconfigure_prevents_replacement_and_rollback ... ok
+test control::source_grants_tests::task10_shutdown_fences_pending_start_and_admin_before_clean_commit ... ok
+test control::source_grants_tests::task10_shutdown_waits_for_admitted_host_admin_write_before_final_clean_snapshot ... ok
+test source_grants::tests::task10_clean_restart_reuses_grants_but_dirty_restart_requires_review ... ok
+test source_grants::tests::task10_dirty_establishment_failure_at_every_stage_never_publishes_grants ... ok
+test source_grants::tests::task10_failed_addition_never_activates_and_shutdown_failure_contains_latest_denial ... ok
+test source_grants::tests::task10_failed_removal_crash_and_clean_shutdown_never_restore_old_grant ... ok
+test source_grants::tests::task10_missing_corrupt_unknown_version_and_unreadable_journals_never_restore_access ... ok
+test source_grants::tests::task10_profile_lock_excludes_another_process_and_releases_on_process_exit ... ok
+test source_grants::tests::task10_profile_lock_excludes_second_owner_without_removing_inode ... ok
+test source_grants::tests::task10_revoke_fences_new_native_operations_and_drains_admitted_output ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 206 filtered out; finished in 1.38s
+
+     Running unittests src/main.rs (apps/host-desktop/src-tauri/target/aarch64-apple-darwin/release/deps/leftcar_host_desktop-a8e1f41909457a79)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/control_e2e.rs (apps/host-desktop/src-tauri/target/aarch64-apple-darwin/release/deps/control_e2e-9d6f8ea20b45f593)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+

@@ -1,0 +1,1 @@
+main/UdpPacketSizeTests.swift:35: Precondition failed: IPv4/UDP/AEAD packet exceeds path MTU for [tailscale-ip-3]: 1452 > 1280

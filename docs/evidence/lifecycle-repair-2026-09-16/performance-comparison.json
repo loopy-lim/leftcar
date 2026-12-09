@@ -1,0 +1,239 @@
+{
+  "scope": "Sequential 1440p60 HEVC over UDP via Tailscale on same LAN; not repeated A/B or external WAN acceptance.",
+  "installedApk": "99f12781324b77f57801f84d5237d12be26685112de7872b9370f966065d724d",
+  "configurations": [
+    {
+      "name": "auto",
+      "durationSeconds": 181.0921202499885,
+      "configuration": [
+        2560,
+        1440,
+        60,
+        "rateControl"
+      ],
+      "verdict": "FAIL",
+      "snapshotRenderedFps": {
+        "samples": 180,
+        "min": 15,
+        "p5": 38,
+        "p50": 58,
+        "p95": 61,
+        "max": 66
+      },
+      "snapshotRttMs": {
+        "samples": 181,
+        "min": 15,
+        "p5": 18,
+        "p50": 27,
+        "p95": 50,
+        "max": 69
+      },
+      "counterDeltas": {
+        "receiverFrameGaps": 27,
+        "receiverPairedIdrEpisodes": 0,
+        "receiverPairedIdrResumes": 0,
+        "receiverIncompleteAus": 233,
+        "udpSendFailures": 0,
+        "recoveryKeyframes": 29,
+        "recoveryRequestsSuppressed": 81,
+        "bitrateFloorCollapseCount": 0
+      },
+      "gates": [
+        {
+          "name": "host-and-receiver-status",
+          "verdict": "FAIL",
+          "detail": "stream-status-only; excludes source workload, Surface latency and physical input acceptance"
+        },
+        {
+          "name": "tablet-foreground",
+          "verdict": "PASS",
+          "detail": {
+            "samples": 59,
+            "allStreamActivity": true,
+            "fullCoverage": true
+          }
+        },
+        {
+          "name": "high-motion-source",
+          "verdict": "PASS",
+          "detail": {
+            "samples": 181,
+            "allVisible": true,
+            "allFocused": true,
+            "allRunning": true,
+            "allFullscreen": true,
+            "canvasSizes": [
+              [
+                3840,
+                2160
+              ]
+            ],
+            "errors": [],
+            "frameFailureDelta": 0,
+            "rafFps": 59.972022315512945,
+            "maxGapSeconds": 1.0066771507263184,
+            "coveredSeconds": 180.00827813148499
+          }
+        },
+        {
+          "name": "output-continuity",
+          "verdict": "UNKNOWN",
+          "detail": {
+            "identities": [
+              [
+                "21929",
+                "5003",
+                "21929-1789566381432826724-3",
+                "single",
+                "surface-release"
+              ]
+            ],
+            "samples": 336,
+            "releaseFps": null
+          }
+        },
+        {
+          "name": "capture-to-software-release",
+          "verdict": "UNKNOWN",
+          "detail": {
+            "samples": 336,
+            "min": 28,
+            "p5": 32,
+            "p50": 42,
+            "p95": 98,
+            "max": 152
+          }
+        },
+        {
+          "name": "network-rtt",
+          "verdict": "FAIL",
+          "detail": {
+            "samples": 181,
+            "min": 15,
+            "p5": 18,
+            "p50": 27,
+            "p95": 50,
+            "max": 69
+          }
+        }
+      ]
+    },
+    {
+      "name": "custom16-fec2-adaptiveOff",
+      "durationSeconds": 181.11630079091992,
+      "configuration": [
+        2560,
+        1440,
+        60,
+        "rateControl"
+      ],
+      "verdict": "FAIL",
+      "snapshotRenderedFps": {
+        "samples": 172,
+        "min": 1,
+        "p5": 1,
+        "p50": 55,
+        "p95": 61,
+        "max": 63
+      },
+      "snapshotRttMs": {
+        "samples": 181,
+        "min": 16,
+        "p5": 18,
+        "p50": 29,
+        "p95": 57,
+        "max": 86
+      },
+      "counterDeltas": {
+        "receiverFrameGaps": 27,
+        "receiverPairedIdrEpisodes": 0,
+        "receiverPairedIdrResumes": 0,
+        "receiverIncompleteAus": 182,
+        "udpSendFailures": 0,
+        "recoveryKeyframes": 87,
+        "recoveryRequestsSuppressed": 2816,
+        "bitrateFloorCollapseCount": 0
+      },
+      "gates": [
+        {
+          "name": "host-and-receiver-status",
+          "verdict": "FAIL",
+          "detail": "stream-status-only; excludes source workload, Surface latency and physical input acceptance"
+        },
+        {
+          "name": "tablet-foreground",
+          "verdict": "PASS",
+          "detail": {
+            "samples": 58,
+            "allStreamActivity": true,
+            "fullCoverage": true
+          }
+        },
+        {
+          "name": "high-motion-source",
+          "verdict": "PASS",
+          "detail": {
+            "samples": 181,
+            "allVisible": true,
+            "allFocused": true,
+            "allRunning": true,
+            "allFullscreen": true,
+            "canvasSizes": [
+              [
+                3840,
+                2160
+              ]
+            ],
+            "errors": [],
+            "frameFailureDelta": 0,
+            "rafFps": 59.97225554014991,
+            "maxGapSeconds": 1.0056970119476318,
+            "coveredSeconds": 180.00414514541626
+          }
+        },
+        {
+          "name": "output-continuity",
+          "verdict": "UNKNOWN",
+          "detail": {
+            "identities": [
+              [
+                "21929",
+                "5003",
+                "21929-1789566381432826724-4",
+                "single",
+                "surface-release"
+              ]
+            ],
+            "samples": 247,
+            "releaseFps": null
+          }
+        },
+        {
+          "name": "capture-to-software-release",
+          "verdict": "UNKNOWN",
+          "detail": {
+            "samples": 245,
+            "min": 12,
+            "p5": 27,
+            "p50": 37,
+            "p95": 78,
+            "max": 155
+          }
+        },
+        {
+          "name": "network-rtt",
+          "verdict": "FAIL",
+          "detail": {
+            "samples": 181,
+            "min": 16,
+            "p5": 18,
+            "p50": 29,
+            "p95": 57,
+            "max": 86
+          }
+        }
+      ]
+    }
+  ],
+  "decision": "Keep auto; neither passes. Custom16 has lower sampled release age but worse low-FPS tail, RTT and keyframe recovery. Missing output samples prevent whole-interval latency and release-FPS acceptance."
+}

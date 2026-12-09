@@ -1,0 +1,20 @@
+$ vitest run apps/viewer-expo/src/catalog-helpers.test.ts apps/viewer-expo/src/control.test.ts apps/viewer-expo/src/launch-stream.test.ts apps/viewer-expo/src/pairing.test.ts
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ✓ apps/viewer-expo/src/catalog-helpers.test.ts (18 tests) 6ms
+ ✓ apps/viewer-expo/src/pairing.test.ts (41 tests) 152ms
+ ✓ apps/viewer-expo/src/launch-stream.test.ts (35 tests) 135ms
+stderr | apps/viewer-expo/src/control.test.ts > formatErrorMessage and socket error handling > formats Error objects, strings, error code objects, and null/undefined without undefined
+[leftcar] unmapped control error: custom error
+[leftcar] unmapped control error: string error
+[leftcar] unmapped control error: msg error
+[leftcar] unmapped control error: err property
+
+ ✓ apps/viewer-expo/src/control.test.ts (19 tests) 600ms
+
+ Test Files  4 passed (4)
+      Tests  113 passed (113)
+   Start at  13:23:06
+   Duration  1.40s (transform 385ms, setup 0ms, collect 684ms, tests 893ms, environment 0ms, prepare 189ms)
+

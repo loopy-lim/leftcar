@@ -1,0 +1,35 @@
+
+ RUN  v2.1.9 ~/dev/ll3/leftcar
+
+ ❯ apps/viewer-expo/src/reserved-stream.test.ts (10 tests | 1 failed) 16ms
+   × reserved production launch lifecycle > stops a recovered session through the current control connection 6ms
+     → expected [] to deeply equal [ 18 ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/viewer-expo/src/reserved-stream.test.ts > reserved production launch lifecycle > stops a recovered session through the current control connection
+AssertionError: expected [] to deeply equal [ 18 ]
+
+- Expected
++ Received
+
+- Array [
+-   18,
+- ]
++ Array []
+
+ ❯ apps/viewer-expo/src/reserved-stream.test.ts:71:21
+     69|     await reservation.run({ split: false, target }, async () => ({ ses…
+     70|     await reservation.close();
+     71|     expect(stopped).toEqual([18]);
+       |                     ^
+     72|   });
+     73| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 passed (10)
+   Start at  22:36:48
+   Duration  649ms (transform 155ms, setup 0ms, collect 242ms, tests 16ms, environment 0ms, prepare 38ms)
+
