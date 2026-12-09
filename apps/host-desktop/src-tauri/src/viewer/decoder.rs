@@ -196,6 +196,10 @@ mod guarded_decoder_tests {
 
     #[test]
     fn silent_decoder_switches_to_software_once_and_recovers_with_a_keyframe() {
+        // The fallback opens the system OpenH264 runtime; without it there is no switch to assert.
+        if OpenH264Decoder::open().is_err() {
+            return;
+        }
         let fell_back = Arc::new(AtomicBool::new(false));
         let mut guarded = GuardedDecoder {
             decoder: Box::new(Silent),

@@ -1,8 +1,11 @@
-import { test, expect } from 'vitest';
+import { test, expect, vi } from 'vitest';
 import { mkdtemp, mkdir, writeFile, readFile, rm, readdir, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { replaceBundle, signingRequirementFromOutputs } from './build.bundle.mjs';
+
+// These tests spawn cargo, tar, ar and shell scripts; hosted two-core runners exceed the 5s default.
+vi.setConfig({ testTimeout: 120_000 });
 
 test('codesign requirement is accepted when Bun returns it on stdout', () => {
   expect(signingRequirementFromOutputs(

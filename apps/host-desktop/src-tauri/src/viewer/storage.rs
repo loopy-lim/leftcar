@@ -171,9 +171,11 @@ mod tests {
         )
         .unwrap();
         let benchmark = StateProfile::resolve(Some("lab"), Some(&root), Some(&root)).unwrap();
+        // macOS resolves /var to /private/var; compare the canonical root.
+        let canonical_root = fs::canonicalize(&root).unwrap();
         assert_eq!(
             prepare(&benchmark, Some(&root)).unwrap(),
-            root.join("host-lab/viewer")
+            canonical_root.join("host-lab/viewer")
         );
         assert!(legacy.join("windows.json").exists());
         let normal = prepare(
