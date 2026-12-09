@@ -1,81 +1,61 @@
-# Leftcar Design System (DESIGN.md)
+# Leftcar 디자인 시스템
 
-> **Identity**: Ultra-Simple Desktop Streaming & Multi-Display Utility (macOS / Windows / Android).
-> **Philosophy**: **Ultra-Simple · Human-Centric & De-AI Craftsmanship · Dark & White Monochrome Tones · System Sync · Zero Distraction**.
-> **Runtime & Package Manager**: `bun` (Fast native runtime & workspaces).
-> **Benchmark Reference**: Apple AirDrop/Sidecar UI, Tailscale, Linear (Minimalist view), Things 3, Raycast.
+Leftcar의 화면은 흑백 모노크롬에 가까운 단색 팔레트, 시스템 테마 추종, 장식 없는 배치를 기본으로 한다. 기준은 Apple의 AirDrop·Sidecar 화면, Tailscale, Linear, Things 3, Raycast다.
 
----
+실행 환경은 Bun이고, 토큰은 `packages/ui-tokens` 한 곳에서 정의한다. Host와 Viewer가 같은 토큰을 쓴다. 화면에 색 상수를 직접 쓰지 않는다. 테마 CSS는 `bun run check:ui-theme`이 생성 결과와 대조한다.
 
-## 1. Ultra-Simple & Monochrome Philosophy
+## 1. 원칙
 
-### 1.1 Why "Simple is Best & Dark/White"?
-- **불필요한 장식 요소 및 색상 배제**: 무지개 그라디언트, 네온 글로우, 인위적인 뱃지, 불필요한 색상 과용을 완전히 제거합니다.
-- **Dark & White (모노크롬 / 흑백 / 그레이스케일) 미학**: 순수한 흑백과 징크(Zinc/Slate) 계열의 단정한 중간 톤을 사용하여 눈의 피로를 최소화하고 콘텐츠(화면, 수치) 자체에 몰입하게 합니다.
-- **Tabular Numbers (`tnum`) 기본 적용**: FPS, 지연 시간, 대역폭, 포트 등 실시간으로 변하는 숫자의 너비를 고정하여 레이아웃 떨림과 시각적 혼란을 없앱니다.
-- **직관적인 와이어프레임 & 미니어처**: 복잡한 설명 대신 16:9, 16:10, 21:9 등 화면비에 맞춘 정갈한 라인아트 미니어처로 즉각적인 인지성을 제공합니다.
-- **정돈된 6자리 PIN (OTP Box) UI**: 한눈에 들어오는 6칸 분할 입력 박스로 키보드 입력과 클립보드 붙여넣기를 쾌적하게 지원합니다.
+- 장식을 뺀다. 무지개 그라디언트, 네온 글로우, 인위적인 배지, 색을 많이 쓰는 표현을 쓰지 않는다.
+- 흑백과 징크(Zinc) 계열 중간톤만 쓴다. 내용인 화면과 수치가 앞에 보이게 한다.
+- 실시간으로 바뀌는 숫자(FPS, 지연, 대역폭, 포트)는 고정 폭 숫자(`tabular-nums`)로 그려 떨림을 없앤다.
+- 모니터는 글자 대신 16:9, 16:10, 21:9 비율의 라인아트 미니어처로 보여 준다.
+- 6자리 코드는 여섯 칸으로 나눈 입력 상자로 받는다. 키보드 입력과 붙여넣기가 모두 된다.
+- 터치 대상은 최소 44×44pt다.
 
----
+## 2. 테마와 토큰
 
-## 2. Theme Architecture & Monochrome Tokens
+라이트 모드와 다크 모드를 모두 지원하고 OS 테마를 따른다. 사용자가 직접 바꿀 수도 있다. 본문과 제목은 대비가 가장 높은 흑백 글자색을 쓴다.
 
-### 2.1 테마 정책 (Theme Policy)
-1. **Light & Dark 완벽 지원**: 라이트 모드는 순백(`#FFFFFF`)과 부드러운 오프화이트/징크 캔버스(`#FAFAFA`), 다크 모드는 깊이감 있는 딥 챠콜/블랙(`#09090B`)과 다크 서피스(`#18181B`)로 구성됩니다.
-2. **System Auto Sync**: OS의 테마 설정을 자동으로 감지하며, 필요 시 수동 토글이 가능합니다.
-3. **High Contrast Typography**: 본문과 제목은 최고 대비의 흑백 텍스트를 사용하여 또렷한 가독성을 제공합니다.
+CSS 변수는 `--ui-<역할>`이다. 값은 `packages/ui-tokens/src/tokens.ts`가 정한다.
 
-### 2.2 Design Tokens (Dark & White)
+| 역할 | 라이트 | 다크 | 쓰는 곳 |
+| --- | --- | --- | --- |
+| `--ui-canvas` | `#FAFAFA` | `#09090B` | 화면 바탕 |
+| `--ui-surface` | `#FFFFFF` | `#18181B` | 카드, 패널, 대화 상자 |
+| `--ui-subtle` | `#F4F4F5` | `#27272A` | 보조 상자, 칩 |
+| `--ui-hover` | `#E4E4E7` | `#3F3F46` | 마우스 올린 상태 |
+| `--ui-active` | `#D4D4D8` | `#3F3F46` | 눌린 상태 |
+| `--ui-line` | `#E4E4E7` | `rgba(255,255,255,0.08)` | 가는 구분선, 보조 버튼 테두리 |
+| `--ui-outline` | `#D4D4D8` | `rgba(255,255,255,0.14)` | 카드·입력란·대화 상자 테두리 |
+| `--ui-strong` | `#A1A1AA` | `rgba(255,255,255,0.25)` | 강한 테두리 |
+| `--ui-focus` | `#18181B` | `#FAFAFA` | 포커스 링 |
+| `--ui-ink` | `#09090B` | `#FAFAFA` | 제목과 본문 |
+| `--ui-secondary` | `#52525B` | `#A1A1AA` | 설명, 부제목, 레이블 |
+| `--ui-muted` | `#62626C` | `#A1A1AA` | 힌트, 시각, 꼬리말 |
+| `--ui-action` / `--ui-action-ink` | `#09090B` / `#FFFFFF` | `#FAFAFA` / `#09090B` | 주 버튼 |
+| `--ui-danger` | `#DC2626` | `#EF4444` | 공유 중단, 삭제 |
+| `--ui-live` | `#059669` | `#10B981` | 연결됨, 스트림 실행 중 |
+| `--ui-warning` | `#D97706` | `#F59E0B` | 주의 안내 |
 
-#### Surfaces & Backgrounds
-| Token | Light Mode | Dark Mode | Usage |
-|---|---|---|---|
-| `--bg-canvas` | `#FAFAFA` (Zinc 50) | `#09090B` (Zinc 950) | 최상위 앱/화면 캔버스 배경 |
-| `--bg-surface` | `#FFFFFF` (Pure White) | `#18181B` (Zinc 900) | 카드, 패널, 모듈 기본 서피스 |
-| `--bg-surface-subtle` | `#F4F4F5` (Zinc 100) | `#27272A` (Zinc 800) | 보조 박스, 칩, 호버 배경 |
-| `--bg-surface-active` | `#E4E4E7` (Zinc 200) | `#3F3F46` (Zinc 700) | 활성 탭, 프레스 상태 |
+글자 크기는 `caption` 12/16, `label` 13/18, `body` 14/20, `title` 16/22, `subtitle` 18/25, `heading` 22/28(크기/줄 높이, px)다. 모서리 반지름은 `sm` 6, `md` 8, `lg` 10, `xl` 14, `full` 9999(px)다.
 
-#### Borders & Dividers
-| Token | Light Mode | Dark Mode | Usage |
-|---|---|---|---|
-| `--border-subtle` | `#E4E4E7` (Zinc 200) | `rgba(255, 255, 255, 0.10)` | 구분선, 서브 카드 테두리 |
-| `--border-card` | `#D4D4D8` (Zinc 300) | `rgba(255, 255, 255, 0.16)` | 메인 카드 윤곽선, 입력 필드 보더 |
-| `--border-strong` | `#A1A1AA` (Zinc 400) | `rgba(255, 255, 255, 0.28)` | 포커스 및 모달 테두리 |
+### 2.1 선·테두리 규칙
 
-#### Typography & Text
-| Token | Light Mode | Dark Mode | Usage |
-|---|---|---|---|
-| `--text-primary` | `#09090B` (Deep Black) | `#FAFAFA` (Crisp White) | 제목, 주요 텍스트, 본문 |
-| `--text-secondary` | `#52525B` (Zinc 600) | `#A1A1AA` (Zinc 400) | 설명, 부제목, 라벨 |
-| `--text-muted` | `#71717A` (Zinc 500) | `#71717A` (Zinc 500) | 힌트 텍스트, 타임스탬프, 푸터 |
-| `--text-dim` | `#A1A1AA` (Zinc 400) | `#52525B` (Zinc 600) | 비활성 아이콘, 비활성 캡션 |
+- 선의 역할은 둘이다. `--ui-line`은 행과 섹션 사이의 가는 구분선, 보조 버튼과 안내 상자의 테두리에 쓴다. `--ui-outline`은 카드·입력란·대화 상자처럼 스스로 한 덩어리인 표면의 테두리에만 쓴다. 구분선에 카드 테두리 색을 쓰지 않는다.
+- 테두리는 한 번에 하나다. 테두리로 감싼 표면 안에 다시 테두리 상자를 넣지 않는다. 안쪽은 바탕보다 한 단계 어두운 면이나 구분선으로 나눈다.
+- 모서리는 둘이다. 조작 요소(버튼·입력·배지·안내 상자)는 8px, 그릇(카드·대화 상자)은 10px다. 알약 모양은 스위치·진행 막대·상태 배지만 쓴다.
+- 여백은 16px다. 대화 상자의 머리막과 본문은 둘 다 16px에서 시작한다.
+- Host 창의 위쪽은 한 줄이다. macOS는 제목표시줄을 앱 머리막 위에 겹쳐(`titleBarStyle: Overlay`) 신호등·상태·아이콘을 한 띠에 둔다. Windows와 Linux는 시스템 제목표시줄만 남기고 머리막의 띠와 선을 그리지 않는다. 머리막에 앱 이름을 반복하지 않는다.
+- 한 화면에 주 버튼 하나다. 결정이나 오류가 있으면 다른 주 버튼이 내려간다.
 
-#### Primary & Functional Accents (Monochrome)
-| Role | Light Mode | Dark Mode | Purpose |
-|---|---|---|---|
-| **Action Primary** | `#09090B` (Text: `#FFFFFF`) | `#FAFAFA` (Text: `#09090B`) | 주 액션 버튼, 확인 버튼 |
-| **Action Hover** | `#27272A` | `#E4E4E7` | 버튼 호버 상태 |
-| **Action Subtle** | `#F4F4F5` (Border: `#E4E4E7`) | `#27272A` (Border: `#3F3F46`) | 보조 액션 버튼 |
-| **Status Dot (Active)** | `#09090B` (또는 은은한 녹색 포인트) | `#FAFAFA` (또는 은은한 녹색 포인트) | 스트리밍 상태 표시 |
-| **Danger / Stop** | `#18181B` (반전 강조) | `#27272A` (반전 강조) | 공유 중단 및 삭제 버튼 |
+## 3. 디자인 검토 목록
 
-### 2.3 선·테두리 사용 규칙
-
-- **역할은 둘뿐입니다.** `--ui-line`(Zinc 200)은 행·섹션 사이의 가는 구분선과 보조 버튼·안내 상자의 테두리에 쓰고, `--ui-outline`(Zinc 300)은 카드·입력란·대화 상자처럼 스스로 한 덩어리인 표면의 테두리에만 씁니다. 구분선에 카드 테두리 색을 쓰지 않습니다. 호스트와 뷰어가 같은 역할(`packages/ui-tokens`)을 씁니다.
-- **테두리는 한 번에 하나입니다.** 테두리로 감싼 표면 안에 다시 테두리 상자를 넣지 않습니다. 안쪽은 배경색(바탕보다 한 단계 어두운 면)이나 구분선으로 나눕니다.
-- **모서리는 둘뿐입니다.** 조작 요소(버튼·입력·배지·안내 상자)는 8px, 그릇(카드·대화 상자)은 10px입니다. 알약 모양은 스위치·진행 막대·상태 배지만 씁니다.
-- **여백은 16px입니다.** 대화 상자는 머리막과 본문 둘 다 16px에서 시작합니다.
-- **호스트 창의 위쪽은 한 줄입니다.** macOS는 제목표시줄을 앱 머리막 위에 겹쳐(`titleBarStyle: Overlay`) 신호등·상태·아이콘을 한 띠에 두고, Windows·Linux는 시스템 제목표시줄만 남기고 머리막의 띠와 선을 그리지 않습니다. 머리막에 앱 이름을 반복하지 않습니다.
-
----
-
-## 3. Checklist for Ultra-Simple Craftsmanship
-
-- [ ] **1. Simple is Best**: 불필요한 장식, 과도한 배지, 형광 그라디언트를 배제했는가?
-- [ ] **2. Dark & White Palette**: 모든 색상 조합이 순수한 흑백 및 징크/그레이스케일 톤으로 통일되었는가?
-- [ ] **3. Tabular Numbers**: 모든 실시간 수치(FPS, bps, ms)에 `tabular-nums`가 적용되어 글자 떨림이 없는가?
-- [ ] **4. Clean Aspect-Ratio Miniature**: 모니터 목록에 단순 텍스트 대신 비율에 맞춘 미니어처 와이어프레임이 렌더링되는가?
-- [ ] **5. Split 6-box OTP PIN**: 모바일 6자리 인증 번호 입력이 6칸 분할 박스로 부드럽게 동작하는가?
-- [ ] **6. Big & Crisp Touch Targets**: 최소 44×44pt의 넉넉한 터치 영역과 선명한 터치 피드백을 제공하는가?
-- [ ] **7. Two Line Roles**: 구분선과 보조 버튼 테두리는 `line`, 표면 테두리는 `outline`만 쓰며 테두리 상자가 겹치지 않는가(§2.3)?
-- [ ] **8. One Primary Action**: 한 화면에 검은 주 버튼이 하나뿐이고, 결정·오류가 있으면 다른 주 버튼이 내려가는가?
+- [ ] 장식, 과한 배지, 형광 그라디언트를 뺐는가
+- [ ] 색이 흑백과 징크·회색조로 통일됐는가
+- [ ] 실시간 수치에 `tabular-nums`를 적용했는가
+- [ ] 모니터 목록이 비율에 맞은 미니어처로 그려지는가
+- [ ] 6자리 코드 입력이 여섯 칸 상자로 동작하는가
+- [ ] 터치 대상이 44×44pt 이상인가
+- [ ] 구분선과 보조 버튼 테두리는 `line`, 표면 테두리는 `outline`만 쓰고 테두리 상자가 겹치지 않는가
+- [ ] 주 버튼이 하나뿐이고, 결정·오류가 있으면 다른 주 버튼이 내려가는가

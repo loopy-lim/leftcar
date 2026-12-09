@@ -1,149 +1,124 @@
 # Leftcar
 
-![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)
+Leftcar는 컴퓨터 화면을 다른 기기에서 보고, 필요하면 키보드와 마우스로 조작하는 화면 공유 도구다. MIT 라이선스 오픈소스다.
 
-Leftcar는 Mac 또는 Windows PC의 화면을 Android 휴대폰과 태블릿에서 빠르게 보고, 필요할 때 키보드와 포인터로 조작하는 다중 화면 뷰어다. 컴퓨터마다 Leftcar를 실행하고, Viewer 앱에서 원하는 화면을 별도 창으로 열 수 있다.
+화면을 주는 쪽을 Host, 받는 쪽을 Viewer라 부른다. macOS·Windows·Linux용 데스크톱 앱 하나가 두 역할을 모두 맡는다. Android 폰과 태블릿은 Viewer 앱으로 받고, 모니터마다 따로 창을 연다. 계정도 중계 서버도 없이 같은 네트워크에서 바로 연결한다.
 
-2026-11-21 GitHub Releases 조회 기준 최신 공개 릴리스는 [v0.1.13](https://github.com/loopy-lim/leftcar/releases/tag/v0.1.13)이다. macOS arm64 ZIP, Windows x64 NSIS 설치 파일, Android APK를 공개 저장소의 무료 GitHub Actions 러너에서 같은 커밋의 소스로 만들어 올린다. 지원·호환성·서명 상태는 [지원 범위와 완료 기준](docs/completion-and-support.md), [버전·업데이트 안내](docs/versioning.md)를 확인한다.
+최신 공개 릴리스는 [v0.1.16](https://github.com/loopy-lim/leftcar/releases/tag/v0.1.16)(2026-12-07)이다.
 
-## 배포 파일 서명 안내
+## 지원 범위
 
-공개 릴리스 중 v0.1.14까지는 유료 코드 서명 인증서 없이 만들었다. macOS는 ad-hoc 서명, Windows는 미서명이라 첫 실행 때 Gatekeeper·SmartScreen 운영체제 경고가 뜰 수 있다. 파일이 변조돼서가 아니라 상용 서명·공증이 없어서 나오는 표준 절차이며, 무결성은 릴리스마다 함께 올리는 `SHA256SUMS.txt`로 확인할 수 있고 우회 설치 절차는 각 릴리스 안내에 적어 둔다. Android APK는 기존 내부 디버그 키로 서명해서 이전 설치 위에 그대로 덮어쓸 수 있다.
+| 역할 | 플랫폼 | 상태 |
+| --- | --- | --- |
+| Host | macOS(Apple Silicon) | 주 검증 대상. v0.1.15부터 Developer ID 서명과 공증을 받는다 |
+| Host | Windows 10 1903 이상 x64 | 구현과 CI 빌드는 됐고 실기기 수용은 남아 있다. 설치 파일은 미서명이다 |
+| Host | Linux x64(Wayland: Hyprland, sway) | v0.1.16부터 미서명 프리뷰(deb, AppImage)로 배포한다. GNOME(Mutter)과 X11은 지원하지 않는다 |
+| Viewer | Android arm64 폰·태블릿 | 주 검증 대상. APK는 내부 디버그 키로 서명한다 |
+| Viewer | 데스크톱 앱에 내장 | Linux는 화면마다 창을 연다. macOS·Windows는 컴퓨터와 화면 목록까지만 보여 준다 |
 
-공개 저장소의 CI와 Release는 GitHub 호스팅 러너에서 실행한다. Apple 시크릿을 등록하지 않은 자동 빌드는 ad-hoc으로 서명해 초안에만 올린다. 개인 Mac의 키체인으로 [로컬에서 서명·공증](CONTRIBUTING.md#macos-로컬-공증)한 ZIP은 Gatekeeper 우회 없이 설치할 수 있다. 실제 서명 상태는 각 릴리스의 설치 안내를 확인한다. Windows 코드 서명은 별도 인증서 시크릿이 있을 때만 켜진다.
+Linux Host는 NVIDIA NVENC 하드웨어 인코더를 쓰고, 없으면 OpenH264 소프트웨어로 대체한다. 소프트웨어 경로에는 시스템 `openh264`가 필요하다.
 
-## 한 문장 정의
+어떤 조합을 어디까지 검증했는지는 [지원 범위와 완료 기준](docs/completion-and-support.md)에 정리했다. 날짜별 실측 기록은 [구현 증거 문서](docs/EVIDENCE.md)에 있다.
 
-> 사용자가 승인한 컴퓨터 디스플레이를 암호화된 연결로 전송하고, Android 기기에서 각각 독립된 창으로 보여 주는 도구
+## 받는 곳과 서명
 
-## 고정된 기본 범위
+[GitHub Releases](https://github.com/loopy-lim/leftcar/releases)에서 받는다. 한 릴리스의 파일은 모두 같은 커밋의 소스로 만들고, `SHA256SUMS.txt`로 무결성을 확인한다.
 
-- 현재 개발 소스는 Host에서 화면 접근을 검토한 기기에 대해, 명시적으로 입력을 거부하지 않았다면 새 세션에 입력을 자동 허용한다. 세션에서 입력을 끄면 기기별 거부가 저장된다. OS 입력 권한은 별도로 필요하다. 포인터 전송률은 영상 FPS의 2배(60fps→120Hz, 90fps→180Hz)로 제한한다.
-- 특정 기기 전용 기능 없이 일반 Android 앱의 다중 창 기능을 사용한다.
-- 원격 source 하나를 Android Activity/task 인스턴스 하나에 연결해 여러 독립 창으로 보여 준다.
-- 선택적인 Hub 창은 연결과 source 선택을 담당하고, 선택적인 Overview 창만 여러 타일을 한 화면에 모은다.
-- 현재 캡처·화면 승인 대상은 디스플레이다. 앱 창 단독 캡처는 후속 목표이며, 가상 디스플레이 관리 코드는 별도 플랫폼 지원·수명 검사를 따른다.
-- Rustra는 Rust와 TypeScript 사이의 명령, 상태, 오류 계약에 사용한다.
-- 압축 영상과 고주파 입력 데이터는 Rustra나 JavaScript를 통과시키지 않고 별도 네이티브 데이터 경로로 전송한다.
-- 아키텍처 목표는 TypeScript·Rust가 제품 로직을 맡고 Kotlin이 Android 플랫폼을 연결하는 것이다. 현재 KM의 Kotlin 네트워크·암호 정책은 이 경계를 벗어나며, 2026-10-13 검사에서 기존 위반 32건이 남아 있다.
-- LAN 직접 연결을 기준선으로 하며, Tailscale 주소·별칭과 공개 WAN opt-in/UPnP 경로가 구현되어 있다. 자체 릴레이는 없고 외부망·Windows 실측 수용은 별도다.
+| 파일 | 서명 | 첫 실행 |
+| --- | --- | --- |
+| `Leftcar-Host-<버전>-macOS-arm64.zip` | Developer ID 서명, Apple 공증 | 우회 절차 없이 바로 실행 |
+| `Leftcar.Host_<버전>_x64-setup.exe` | 미서명 | SmartScreen에서 "추가 정보 → 실행" |
+| `Leftcar-Host-<버전>_amd64.deb`, `.AppImage` | 미서명 프리뷰 | 무결성은 `SHA256SUMS.txt`로만 확인 |
+| `Leftcar-Viewer-<버전>.apk` | 내부 디버그 키 | 기존 설치 위에 덮어쓴다 |
 
-## 문서
+Windows는 코드 서명 인증서를 CI 시크릿으로 등록하면 서명 단계가 자동으로 켜진다. Linux 패키지는 서명 경로가 아직 없다. 자세한 설치 절차는 각 릴리스의 안내를 따른다.
 
-- [유사 프로젝트 비교와 개선·남은 격차](docs/research/2026-10-13-project-comparison.md)
-- [현재 개선과 Rustra 업데이트 검증](docs/plans/2026-10-13-performance-security.md)
-- [문서 인덱스](docs/README.md)
-- [지원 범위와 완료 기준](docs/completion-and-support.md)
-- [마무리 후속 작업 검증](docs/2026-09-13-completion-followup-validation.md)
-- [제품 요구사항](docs/01-product-requirements.md)
-- [기술 타당성 조사](docs/02-feasibility-research.md)
-- [시스템 아키텍처](docs/03-system-architecture.md)
-- [Rustra 제어 계약](docs/04-rustra-control-contracts.md)
-- [TDD와 품질 전략](docs/05-tdd-quality-strategy.md)
-- [성능 측정 계획](docs/06-benchmark-device-validation.md)
-- [보안과 개인정보 보호](docs/07-security-privacy.md)
-- [24주 구현 계획](docs/08-implementation-roadmap.md)
-- [위험과 미결정 사항](docs/09-risk-register.md)
-- [공식 근거 자료](docs/10-references.md)
-- [저지연 스트리밍 병목 조사](docs/11-low-latency-investigation.md)
-- [Apple 화면 공유 비교 기준](docs/apple-screen-sharing-baseline.md)
-- [Windows 원격 Host 구현과 검증](docs/windows-remote-host.md)
-- [USB 물리 검증 절차](docs/usb-physical-validation.md)
-- [구현 증거 문서](docs/EVIDENCE.md)
-- [버전 문자열 현황](docs/versioning.md)
-- [구현 계획](docs/plans/2026-08-17-leftcar-v1-implementation.md)
+## 연결 방법
 
-## 현재 상태
+1. Viewer에서 컴퓨터를 찾는다. 같은 네트워크면 자동으로 보이고, 주소를 직접 입력할 수도 있다.
+2. Host가 보여 주는 QR을 스캔하거나 6자리 코드를 입력한다.
+3. Host 쪽에서 기기 이름을 확인하고 허용한다. 어떤 화면을 보여 줄지도 Host에서 정한다.
+4. Viewer에서 모니터마다 "열기"를 누른다. 화면마다 독립된 창이 열린다.
 
-- 릴레이 MVP(2026-11-25): `apps/relay-cloudflare/`에 Cloudflare Workers(Hono) + 룸 Durable Object + D1로 원격 제어 평면 릴레이를 넣었다. 봉인 라인은 바이트 무변경로 중계되고(E2E 암호화 유지), 호스트는 Ed25519 챌린지-서명으로 룸을 점유하며, 뷰어는 `ws(s)://…/v1/relay/<hostId>`로 붙는다. `leftcar-hostd --relay <URL>`(또는 `LEFTCAR_RELAY_URL`)로 켜고, 로컬 `wrangler dev`에서 hostd→DO→node 뷰어로 페어링·카탈로그 완주를 실증했다. 배포는 앱 README 참고(릴레이용 `relay.leftcar.ll3.kr` 예약, `leftcar.ll3.kr`는 설치 사이트용).
-- 소스 설명 갱신: 2026-10-13. 공개 릴리스·과거 실측의 기준일은 각 기록을 따른다.
-- 이번 후보는 React Doctor 100/100, TS 1,072개·Android JVM 252개, Rust 검사와 Android debug APK 빌드를 통과했다. 기존 구조 검사 32건과 의존성 경고는 남아 있으며 [상세 결과](docs/plans/2026-10-13-performance-security.md#최종-로컬-검증)에 구분했다. 새 APK 설치·영상 실측은 수행하지 않았다.
-- 개발 후보에는 기기별 화면 승인과 저장된 입력 허용·거부, 연결·디코더 수명과 전송 복구 개선이 있다. 최신 후보의 실제 영상 연결과 10·30분 수용은 아직 완료되지 않았다. 공개 APK와 개발 소스의 검사 결과를 섞지 않는다. 현재 기준은 [지원 범위와 완료 기준](docs/completion-and-support.md), 과거 실측은 [구현 증거 문서](docs/EVIDENCE.md)에 구분한다.
-- 구현: Rust workspace + Tauri 2 macOS/Windows Host + Expo/React Native Android Viewer + 네이티브 캡처/디코더 + CI
-- 우선 대상 호스트: macOS
-- 두 번째 대상 호스트: Windows (구현 있음; 이번 변경의 Windows 빌드·실기 수용 미검증)
-- Linux Host: 개발 후보 (2026-11-01). Wayland(wlroots 계열, Hyprland 실측) wlr-screencopy 캡처 + NVENC 하드웨어 H.264(2026-11-02, 소프트웨어 OpenH264 자동 폴백) + wlr 가상 포인터/키보드 입력. 1080p60 인코더 스루풋 실측 avg 5.4ms(예산 16.6ms 이내). 실기기 Viewer 수용은 미실행 — [구현 계획](docs/plans/2026-11-01-linux-host.md), [NVENC 계획](docs/plans/2026-11-02-linux-nvenc-60fps.md)
-- Linux Host 패키지(2026-12-05, 내부 후보): `bun run build host-linux-internal`로 x64 deb와 AppImage를 만든다. `ci.yml`의 `linux-host` 잡이 Linux 백엔드 테스트를 돌리고, `release.yml`이 태그 또는 수동 실행 때 패키지를 만들며, 공개 릴리스에는 저장소 변수 `LEFTCAR_RELEASE_LINUX=true`일 때만 올라간다. GNOME(Mutter)·X11은 미지원이고 소프트웨어 폴백에는 시스템 `openh264`가 필요하다 — [버전·업데이트 안내](docs/versioning.md), [개발 환경](docs/dev-environment.md)
-- 우선 대상 뷰어: arm64 Android 휴대폰, 태블릿 및 대화면 기기
+같은 LAN 직접 연결이 기본이다. Tailscale 주소로도 연결되고, 공개 인터넷 연결(UPnP)은 Host에서 켜야만 쓴다. 방화벽은 Leftcar가 직접 바꾸지 않는다. 제어 연결에 TCP 7777번이 필요하고, 영상은 UDP로 간다. 데스크톱 뷰어는 기본으로 UDP 5001–5016번을 받는다.
 
-## 보안(요약)
+입력은 선택이다. 페어링으로 검토한 기기는 Host가 거부하지 않는 한 새 세션에서 입력을 쓴다. 세션에서 끄면 그 기기의 거부로 저장된다. macOS와 Windows는 운영체제 입력 권한도 따로 허용해야 한다. 포인터 전송률은 영상 프레임률의 2배(60fps면 120Hz)까지 올린다.
 
-개발 브랜치의 기기별 화면 승인과 정상/비정상 재시작 동작은 [화면·입력 승인 구현](docs/07-security-privacy.md#21-2026-09-13-개발-브랜치의-화면입력-승인)에 정리했다. 이 구현 설명을 기존 배포 파일이나 아직 수행하지 않은 실기기 검증에 소급 적용하지 않는다.
+그 밖에 시스템 오디오, 파일 전송, 클립보드 공유, 개인정보 보호 커튼, macOS 확장 화면(실험), Mac과 Android 사이의 키보드·마우스 공유가 있다. 각 기능의 검증 상태는 [지원 범위와 완료 기준](docs/completion-and-support.md)에 있다.
 
-- 페어링 토큰과 승인 흐름으로 제어 평면 접근을 제한한다.
-- 미디어 평면은 인증된 제어 peer와 연결된 경로 후보를 검증하고, 세션 키로 봉인한 왕복 확인을 거친 목적지로 전송한다. Tailscale·외부 주소를 사설 LAN 주소로 임의 대체하지 않는다.
-- 입력 평면은 세션 키 AEAD로 인증하고 현재 기기·소스의 입력 승인이 유효한 경우에만 macOS CGEvent 또는 Windows SendInput으로 주입한다. 포인터 이동은 최신값 우선, 키와 버튼은 ACK/재시도 방식이다. Windows UIPI 때문에 일반 권한 Host는 관리자 권한 앱을 제어할 수 없다.
-- 제어 채널은 QR로 핀된 호스트 Ed25519 정체 키 핸드셰이크 뒤 ChaCha20-Poly1305 AEAD로 봉인하고, 미디어 평면도 세션 키에서 HKDF로 도출한 방향별 키로 AEAD 봉인한다. 페어링 토큰은 macOS Keychain·Windows Credential Manager에 저장한다. Tailscale도 이 앱 인증을 생략하지 않는다. 공개 WAN 매핑은 기본 OFF이며 Host에서 켜야 한다. WAN 토글은 UPnP 매핑 설정이고 OS 방화벽 전체를 통제하는 기능은 아니다.
+## 보안
 
-## 빌드/실행
+- 페어링 코드와 Host 승인으로 연결을 제한한다. QR에는 Host의 Ed25519 정체 키가 들어 있어 이후 연결은 같은 Host인지 확인한다.
+- 제어 채널은 ChaCha20-Poly1305로 암호하고, 영상과 입력은 세션에서 새로 만든 키로 암호한다. 서버와 JavaScript 런타임은 암호문만 다룬다.
+- 페어링 비밀은 macOS Keychain, Windows Credential Manager, Android SecureStore에 둔다.
+- 원격 제어용 릴레이([apps/relay-cloudflare](apps/relay-cloudflare/README.md))는 제어 평면의 암호문만 옮긴다. 영상은 릴레이를 거치지 않는다.
+- Windows Host는 일반 권한으로 실행되므로 관리자 권한 앱은 조작하지 못한다(UIPI).
 
-개발 도구의 기본은 Bun이며 `package.json`의 `packageManager`(**1.4.1**)가 CI 기준 버전이다. `bun run doctor`는 그 버전과 호환되는 상위 릴리스(1.4.3 등)도 통과시킨다. Rust는 `rust-toolchain.toml`의 **1.99.1**을 사용한다. Expo/React Native와 Gradle 플러그인의 Node 호환 경로는 유지하며 CI 기준은 **Node 22.21.1**이다. 영상 처리의 Cargo·Swift·Gradle 경로는 그대로 사용한다.
+자세한 내용은 [보안과 개인정보 보호](docs/07-security-privacy.md)에 있다.
+
+## 개발
+
+| 도구 | 버전 |
+| --- | --- |
+| Bun | 1.4.1(`package.json`의 `packageManager`) |
+| Node | 22.21.1(CI 기준) |
+| Rust | 1.99.1(`rust-toolchain.toml`) |
+| Android 빌드 | JDK 17, NDK 27.1.12297006, cargo-ndk 4.1.2, SDK 대상 aarch64-linux-android·x86_64-linux-android |
+| Linux Host 빌드 | webkit2gtk-4.1, gtk3, pkg-config |
 
 ```text
 bun install --frozen-lockfile
-bun run doctor js
-bun run verify js
+bun run doctor      # 개발 환경 점검. 범위: js, android, host-macos, host-linux, windows, rust
+bun run verify      # 전체 검증(JS, Rust, Host, Android JVM). `verify js`, `verify rust`로 나눠 돌린다
 ```
 
-`bun run doctor`는 SDK·NDK·Java·Swift 등 전체 개발 환경을 확인하고, `bun run verify`는 JS·Rust·Host·Android JVM 검사를 함께 실행한다. 최초 브라우저 검사에 필요한 런타임은 `bun run setup:browser`로 준비한다. React 변경의 필수 검사는 `npx -y react-doctor@latest . --verbose`의 100점이며, 이후 타입 검사와 관련 테스트를 다시 실행한다. 이 검사는 실기기 스트리밍 성공을 대신하지 않는다.
-
-개별 검사:
+주요 검사 명령은 아래와 같다.
 
 ```text
-bun install
 bun run typecheck
-bun run test
+bun run test                    # Vitest
 bun run test:contract
-bun run test:architecture
-bun run unikit:generate          # Rust 계약 + RN TS/C++/네이티브 모듈 재생성
-bun run unikit:check             # 실제 Rust schema와 생성물 일치 검사
-cargo test --workspace
-cargo clippy --workspace --tests -- -D warnings
+bun run test:architecture       # TS·Kotlin 구조 규칙
+bun run test:ui                 # 브라우저 UI 회귀. 처음엔 `bun run setup:browser`
+bun run unikit:generate         # Rust 계약에서 TS·C++·Kotlin 재생성
+bun run unikit:check
+cargo test --workspace --locked
+cargo test --manifest-path apps/host-desktop/src-tauri/Cargo.toml --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-`bun run release:preflight -- --scope android-internal --json` 또는 `--scope host-macos-internal`로 구성·의존성·내부/공개 준비 상태를 먼저 확인할 수 있다. 실제 패키지의 버전·ABI·내장 코드·서명은 빌드 manifest에서도 검사한다. 남은 경고와 미검증 상태는 [버전·업데이트 안내](docs/versioning.md#빌드-전-검사와-소스-일치)를 따른다.
+React·React Native·TSX를 고치면 `npx -y react-doctor@latest . --verbose`로 100점을 받은 뒤 타입 검사와 테스트를 다시 돌린다. 이 검사들은 실기기 영상 연결을 증명하지 않는다.
 
-Android SDK/NDK와 `JAVA_HOME`을 준비한 뒤 `bun run build android-internal`, macOS에서는 `bun run build host-macos-internal`로 내부 시험 산출물을 만든다. 빌드는 저장소 밖에 소스·패키지·네이티브 파일 해시를 담은 manifest를 남긴다. `bun run release:manifest -- verify /absolute/path/build-manifest.json`으로 보관된 산출물의 일치를 확인한다. 내부 APK는 기존 디버그 서명 파일을 사용하며, 별도 위치라면 `LEFTCAR_INTERNAL_DEBUG_KEYSTORE`에 그 절대 경로를 지정한다. 내부 빌드는 공증·배포를 수행하지 않는다. `LEFTCAR_HOST_SIGNING_IDENTITY`에 키체인의 인증서 이름을 주면 캡처 shim과 모든 실행 파일을 그 인증서로 서명하고, 번들 안 코드가 같은 팀·보안 타임스탬프·hardened runtime인지 검증한다. 공증은 `zsh tools/release-macos-notarize.zsh <signed.app> <output.zip>`이 별도로 수행하고 Gatekeeper 평가까지 확인한다.
-
-공개 Android 빌드는 `bun run build android-release`이며 릴리스 키 설정이 별도로 필요하다. 자세한 환경과 검증 범위는 [개발 안내](CONTRIBUTING.md)를 참고한다.
-
-macOS Host 개발은 아래 명령을 사용한다. 설치본(`/Applications/Leftcar Host.app`)의
-서명 팀과 같은 인증서를 키체인에서 찾아 같은 서명 요구사항으로 빌드한 뒤 제자리에서
-교체하고 하나만 실행하므로, 최초 승인한 화면 기록 권한을 이후 빌드에서도 재사용한다.
-`LEFTCAR_HOST_SIGNING_IDENTITY`로 인증서를 직접 지정할 수도 있다.
+내부 빌드는 아래와 같다. 빌드는 저장소 밖에 manifest를 남기고, `bun run release:manifest -- verify <manifest>`로 산출물을 대조한다.
 
 ```text
-bun run dev:host:macos
+bun run build android-internal        # Android APK(내부 디버그 키)
+bun run build host-macos-internal     # macOS 앱(기본 ad-hoc 서명)
+bun run build host-linux-internal     # Linux deb와 AppImage. Host·내장 뷰어·leftcar-cli 포함
+bun run --cwd apps/host-desktop tauri build   # Windows NSIS 설치 파일(Windows에서)
+bun run dev:host:macos                # 설치본을 제자리에서 교체하는 macOS 개발 빌드
 ```
 
-서명 요구사항이 달라지면 화면 기록 권한이 초기화될 수 있으므로 설치를 중단한다.
-일반 `tauri dev` 실행 파일과 `/Applications` 설치본을 동시에 실행하지 않는다.
+빌드 전에 `bun run release:preflight -- --scope host-linux-internal --json`으로 구성과 의존성을 먼저 확인할 수 있다. 서명·공증·배포 절차는 [CONTRIBUTING.md](CONTRIBUTING.md)에 있다.
 
-Windows x64 Host는 Windows 머신에서 다음 명령으로 current-user NSIS 설치 파일을 만든다.
+## 저장소 구성
 
-```text
-bun run --cwd apps/host-desktop tauri build
-```
+| 경로 | 내용 |
+| --- | --- |
+| `apps/host-desktop` | Tauri 2 데스크톱 앱. Host, 내장 뷰어, `leftcar-cli`, `leftcar-hostd` |
+| `apps/viewer-expo` | Expo·React Native Android Viewer |
+| `apps/relay-cloudflare` | Cloudflare Workers 제어 평면 릴레이 |
+| `crates/` | Rust 워크스페이스(계약, 세션, FEC, 디코더, 데스크톱 뷰어 엔진) |
+| `native/` | Android 네이티브 뷰어, macOS 캡처 shim |
+| `packages/ui-tokens` | Host와 Viewer가 같이 쓰는 디자인 토큰과 번역 |
+| `tools/` | 빌드·검증·릴리스 도구 |
+| `site/` | 설치 사이트 |
 
-Linux x64용 Leftcar 내부 후보 deb와 AppImage를 만든다.
+## 문서
 
-```text
-bun run build host-linux-internal
-```
-
-deb를 설치했거나 AppImage를 실행했다면 **Leftcar** 하나에서 **내 화면 공유** 또는 **다른 컴퓨터에 연결**을 선택한다. Linux 패키지에는 Host·내장 뷰어·`leftcar-cli`가 함께 들어 있다. 뷰어를 따로 설치하거나 실행할 필요가 없다. 연결하면 선택한 디스플레이마다 같은 앱에 스트림 창이 열린다. 로컬 캡처를 사용할 수 없는 Linux 세션에서는 보기 허브로 바로 들어간다. macOS·Windows도 허브는 제공하지만 네이티브 영상 창은 아직 Linux에서만 지원한다.
-
-### 로컬 검증 명령
-
-```text
-cargo test --workspace          # E1: 전 crate 단위/property 테스트
-cargo clippy --workspace --tests -- -D warnings
-bun run test && bun run test:contract # TS 단위 + 계약 테스트
-bun run test:architecture       # ADR-0002 의존성/TS/Kotlin 규칙
-bun run unikit:generate         # 생성 코드 재생성 (diff 없어야 함)
-bun run unikit:check            # schema probe + TS/C++ 일치
-```
-
-추가 문서:
-
-- [DESIGN.md](./DESIGN.md)
+- [문서 인덱스](docs/README.md): 모든 문서의 위치와 읽는 순서
+- [지원 범위와 완료 기준](docs/completion-and-support.md): 무엇을 검증했고 무엇이 남았는지
+- [버전·업데이트 안내](docs/versioning.md): 버전 문자열과 빌드 전 검사
+- [화면 안내](docs/screen-guide/README.md): Host와 Viewer 화면 흐름
+- [기여 안내](CONTRIBUTING.md): 개발 환경과 검증 명령
+- [디자인 시스템](DESIGN.md)
