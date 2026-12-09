@@ -3,6 +3,7 @@ import { colors, typography, radii, spacing, type ThemeTokens } from "./tokens";
 export const colorRoles = {
   canvas: "bgCanvas", surface: "bgSurface", subtle: "bgSubtle", hover: "bgHover",
   ink: "textPrimary", muted: "textMuted", secondary: "textSecondary",
+  line: "borderSubtle",
   outline: "borderCard", strong: "borderStrong", focus: "borderFocus",
   action: "btnPrimaryBg", "action-ink": "btnPrimaryText",
   curtain: "curtain", "curtain-ink": "curtainInk",

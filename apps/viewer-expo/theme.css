@@ -28,6 +28,7 @@
     --color-ink: #09090B;
     --color-muted: #F4F4F5;
     --color-secondary: #F4F4F5;
+    --color-line: #E4E4E7;
     --color-outline: #D4D4D8;
     --color-strong: #A1A1AA;
     --color-focus: #18181B;
@@ -73,6 +74,7 @@
     --color-ink: #09090B;
     --color-muted: #F4F4F5;
     --color-secondary: #F4F4F5;
+    --color-line: #E4E4E7;
     --color-outline: #D4D4D8;
     --color-strong: #A1A1AA;
     --color-focus: #18181B;
@@ -116,6 +118,7 @@
     --color-ink: #FAFAFA;
     --color-muted: #27272A;
     --color-secondary: #27272A;
+    --color-line: rgba(255, 255, 255, 0.08);
     --color-outline: rgba(255, 255, 255, 0.14);
     --color-strong: rgba(255, 255, 255, 0.25);
     --color-focus: #FAFAFA;

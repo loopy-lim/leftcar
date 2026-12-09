@@ -5,7 +5,7 @@ export const actionVariants = cva("flex flex-row items-center justify-center gap
   variants: {
     variant: {
       primary: "bg-action text-action-ink",
-      secondary: "bg-subtle text-ink border-outline",
+      secondary: "bg-subtle text-ink border-line",
       ghost: "bg-transparent text-ink",
       danger: "bg-danger-subtle text-ink border-danger",
     },
@@ -48,7 +48,7 @@ export type TextVariantProps = VariantProps<typeof textVariants>;
 export const surfaceVariants = cva("gap-2", {
   variants: { variant: {
     plain: "bg-transparent", card: "rounded-lg border border-outline bg-surface p-3",
-    inset: "rounded-md border border-outline bg-subtle p-2.5",
+    inset: "rounded-md border border-line bg-subtle p-2.5",
   } },
   defaultVariants: { variant: "plain" },
 });
@@ -60,6 +60,6 @@ export const inputVariants = cva("min-h-11 rounded-md border bg-surface px-3 py-
 });
 
 export const noticeVariants = cva("gap-2 rounded-md border bg-subtle p-3", {
-  variants: { tone: { info: "border-outline", error: "border-danger bg-danger-subtle" } },
+  variants: { tone: { info: "border-line bg-subtle", error: "border-danger bg-danger-subtle" } },
   defaultVariants: { tone: "info" },
 });

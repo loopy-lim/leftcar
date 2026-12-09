@@ -30,6 +30,7 @@
   --color-ink: var(--ui-ink);
   --color-muted: var(--ui-muted);
   --color-secondary: var(--ui-secondary);
+  --color-line: var(--ui-line);
   --color-outline: var(--ui-outline);
   --color-strong: var(--ui-strong);
   --color-focus: var(--ui-focus);
@@ -73,6 +74,7 @@
     --ui-ink: #09090B;
     --ui-muted: #F4F4F5;
     --ui-secondary: #F4F4F5;
+    --ui-line: #E4E4E7;
     --ui-outline: #D4D4D8;
     --ui-strong: #A1A1AA;
     --ui-focus: #18181B;
@@ -117,6 +119,7 @@
     --ui-ink: #FAFAFA;
     --ui-muted: #27272A;
     --ui-secondary: #27272A;
+    --ui-line: rgba(255, 255, 255, 0.08);
     --ui-outline: rgba(255, 255, 255, 0.14);
     --ui-strong: rgba(255, 255, 255, 0.25);
     --ui-focus: #FAFAFA;
@@ -161,6 +164,7 @@
     --ui-ink: #FAFAFA;
     --ui-muted: #27272A;
     --ui-secondary: #27272A;
+    --ui-line: rgba(255, 255, 255, 0.08);
     --ui-outline: rgba(255, 255, 255, 0.14);
     --ui-strong: rgba(255, 255, 255, 0.25);
     --ui-focus: #FAFAFA;
