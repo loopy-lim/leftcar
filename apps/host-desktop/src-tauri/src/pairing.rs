@@ -1682,7 +1682,10 @@ mod tests {
         assert_eq!(server.active_offer_id(), None);
 
         let first = server.begin_pairing("192.168.0.10", 7777);
-        assert_eq!(server.active_offer_id().as_deref(), Some(first.offer_id.as_str()));
+        assert_eq!(
+            server.active_offer_id().as_deref(),
+            Some(first.offer_id.as_str())
+        );
 
         // 두 번째 begin은 이전 offer를 무효화한다 — 활성 id도 대체된다.
         let second = server.begin_pairing("192.168.0.10", 7777);

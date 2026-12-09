@@ -11,7 +11,8 @@ export function diagnose(scope = 'all', { platform = process.platform } = {}) {
   let failures = 0;
   const check = (label, fn) => { try { console.log(`OK ${label}: ${fn()}`); } catch (e) { failures++; console.error(`MISSING ${label}: ${e.message}`); } };
   const version = (cmd, args=['--version']) => execFileSync(cmd,args,{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
-  check('Bun root entry', () => { const pin = JSON.parse(readFileSync(join(root,'package.json'))).packageManager.split('@')[1]; const actual=version('bun'); if(actual!==pin) throw new Error(`need bun ${pin}, found ${actual}`); return actual; });
+  // packageManager is the CI baseline. Local checkouts follow newer compatible Bun releases.
+  check('Bun root entry', () => { const pin = JSON.parse(readFileSync(join(root,'package.json'))).packageManager.split('@')[1]; const actual=version('bun'); if(!semver.valid(actual)||!semver.satisfies(actual,`^${pin}`)) throw new Error(`need bun ${pin} or a newer compatible release, found ${actual}`); return `${actual} (baseline ${pin})`; });
   check('frozen JavaScript dependencies', () => {
     for (const name of ['react-native','@react-native/gradle-plugin']) {
       const pkg=require(`${name}/package.json`); const node=version('node');

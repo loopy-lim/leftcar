@@ -6,7 +6,7 @@
     ],
     "macOS": {
       "infoPlist": "Info.plist",
-      "signingIdentity": "3D28D0786675B5D4AF9747098D7042816506BE50"
+      "signingIdentity": "-"
     },
     "resources": {
       "../../../native/macos-capture-shim/libleftcar_capture.dylib": "libleftcar_capture.dylib"

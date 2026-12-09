@@ -1,10 +1,21 @@
-## 설치 참고 (무료 CI 빌드, 미공증)
+## 설치 참고
 
-이 릴리스 파일들은 공개 저장소의 GitHub Actions 러너에서 만들었고 상용
-코드 서명 인증서가 없다. 그래서 운영체제가 처음 실행을 막을 수 있다.
-파일이 변조된 게 아니라 서명·공증이 없어서 나오는 경고다. 무결성은
-`SHA256SUMS.txt`로 확인할 수 있다.
+이 릴리스 파일들은 같은 커밋의 소스로 만들었다. 플랫폼별 서명 상태는
+아래와 같다. 파일 무결성은 `SHA256SUMS.txt`로 확인할 수 있다.
 
+<!-- leftcar:macos notarized -->
+### macOS (`Leftcar-Host-*-macOS-arm64.zip`)
+
+- Apple Silicon 전용 빌드다. Developer ID로 서명하고 Apple 공증(notarization)
+  티켓을 포함하고 있어 별도 우회 절차 없이 바로 실행된다.
+- zip 해제 후 `Leftcar Host.app`을 응용 프로그램 폴더로 옮긴다.
+  (터미널이면 `ditto -x -k Leftcar-Host-*.zip .`)
+- 처음 실행하면 "다운로드한 앱" 확인 대화상자와 화면 기록·손쉬운 사용·입력
+  모니터링 권한 요구만 나온다. 권한은 Host가 안내하는 시점에 허용한다.
+- 기존에 ad-hoc 서명 앱을 쓰고 있었다면 화면 기록·손쉬운 사용·입력 모니터링
+  권한을 한 번 다시 허용해야 할 수 있다.
+<!-- /leftcar:macos -->
+<!-- leftcar:macos ad-hoc -->
 ### macOS (`Leftcar-Host-*-macOS-arm64.zip`)
 
 - Apple Silicon 전용 ad-hoc 서명 빌드다. 공증(notarization)이 없어서
@@ -17,8 +28,7 @@
   `xattr -dr com.apple.quarantine /Applications/Leftcar\ Host.app`.
 - 서명 identity가 이전 릴리스(0.1.10, Apple Development 인증서)와 달라
   화면 기록·손쉬운 사용 권한을 시스템 설정에서 다시 승인해야 할 수 있다.
-- 공증 경고 없이 배포하려면 Apple Developer Program($99/년) 등록 후
-  CI에 서명·공증 비밀을 넣으면 된다.
+<!-- /leftcar:macos -->
 
 ### Windows (`Leftcar.Host_*_x64-setup.exe`)
 

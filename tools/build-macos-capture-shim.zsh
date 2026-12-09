@@ -5,7 +5,7 @@ set -euo pipefail
 tool_dir=${0:A:h}
 repo_root=${tool_dir:h}
 shim_root="$repo_root/native/macos-capture-shim"
-mode=${1:?"usage: build-macos-capture-shim.zsh <library|vdisp-test|capture-start-export-test|policy-test|adaptive-policy-test|split-test|split-policy-test|cursor-test|audio-ownership-test|media-sealer-test|media-interop-test|retransmit-ring-test|retransmit-policy-test|tile-throughput-probe|udp-send-probe|udp-frame-budget-test|udp-packet-size-test|peer-congestion-test|recovery-pacing-test|congestion-cut-test|pacing-clock-test|input-language-test|mouse-button-test> <output>"}
+mode=${1:?"usage: build-macos-capture-shim.zsh <library|core|linked-test|vdisp-test|capture-start-export-test|policy-test|adaptive-policy-test|split-test|split-policy-test|cursor-test|audio-ownership-test|media-sealer-test|media-interop-test|retransmit-ring-test|retransmit-policy-test|tile-throughput-probe|udp-send-probe|udp-frame-budget-test|udp-packet-size-test|peer-congestion-test|recovery-pacing-test|congestion-cut-test|pacing-clock-test|input-language-test|mouse-button-test> <output>"}
 output=${2:?"missing output path"}
 
 typeset -a shim_sources frameworks framework_args
@@ -39,7 +39,51 @@ build_vdisp_object() {
   /usr/bin/xcrun clang -c -fobjc-arc -o "$vdisp_object" "$vdisp_bridge"
 }
 
+# Whole-shim policy tests share one optimized, testability-enabled archive.
+# Allowlisted single-file tests keep their monolithic build: their value is
+# compiling without the rest of the shim.
+linked_test_source() {
+  case "$1" in
+    audio-ownership-test) print -r -- "$shim_root/Tests/SystemAudioOwnershipTests.swift" ;;
+    policy-test) print -r -- "$shim_root/Tests/EncodePolicyTests.swift" ;;
+    retransmit-ring-test) print -r -- "$shim_root/Tests/RetransmitRingTests.swift" ;;
+    udp-packet-size-test) print -r -- "$shim_root/Tests/UdpPacketSizeTests.swift" ;;
+    peer-congestion-test) print -r -- "$shim_root/Tests/PeerCongestionMemoryTests.swift" ;;
+    congestion-cut-test) print -r -- "$shim_root/Tests/AdaptiveCongestionCutTests.swift" ;;
+    udp-frame-budget-test) print -r -- "$shim_root/Tests/UdpFramePacingBudgetTests.swift" ;;
+    pacing-clock-test) print -r -- "$shim_root/Tests/UdpPacingClockTests.swift" ;;
+    *) print -u2 "no whole-shim policy test for: $1"; exit 2 ;;
+  esac
+}
+
 case "$mode" in
+  core)
+    # <directory>: libLeftcarCaptureShim.a + LeftcarCaptureShim.swiftmodule for
+    # linked-test. No virtual-display bridge object; its symbols are found late.
+    mkdir -p "$output"
+    /usr/bin/xcrun swiftc -O -enable-testing -static -emit-library -module-name LeftcarCaptureShim \
+      -emit-module-path "$output/LeftcarCaptureShim.swiftmodule" \
+      -module-cache-path "${TMPDIR:-/tmp}/leftcar-core-module-cache" \
+      "${shim_sources[@]}" \
+      -o "$output/libLeftcarCaptureShim.a" \
+      "${framework_args[@]}"
+    ;;
+  linked-test)
+    # <core directory> <policy test mode> <output>. The test file stays usable in
+    # monolithic builds; the module import is appended to a temporary copy so
+    # original line numbers survive in failures.
+    core_dir=${2:?"missing core directory"}
+    test_mode=${3:?"missing policy test mode"}
+    output=${4:?"missing output path"}
+    test_source=$(linked_test_source "$test_mode")
+    import_dir=$(mktemp -d "${TMPDIR:-/tmp}/leftcar-linked-test.XXXXXX")
+    trap 'rm -rf "$import_dir"' EXIT
+    import_source="$import_dir/${test_source:t}"
+    { cat "$test_source"; print -r -- '@testable import LeftcarCaptureShim'; } > "$import_source"
+    /usr/bin/xcrun swiftc -Onone -parse-as-library -I "$core_dir" "$import_source" "$core_dir/libLeftcarCaptureShim.a" \
+      -o "$output" \
+      "${framework_args[@]}"
+    ;;
   km-test)
     /usr/bin/xcrun swiftc -Onone -module-cache-path "${TMPDIR:-/tmp}/leftcar-km-module-cache" "${shim_sources[@]}" \
       "$shim_root/Tests/KmEventPolicyTests.swift" -o "$output" "${framework_args[@]}"

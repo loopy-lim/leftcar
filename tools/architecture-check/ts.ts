@@ -175,25 +175,26 @@ for (const folder of [join(ROOT, "apps/viewer-android/android"), join(ROOT, "app
   for (const file of walk(folder)) {
     if (!file.endsWith(".kt")) continue;
     const text = readFileSync(file, "utf8");
+    const path = relative(ROOT, file).replaceAll("\\", "/");
+    const base = "apps/viewer-expo/android/app/src/";
+    const stream = "java/dev/leftcar/viewer/stream/";
+    const preview = path === `${base}main/${stream}StreamPreviewCapture.kt`;
     for (const line of text.split("\n")) {
       const m = line.match(/^import\s+(.+)$/);
       const allowsJvmUnitTestDependency = isAndroidJvmUnitTestSource(file, folder) && JVM_TEST_IMPORT.test(line);
       const allowsStreamActivityXrCoroutine = isStreamActivityXrCoroutineImport(file, line);
       const allowsKeyBridgeOwnershipContract = isKeyBridgeOwnershipContractImport(file, line);
       const allowsKmModuleImport = isKmModuleImport(file, line);
-      const audioPath = relative(ROOT, file).replaceAll("\\", "/");
-      const allowsAudioBuffer = /^apps\/viewer-expo\/android\/app\/src\/(?:main\/java\/dev\/leftcar\/viewer\/stream\/OpusAudioDecoder|test\/java\/dev\/leftcar\/viewer\/stream\/OpusAudioDecoderTest)\.kt$/.test(audioPath)
+      const allowsAudioBuffer = /^apps\/viewer-expo\/android\/app\/src\/(?:main\/java\/dev\/leftcar\/viewer\/stream\/OpusAudioDecoder|test\/java\/dev\/leftcar\/viewer\/stream\/OpusAudioDecoderTest)\.kt$/.test(path)
         && /^import java\.nio\.(?:ByteBuffer|ByteOrder)$/.test(line);
-      if (m && !KOTLIN_ALLOW.test(line) && !allowsJvmUnitTestDependency && !allowsStreamActivityXrCoroutine && !allowsKeyBridgeOwnershipContract && !allowsAudioBuffer && !allowsKmModuleImport) {
+      const allowsPreviewBuffer = preview && line === "import java.io.ByteArrayOutputStream";
+      if (m && !KOTLIN_ALLOW.test(line) && !allowsJvmUnitTestDependency && !allowsStreamActivityXrCoroutine && !allowsKeyBridgeOwnershipContract && !allowsAudioBuffer && !allowsPreviewBuffer && !allowsKmModuleImport) {
         fail(
           "kotlin-import-allowlist",
           `${file}: ${line}`,
         );
       }
     }
-    const path = relative(ROOT, file).replaceAll("\\", "/");
-    const base = "apps/viewer-expo/android/app/src/";
-    const stream = "java/dev/leftcar/viewer/stream/";
     const query = path === `${base}main/${stream}SplitDecoderCapability.kt`;
     const audio = path === `${base}main/${stream}OpusAudioDecoder.kt`;
     const audioTest = path === `${base}test/${stream}OpusAudioDecoderTest.kt`;

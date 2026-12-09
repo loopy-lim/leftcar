@@ -19,7 +19,18 @@ if (( ${#host_plan} != 10 )); then
 fi
 export CARGO_TARGET_DIR="$host_plan[1]"
 built_app="$host_plan[2]"
+installed_app="/Applications/Leftcar Host.app"
+signing_tool="$repo_root/tools/release-signing.mjs"
+# The installed bundle's team picks the identity, so an in-place update keeps its
+# macOS permission grants. LEFTCAR_HOST_SIGNING_IDENTITY overrides the choice.
+signing_identity=$(bun "$signing_tool" resolve-identity --installed-app "$installed_app")
+signing_config=$(bun "$signing_tool" signing-config --adhoc)
+if [[ "$signing_identity" != "-" ]]; then
+  signing_config=$(bun "$signing_tool" signing-config --identity "$signing_identity")
+fi
 host_build_args=("${host_plan[@]:2}")
+# The signing override must precede the "--" that starts Cargo arguments.
+host_build_args[${host_build_args[(ie)--]},0]=("--config" "$signing_config")
 if [[ ${1:-} == --print-build-plan ]]; then
   printf '%s\0' "$CARGO_TARGET_DIR" "$built_app" "${host_build_args[@]}"
   exit 0
@@ -28,7 +39,6 @@ if (( $# != 0 )); then
   print -u2 "Usage: dev-host-macos.zsh [--print-build-plan]"
   exit 2
 fi
-installed_app="/Applications/Leftcar Host.app"
 process_name="leftcar-host-desktop"
 shim_output="$repo_root/native/macos-capture-shim/libleftcar_capture.dylib"
 built_shim="$built_app/Contents/Resources/libleftcar_capture.dylib"
@@ -54,9 +64,13 @@ verify_same_shim() {
   fi
 }
 
-# Tauri bundles the dylib as an opaque resource. Rebuild it explicitly so a
-# successful desktop build cannot silently install stale capture/encoder code.
+# Tauri bundles the dylib as an opaque resource and never signs it. Rebuild it
+# explicitly so a successful desktop build cannot silently install stale
+# capture/encoder code, then sign those bytes so library validation accepts them.
 "$repo_root/tools/build-macos-capture-shim.zsh" library "$shim_output"
+if [[ "$signing_identity" != "-" ]]; then
+  bun "$signing_tool" sign-shim "$shim_output" --identity "$signing_identity"
+fi
 
 cd "$host_dir"
 bun run tauri build "${host_build_args[@]}"
@@ -68,6 +82,9 @@ fi
 
 verify_same_shim "$shim_output" "$built_shim" "Built Host"
 /usr/bin/codesign --verify --deep --strict "$built_app"
+if [[ "$signing_identity" != "-" ]]; then
+  bun "$signing_tool" verify "$built_app" --identity "$signing_identity" >/dev/null
+fi
 built_requirement=$(codesign_requirement "$built_app")
 if [[ -z "$built_requirement" ]]; then
   print -u2 "The built Host has no stable designated signing requirement."
@@ -109,5 +126,5 @@ verify_same_shim "$shim_output" "$installed_shim" "Installed Host"
 /usr/bin/codesign --verify --deep --strict "$installed_app"
 /usr/bin/open "$installed_app"
 
-print "Installed and launched one stable Leftcar Host: $installed_app"
+print "Installed and launched one stable Leftcar Host: $installed_app (signed as: $signing_identity)"
 print "Screen Recording should only be requested on the first signed install."

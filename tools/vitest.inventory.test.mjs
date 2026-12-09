@@ -1,14 +1,14 @@
 import { expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 it('discovers this checkout and contracts without nested worktrees or generated/default-excluded files', async () => {
-  const fixture = await mkdtemp(join(tmpdir(), 'leftcar-vitest-inventory-'));
+  const fixture = await mkdtemp(join(await realpath(tmpdir()), 'leftcar-vitest-inventory-'));
   try {
     const expected = ['apps/viewer/current.test.ts', 'packages/control-generated/contract.test.ts'];
     const excluded = ['.worktrees/other/duplicate.test.ts', 'vendor/library/dist/generated.test.js',

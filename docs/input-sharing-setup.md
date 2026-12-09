@@ -34,12 +34,14 @@ Android의 실제 시스템 커서·hover·드래그·휠, 양쪽 물리 키보�
 
 ## 이 Mac의 개인 개발 서명
 
-현재 개인 개발 인증서의 실제 Team ID는 `88WFD6M5FC`이며, 사용자가 개인 서명으로 전환을 승인했습니다. 기존 `SEVEN PICTURES` 회사 개발 인증서는 폐기 상태였고, 사용자 요청으로 로그인 키체인에서 제거했습니다. 앱 ID `leftcar.ll3.kr`와 설정 경로는 유지했습니다.
+2026-12-05부터 이 Mac의 설치본은 Apple Developer Program 팀 `2N2W3H99B2`의 `Developer ID Application: lee seohyeon (2N2W3H99B2)`로 서명합니다. 이전 개인 개발 인증서(팀 `88WFD6M5FC`, `410C9E67…`)와 회사 개발 인증서는 폐기됐습니다. 앱 ID `leftcar.ll3.kr`와 설정 경로는 유지했습니다. 인증서 이름은 `security find-identity -v -p codesigning`으로 확인합니다.
 
-이 Mac에서 다음 내부 Host 빌드에도 같은 개인 인증서를 명시합니다.
+이 Mac에서 다음 내부 Host 빌드에도 같은 인증서를 명시합니다.
 
 ```sh
-LEFTCAR_HOST_SIGNING_IDENTITY=410C9E67CF6C81727268BEBB00ED4552DA11D64B bun run build host-macos-internal
+LEFTCAR_HOST_SIGNING_IDENTITY="Developer ID Application: lee seohyeon (2N2W3H99B2)" bun run build host-macos-internal
 ```
+
+`bun run dev:host:macos`는 `LEFTCAR_HOST_SIGNING_IDENTITY`가 없으면 설치본의 서명 팀에서 같은 인증서를 찾아 씁니다.
 
 다른 서명 주체로 바뀐 최초 실행에서는 Mac의 손쉬운 사용·입력 모니터링을 다시 허용해야 할 수 있습니다. 빌드 도구는 매번 서명을 검증하며, 이 명령은 설치나 OS 권한 승인을 수행하지 않습니다.

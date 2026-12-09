@@ -146,9 +146,7 @@ fn parse_cli<I: Iterator<Item = String>>(mut args: I) -> Result<Cli, String> {
         match flag.as_str() {
             "--json" => json = true,
             "--token-file" | "--port-file" => {
-                let value = args
-                    .next()
-                    .ok_or_else(|| format!("{flag} needs a value"))?;
+                let value = args.next().ok_or_else(|| format!("{flag} needs a value"))?;
                 if flag == "--token-file" {
                     token_file = Some(value.into());
                 } else {
@@ -195,7 +193,12 @@ fn parse_cli<I: Iterator<Item = String>>(mut args: I) -> Result<Cli, String> {
                     .map(Command::SessionStop)
                     .map_err(|_| format!("sessionId must be a number, got: {id}"))?
             }
-            other => return Err(format!("unknown session subcommand: {}", other.unwrap_or(""))),
+            other => {
+                return Err(format!(
+                    "unknown session subcommand: {}",
+                    other.unwrap_or("")
+                ))
+            }
         },
         Some(other) => return Err(format!("unknown command: {other}")),
     };
@@ -215,11 +218,7 @@ fn take_id(word: Option<&str>, name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("{name} is required"))
 }
 
-fn run(
-    client: &mut PanelClient,
-    cli: &Cli,
-    cache_path: &std::path::Path,
-) -> Result<(), String> {
+fn run(client: &mut PanelClient, cli: &Cli, cache_path: &std::path::Path) -> Result<(), String> {
     match &cli.command {
         Command::Help => unreachable!("help is handled before connecting"),
         Command::Status => {
@@ -242,14 +241,15 @@ fn run(
                 return Ok(());
             }
             println!("플랫폼       {}", value_str(&platform));
-            println!(
-                "LAN IP       {}",
-                lan_ip.as_str().unwrap_or("(없음)")
-            );
+            println!("LAN IP       {}", lan_ip.as_str().unwrap_or("(없음)"));
             println!("제어 포트    {}", port.as_u64().unwrap_or_default());
             println!(
                 "외부 접속    {}",
-                if wan.as_bool().unwrap_or(false) { "켜짐 (UPnP WAN)" } else { "꺼짐 (LAN 직접 연결만)" }
+                if wan.as_bool().unwrap_or(false) {
+                    "켜짐 (UPnP WAN)"
+                } else {
+                    "꺼짐 (LAN 직접 연결만)"
+                }
             );
             let sessions = status["sessions"].as_array().cloned().unwrap_or_default();
             if sessions.is_empty() {
@@ -260,12 +260,20 @@ fn run(
                     println!(
                         "  #{} {} → {} ({}x{}) from {} [{}]",
                         session["session"].as_u64().unwrap_or_default(),
-                        field(session, "device_name", "deviceName").as_str().unwrap_or("(이름 없음)"),
-                        field(session, "source_name", "sourceName").as_str().unwrap_or("?"),
+                        field(session, "device_name", "deviceName")
+                            .as_str()
+                            .unwrap_or("(이름 없음)"),
+                        field(session, "source_name", "sourceName")
+                            .as_str()
+                            .unwrap_or("?"),
                         session["width"].as_u64().unwrap_or_default(),
                         session["height"].as_u64().unwrap_or_default(),
-                        field(session, "viewer_addr", "viewerAddr").as_str().unwrap_or("?"),
-                        field(session, "quality_state", "qualityState").as_str().unwrap_or("?"),
+                        field(session, "viewer_addr", "viewerAddr")
+                            .as_str()
+                            .unwrap_or("?"),
+                        field(session, "quality_state", "qualityState")
+                            .as_str()
+                            .unwrap_or("?"),
                     );
                 }
             }
@@ -293,7 +301,9 @@ fn run(
                 "  offer: {}",
                 field(&view, "offer_id", "offerId").as_str().unwrap_or("?")
             );
-            let payload = field(&view, "qr_payload", "qrPayload").as_str().map(str::to_string);
+            let payload = field(&view, "qr_payload", "qrPayload")
+                .as_str()
+                .map(str::to_string);
             if let Some(payload) = payload {
                 println!();
                 for line in render_qr(&payload)? {
@@ -338,7 +348,9 @@ fn run(
                 );
                 return Ok(());
             }
-            println!("페어링 세션 다시 표시 — {remaining}초 후 만료 (기존 세션 유지, 새 offer 아님)");
+            println!(
+                "페어링 세션 다시 표시 — {remaining}초 후 만료 (기존 세션 유지, 새 offer 아님)"
+            );
             println!("  코드: {}", cache.code);
             println!("  offer: {}", cache.offer_id);
             println!();
@@ -364,8 +376,12 @@ fn run(
                 println!(
                     "{}  {}  ({}에 요청)",
                     field(item, "offer_id", "offerId").as_str().unwrap_or("?"),
-                    field(item, "device_name", "deviceName").as_str().unwrap_or("(이름 없음)"),
-                    field(item, "requested_at", "requestedAt").as_str().unwrap_or("?"),
+                    field(item, "device_name", "deviceName")
+                        .as_str()
+                        .unwrap_or("(이름 없음)"),
+                    field(item, "requested_at", "requestedAt")
+                        .as_str()
+                        .unwrap_or("?"),
                 );
             }
             println!("승인: leftcar-cli pair approve <offerId>");
@@ -388,10 +404,18 @@ fn run(
             for device in &list {
                 println!(
                     "{}  {}  {}  ({} 페어링)",
-                    field(device, "device_id", "deviceId").as_str().unwrap_or("?"),
+                    field(device, "device_id", "deviceId")
+                        .as_str()
+                        .unwrap_or("?"),
                     device["name"].as_str().unwrap_or("(이름 없음)"),
-                    if device["connected"].as_bool().unwrap_or(false) { "연결됨" } else { "오프라인" },
-                    field(device, "paired_at", "pairedAt").as_str().unwrap_or("?"),
+                    if device["connected"].as_bool().unwrap_or(false) {
+                        "연결됨"
+                    } else {
+                        "오프라인"
+                    },
+                    field(device, "paired_at", "pairedAt")
+                        .as_str()
+                        .unwrap_or("?"),
                 );
             }
             Ok(())
@@ -460,7 +484,8 @@ fn run(
                 .collect();
             if source_ids.is_empty() {
                 return Err(
-                    "호스트에 사용 가능한 화면이 없습니다 — 화면 기록 권한(또는 세션)을 확인하세요".into(),
+                    "호스트에 사용 가능한 화면이 없습니다 — 화면 기록 권한(또는 세션)을 확인하세요"
+                        .into(),
                 );
             }
             let device_id = field(&target, "device_id", "deviceId")
@@ -492,11 +517,17 @@ fn run(
                     "credentialId": credential_id,
                 }),
             )?;
-            println!("화면 접근을 허용했습니다: {name} (화면 {}개)", source_ids.len());
+            println!(
+                "화면 접근을 허용했습니다: {name} (화면 {}개)",
+                source_ids.len()
+            );
             Ok(())
         }
         Command::DevicesRevoke(id) => {
-            client.call("revoke_paired_device", serde_json::json!({ "deviceId": id }))?;
+            client.call(
+                "revoke_paired_device",
+                serde_json::json!({ "deviceId": id }),
+            )?;
             println!("폐기했습니다: {id}");
             Ok(())
         }
@@ -513,7 +544,11 @@ fn run(
             }
             println!(
                 "외부 접속(UPnP WAN): {}",
-                if wan.as_bool().unwrap_or(false) { "켜짐" } else { "꺼짐" }
+                if wan.as_bool().unwrap_or(false) {
+                    "켜짐"
+                } else {
+                    "꺼짐"
+                }
             );
             Ok(())
         }
@@ -540,7 +575,9 @@ fn run(
             for source in &list {
                 println!(
                     "{}  {}  ({}x{})",
-                    field(source, "source_id", "sourceId").as_str().unwrap_or("?"),
+                    field(source, "source_id", "sourceId")
+                        .as_str()
+                        .unwrap_or("?"),
                     source["name"].as_str().unwrap_or("(이름 없음)"),
                     source["width"].as_u64().unwrap_or_default(),
                     source["height"].as_u64().unwrap_or_default(),
@@ -549,10 +586,7 @@ fn run(
             Ok(())
         }
         Command::SessionStop(id) => {
-            client.call(
-                "force_stop_session",
-                serde_json::json!({ "session": id }),
-            )?;
+            client.call("force_stop_session", serde_json::json!({ "session": id }))?;
             println!("세션 {id}을(를) 종료했습니다.");
             Ok(())
         }
@@ -644,7 +678,9 @@ fn load_pairing_cache(path: &std::path::Path, now: u64) -> Result<PairingCache, 
     let cache: PairingCache = serde_json::from_str(body.trim())
         .map_err(|error| format!("페어링 캐시를 읽을 수 없습니다({error}) — {begin_hint}"))?;
     if cache.expires_at_unix <= now {
-        return Err(format!("마지막 페어링 세션이 만료되었습니다 — {begin_hint}"));
+        return Err(format!(
+            "마지막 페어링 세션이 만료되었습니다 — {begin_hint}"
+        ));
     }
     Ok(cache)
 }
@@ -653,17 +689,15 @@ fn load_pairing_cache(path: &std::path::Path, now: u64) -> Result<PairingCache, 
 /// 블록으로 찍는다)이고 좌우 여백 2모듈을 붙여 콰이어트 존을 보장한다.
 /// QR 렌더러가 페이로드를 인코딩할 수 없으면 원문을 담은 오류로 알린다.
 fn render_qr(payload: &str) -> Result<Vec<String>, String> {
-    let code = match qrcode::QrCode::with_error_correction_level(
-        payload.as_bytes(),
-        qrcode::EcLevel::L,
-    ) {
-        Ok(code) => code,
-        Err(error) => {
-            return Err(format!(
-                "QR 인코딩 실패({error}) — qr_payload를 수동으로 입력하세요: {payload}"
-            ))
-        }
-    };
+    let code =
+        match qrcode::QrCode::with_error_correction_level(payload.as_bytes(), qrcode::EcLevel::L) {
+            Ok(code) => code,
+            Err(error) => {
+                return Err(format!(
+                    "QR 인코딩 실패({error}) — qr_payload를 수동으로 입력하세요: {payload}"
+                ))
+            }
+        };
     // 밝은 모듈을 블록(터미널 전경색)으로, 어두운 모듈을 공백(터미널 배경색)
     // 으로 찍는다 — 어두운 터미널에서 정극성 QR로 읽힌다. 렌더러에 여백
     // 옵션이 없으므로 콰이어트 존(2모듈)을 직접 붙인다.
@@ -687,43 +721,67 @@ mod tests {
     use super::*;
 
     fn args(list: &[&str]) -> std::vec::IntoIter<String> {
-        list.iter().map(|s| s.to_string()).collect::<Vec<_>>().into_iter()
+        list.iter()
+            .map(|s| s.to_string())
+            .collect::<Vec<_>>()
+            .into_iter()
     }
 
     #[test]
     fn parses_global_options_before_command() {
         let cli = parse_cli(args(&["--json", "--token-file", "/tmp/t", "status"])).unwrap();
         assert!(cli.json);
-        assert_eq!(cli.token_file.as_deref(), Some(std::path::Path::new("/tmp/t")));
+        assert_eq!(
+            cli.token_file.as_deref(),
+            Some(std::path::Path::new("/tmp/t"))
+        );
         assert_eq!(cli.command, Command::Status);
     }
 
     #[test]
     fn parses_pair_and_devices_subcommands() {
-        assert_eq!(parse_cli(args(&["pair", "begin"])).unwrap().command, Command::PairBegin);
-        assert_eq!(parse_cli(args(&["pair", "show"])).unwrap().command, Command::PairShow);
         assert_eq!(
-            parse_cli(args(&["pair", "approve", "offer-1"])).unwrap().command,
+            parse_cli(args(&["pair", "begin"])).unwrap().command,
+            Command::PairBegin
+        );
+        assert_eq!(
+            parse_cli(args(&["pair", "show"])).unwrap().command,
+            Command::PairShow
+        );
+        assert_eq!(
+            parse_cli(args(&["pair", "approve", "offer-1"]))
+                .unwrap()
+                .command,
             Command::PairApprove("offer-1".into())
         );
         assert_eq!(
-            parse_cli(args(&["devices", "revoke", "dev-9"])).unwrap().command,
+            parse_cli(args(&["devices", "revoke", "dev-9"]))
+                .unwrap()
+                .command,
             Command::DevicesRevoke("dev-9".into())
         );
         assert_eq!(
             parse_cli(args(&["devices", "revoke-all"])).unwrap().command,
             Command::DevicesRevokeAll
         );
-        assert_eq!(parse_cli(args(&["devices", "grant"])).unwrap().command, Command::DevicesGrant(None));
         assert_eq!(
-            parse_cli(args(&["devices", "grant", "태블릿"])).unwrap().command,
+            parse_cli(args(&["devices", "grant"])).unwrap().command,
+            Command::DevicesGrant(None)
+        );
+        assert_eq!(
+            parse_cli(args(&["devices", "grant", "태블릿"]))
+                .unwrap()
+                .command,
             Command::DevicesGrant(Some("태블릿".into()))
         );
     }
 
     #[test]
     fn parses_wan_and_session() {
-        assert_eq!(parse_cli(args(&["wan", "on"])).unwrap().command, Command::WanOn);
+        assert_eq!(
+            parse_cli(args(&["wan", "on"])).unwrap().command,
+            Command::WanOn
+        );
         assert_eq!(
             parse_cli(args(&["session", "stop", "7"])).unwrap().command,
             Command::SessionStop(7)

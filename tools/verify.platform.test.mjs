@@ -2,12 +2,13 @@ import { expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const calls = vi.hoisted(() => []);
+const state = vi.hoisted(() => ({ calls: [], bun: null }));
+const calls = state.calls;
 vi.mock('node:child_process', async importOriginal => ({
   ...await importOriginal(),
   execFileSync: (command, args) => {
     calls.push([command, args]);
-    if (command === 'bun') return JSON.parse(readFileSync(join(root, 'package.json'))).packageManager.split('@')[1];
+    if (command === 'bun') return state.bun ?? JSON.parse(readFileSync(join(root, 'package.json'))).packageManager.split('@')[1];
     if (command === 'node') return 'v22.21.1';
     if (command === 'rustc') return `rustc ${readFileSync(join(root, 'rust-toolchain.toml'), 'utf8').match(/channel = "([^"]+)"/)[1]} fixture`;
     if (command === 'rustup') return 'x86_64-pc-windows-msvc';
@@ -76,6 +77,22 @@ test('requesting macOS scope on Linux fails by platform without invoking xcrun',
   expect(diagnose('host-macos', { platform: 'linux' })).toBe(false);
   expect(calls.map(([command]) => command)).not.toContain('/usr/bin/xcrun');
 });
+
+test('doctor follows Bun releases compatible with the packageManager baseline', () => {
+  const baseline = JSON.parse(readFileSync(join(root, 'package.json'))).packageManager.split('@')[1];
+  const [major, minor, patch] = baseline.split('.').map(Number);
+  try {
+    for (const accepted of [baseline, `${major}.${minor}.${patch + 2}`, `${major}.${minor + 5}.0`]) {
+      state.bun = accepted;
+      expect(diagnose('rust', { platform: 'linux' })).toBe(true);
+    }
+    for (const rejected of [`${major}.${minor}.${Math.max(0, patch - 1)}`, `${major}.${Math.max(0, minor - 1)}.9`, `${major + 1}.0.0`, 'not-a-version']) {
+      state.bun = rejected;
+      expect(diagnose('rust', { platform: 'linux' })).toBe(false);
+    }
+  } finally { state.bun = null; }
+});
+
 test('Linux Host scope checks the Tauri Linux libraries only on Linux', () => {
   calls.length = 0;
   expect(diagnose('host-linux', { platform: 'linux' })).toBe(true);

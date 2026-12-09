@@ -8,9 +8,9 @@ Leftcar는 Mac 또는 Windows PC의 화면을 Android 휴대폰과 태블릿에�
 
 ## 배포 파일 서명 안내
 
-릴리스 파일은 아직 유료 코드 서명 인증서가 없는 상태에서 만든다(2026-11-21 기준). macOS는 ad-hoc 서명, Windows는 미서명이라 첫 실행 때 Gatekeeper·SmartScreen 운영체제 경고가 뜰 수 있다. 파일이 변조돼서가 아니라 상용 서명·공증이 없어서 나오는 표준 절차이며, 무결성은 릴리스마다 함께 올리는 `SHA256SUMS.txt`로 확인할 수 있고 우회 설치 절차는 각 릴리스 안내에 적어 둔다. Android APK는 기존 내부 디버그 키로 서명해서 이전 설치 위에 그대로 덮어쓸 수 있다.
+공개 릴리스 중 v0.1.14까지는 유료 코드 서명 인증서 없이 만들었다. macOS는 ad-hoc 서명, Windows는 미서명이라 첫 실행 때 Gatekeeper·SmartScreen 운영체제 경고가 뜰 수 있다. 파일이 변조돼서가 아니라 상용 서명·공증이 없어서 나오는 표준 절차이며, 무결성은 릴리스마다 함께 올리는 `SHA256SUMS.txt`로 확인할 수 있고 우회 설치 절차는 각 릴리스 안내에 적어 둔다. Android APK는 기존 내부 디버그 키로 서명해서 이전 설치 위에 그대로 덮어쓸 수 있다.
 
-서명이 없는 이유는 Apple Developer Program의 Developer ID 공증과 Windows 코드 서명 인증서라는 유료 경로를 아직 등록하지 않았기 때문이다. 배포 워크플로(`.github/workflows/release.yml`)에는 공증·코드 서명 단계가 이미 장착돼 있어, 서명 비밀을 저장소 시크릿에 넣는 즉시 자동으로 켜지고 경고 없이 배포된다. 추후 등록해 추가할 계획이다.
+공개 저장소의 CI와 Release는 GitHub 호스팅 러너에서 실행한다. Apple 시크릿을 등록하지 않은 자동 빌드는 ad-hoc으로 서명해 초안에만 올린다. 개인 Mac의 키체인으로 [로컬에서 서명·공증](CONTRIBUTING.md#macos-로컬-공증)한 ZIP은 Gatekeeper 우회 없이 설치할 수 있다. 실제 서명 상태는 각 릴리스의 설치 안내를 확인한다. Windows 코드 서명은 별도 인증서 시크릿이 있을 때만 켜진다.
 
 ## 한 문장 정의
 
@@ -77,7 +77,7 @@ Leftcar는 Mac 또는 Windows PC의 화면을 Android 휴대폰과 태블릿에�
 
 ## 빌드/실행
 
-개발 도구의 기본은 **Bun 1.4.1**이다. Rust는 `rust-toolchain.toml`의 **1.99.1**을 사용한다. Expo/React Native와 Gradle 플러그인의 Node 호환 경로는 유지하며 CI 기준은 **Node 22.21.1**이다. 영상 처리의 Cargo·Swift·Gradle 경로는 그대로 사용한다.
+개발 도구의 기본은 Bun이며 `package.json`의 `packageManager`(**1.4.1**)가 CI 기준 버전이다. `bun run doctor`는 그 버전과 호환되는 상위 릴리스(1.4.3 등)도 통과시킨다. Rust는 `rust-toolchain.toml`의 **1.99.1**을 사용한다. Expo/React Native와 Gradle 플러그인의 Node 호환 경로는 유지하며 CI 기준은 **Node 22.21.1**이다. 영상 처리의 Cargo·Swift·Gradle 경로는 그대로 사용한다.
 
 ```text
 bun install --frozen-lockfile
@@ -103,13 +103,14 @@ cargo clippy --workspace --tests -- -D warnings
 
 `bun run release:preflight -- --scope android-internal --json` 또는 `--scope host-macos-internal`로 구성·의존성·내부/공개 준비 상태를 먼저 확인할 수 있다. 실제 패키지의 버전·ABI·내장 코드·서명은 빌드 manifest에서도 검사한다. 남은 경고와 미검증 상태는 [버전·업데이트 안내](docs/versioning.md#빌드-전-검사와-소스-일치)를 따른다.
 
-Android SDK/NDK와 `JAVA_HOME`을 준비한 뒤 `bun run build android-internal`, macOS에서는 `bun run build host-macos-internal`로 내부 시험 산출물을 만든다. 빌드는 저장소 밖에 소스·패키지·네이티브 파일 해시를 담은 manifest를 남긴다. `bun run release:manifest -- verify /absolute/path/build-manifest.json`으로 보관된 산출물의 일치를 확인한다. 내부 APK는 기존 디버그 서명 파일을 사용하며, 별도 위치라면 `LEFTCAR_INTERNAL_DEBUG_KEYSTORE`에 그 절대 경로를 지정한다. 내부 빌드는 공개 서명·공증·배포를 수행하지 않는다.
+Android SDK/NDK와 `JAVA_HOME`을 준비한 뒤 `bun run build android-internal`, macOS에서는 `bun run build host-macos-internal`로 내부 시험 산출물을 만든다. 빌드는 저장소 밖에 소스·패키지·네이티브 파일 해시를 담은 manifest를 남긴다. `bun run release:manifest -- verify /absolute/path/build-manifest.json`으로 보관된 산출물의 일치를 확인한다. 내부 APK는 기존 디버그 서명 파일을 사용하며, 별도 위치라면 `LEFTCAR_INTERNAL_DEBUG_KEYSTORE`에 그 절대 경로를 지정한다. 내부 빌드는 공증·배포를 수행하지 않는다. `LEFTCAR_HOST_SIGNING_IDENTITY`에 키체인의 인증서 이름을 주면 캡처 shim과 모든 실행 파일을 그 인증서로 서명하고, 번들 안 코드가 같은 팀·보안 타임스탬프·hardened runtime인지 검증한다. 공증은 `zsh tools/release-macos-notarize.zsh <signed.app> <output.zip>`이 별도로 수행하고 Gatekeeper 평가까지 확인한다.
 
 공개 Android 빌드는 `bun run build android-release`이며 릴리스 키 설정이 별도로 필요하다. 자세한 환경과 검증 범위는 [개발 안내](CONTRIBUTING.md)를 참고한다.
 
-macOS Host 개발은 아래 명령을 사용한다. Apple Development 서명 요구사항이
-설치본과 같은지 확인한 뒤 `/Applications/Leftcar Host.app`을 제자리에서 교체하고
-하나만 실행하므로, 최초 승인한 화면 기록 권한을 이후 빌드에서도 재사용한다.
+macOS Host 개발은 아래 명령을 사용한다. 설치본(`/Applications/Leftcar Host.app`)의
+서명 팀과 같은 인증서를 키체인에서 찾아 같은 서명 요구사항으로 빌드한 뒤 제자리에서
+교체하고 하나만 실행하므로, 최초 승인한 화면 기록 권한을 이후 빌드에서도 재사용한다.
+`LEFTCAR_HOST_SIGNING_IDENTITY`로 인증서를 직접 지정할 수도 있다.
 
 ```text
 bun run dev:host:macos
