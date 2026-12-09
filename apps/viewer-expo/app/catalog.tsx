@@ -706,7 +706,7 @@ function ActiveStreamCard({
     }
   };
   return (
-    <Surface variant="card" className="gap-4">
+    <Surface className="gap-3 rounded-lg bg-surface p-3">
       <View className="flex-row items-center gap-3">
         <View className="rounded-lg bg-subtle p-2.5"><VisualIcon icon={MonitorPlay} size={21} /></View>
         <View className="min-w-0 flex-1 gap-1">
@@ -727,19 +727,20 @@ function ActiveStreamCard({
           accessibilityLabel={`${t.viewer.focusScreen}: ${stream.sourceName}`}
         />
         <Action
-          icon={Scaling}
-          variant="ghost"
-          size="compact"
-          onPress={onResolution}
-          label={t.viewer.changeResolution}
-        />
-        <Action
           icon={Square}
           variant="danger"
           size="compact"
           busy={stopping}
           onPress={() => void stop()}
-          label={t.common.stop}
+          label={t.viewer.closeScreen}
+          accessibilityLabel={`${t.viewer.closeScreen}: ${stream.sourceName}`}
+        />
+        <Action
+          icon={Scaling}
+          variant="ghost"
+          size="compact"
+          onPress={onResolution}
+          label={t.viewer.changeResolution}
         />
       </View>
       <StreamPreview stream={stream} />
@@ -955,7 +956,7 @@ function DisplayListHeader({ model }: { model: CatalogModel }) {
   const { t } = useAppLanguage();
   return (
     <View className="flex-row items-center justify-between gap-2">
-      <Label variant="title" className="flex-1">
+      <Label variant="title" accessibilityRole="header" className="flex-1">
         {t.viewer.availableWindowsTitle}
       </Label>
       <Action
@@ -998,8 +999,10 @@ function DisplayListEmpty({ model }: { model: CatalogModel }) {
 function ActiveStreams({ model, onResolution }: { model: CatalogModel; onResolution: (session: number) => void }) {
   const { t } = useAppLanguage();
   return (
-    <View className="gap-3">
-      <Label variant="title">{t.viewer.activeStreamsSection}</Label>
+    <View className="gap-1">
+      <View className="min-h-12 justify-center">
+        <Label variant="title" accessibilityRole="header">{t.viewer.activeStreamsSection}</Label>
+      </View>
       {model.streams.map((active) => (
         <ActiveStreamCard
           key={active.session}
@@ -1012,12 +1015,34 @@ function ActiveStreams({ model, onResolution }: { model: CatalogModel; onResolut
   );
 }
 
-function AvailableDisplays({ displays, model }: { displays: DisplayInfo[]; model: CatalogModel }) {
+function AvailableDisplays({ displays, model, split }: { displays: DisplayInfo[]; model: CatalogModel; split: boolean }) {
   if (!model.host || (!displays.length && model.displays.length)) return null;
   return (
-    <View className="gap-1">
+    <View className={cn("gap-1", split && "min-w-0 flex-1")}>
       {model.streams.length > 0 && <DisplayListHeader model={model} />}
-      {displays.length ? <CatalogDisplays displays={displays} model={model} /> : <DisplayListEmpty model={model} />}
+      {displays.length ? <CatalogDisplays displays={displays} model={model} split={split} /> : <DisplayListEmpty model={model} />}
+    </View>
+  );
+}
+
+function CatalogScreens({ model, wide, onResolution }: {
+  model: CatalogModel;
+  wide: boolean;
+  onResolution: (session: number) => void;
+}) {
+  const available = model.displays.filter((display) => !model.streams.some((active) =>
+    display.sourceId && active.sourceId ? display.sourceId === active.sourceId : display.index === active.sourceIndex,
+  ));
+  const hasStreams = model.streams.length > 0;
+  const split = wide && hasStreams && available.length > 0;
+  return (
+    <View className={cn("gap-4", split && "flex-row items-start")}>
+      {hasStreams && (
+        <View className={cn(split && "min-w-0 flex-1")}>
+          <ActiveStreams model={model} onResolution={onResolution} />
+        </View>
+      )}
+      <AvailableDisplays displays={available} model={model} split={split} />
     </View>
   );
 }
@@ -1092,9 +1117,6 @@ export default function Catalog() {
   }, []);
   const stream =
     model.streams.find((item) => item.session === resolutionSession) ?? null;
-  const availableDisplays = model.displays.filter((display) => !model.streams.some((active) =>
-    display.sourceId && active.sourceId ? display.sourceId === active.sourceId : display.index === active.sourceIndex,
-  ));
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const hasStreams = model.streams.length > 0;
@@ -1114,18 +1136,17 @@ export default function Catalog() {
         }
       >
         <CatalogHeader model={model} openSettings={openSettings} />
-        <View className="flex-row flex-wrap items-center justify-between gap-1">
-          <View accessibilityRole="tablist" className="max-w-full flex-row flex-wrap items-center self-start rounded-lg bg-subtle p-1">
+        <View className="flex-row items-center justify-between gap-2">
+          <View accessibilityRole="tablist" className={cn("flex-row items-center rounded-lg bg-subtle p-1", !wide && "min-w-0 flex-1")}>
             {([['screens', Monitor, t.viewer.screensTab], ['workspaces', UsersRound, t.viewer.workspacesTab]] as const).map(([key, icon, label]) => (
-              <Action key={key} icon={icon} label={label} size="compact" variant={tab === key ? "secondary" : "ghost"} className={tab === key ? "border-transparent bg-surface" : undefined} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} onPress={() => setTab(key)} />
+              <Action key={key} icon={wide ? icon : undefined} label={label} size="compact" variant={tab === key ? "secondary" : "ghost"} className={cn(!wide && "min-w-0 flex-1 px-1", tab === key && "border-transparent bg-surface")} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} onPress={() => setTab(key)} />
             ))}
           </View>
-          {tab === "screens" && !hasStreams && <Action icon={RefreshCw} variant="ghost" size="icon" label={t.common.refresh} disabled={!model.host || model.refreshing || model.loading} onPress={model.handleRefresh} />}
+          {tab === "screens" && !hasStreams && model.connected && <Action icon={RefreshCw} variant="ghost" size="icon" label={t.common.refresh} disabled={model.refreshing || model.loading} onPress={model.handleRefresh} />}
         </View>
-        {tab === "screens" ? <View className="gap-2">
-          {hasStreams && <ActiveStreams model={model} onResolution={setResolutionSession} />}
-          <AvailableDisplays displays={availableDisplays} model={model} />
-        </View> : <Surface variant="inset"><Label tone="muted">{model.connected ? t.viewer.workspacesUnavailable : t.viewer.notConnectedError}</Label></Surface>}
+        {tab === "screens" ? (
+          <CatalogScreens model={model} wide={wide} onResolution={setResolutionSession} />
+        ) : <Surface variant="inset"><Label tone="muted">{model.connected ? t.viewer.workspacesUnavailable : t.viewer.notConnectedError}</Label></Surface>}
       </ScrollView>
       {model.connected && <CatalogTools model={model} openFiles={() => setFilesOpen(true)} />}
       <Sheet

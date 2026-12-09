@@ -99,7 +99,16 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       await page.evaluate(() => showScreen('hub'));
       await page.getByText(t.viewer.emptyComputersTitle, { exact: true }).waitFor();
       assert.equal(await page.locator('input').count(), 0);
-      await page.getByRole('button', { name: t.viewer.addComputer, exact: true }).click();
+      const addComputer = page.getByRole('button', { name: t.viewer.addComputer, exact: true });
+      assert.equal(await addComputer.count(), 1);
+      for (const width of [360, 1024]) {
+        await page.setViewportSize({ width, height: 700 });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+        const action = await addComputer.boundingBox();
+        assert.ok(action.height >= 44 && action.y + action.height <= 700);
+        await page.screenshot({ path: `${process.env.UI_TEST_DIR || '/tmp/leftcar-task4-ui'}/viewer-home-${width}.png` });
+      }
+      await addComputer.click();
       await page.evaluate(() => showScreen('account'));
       await page.getByText(t.viewer.remoteHelpBody, { exact: true }).waitFor();
       assert.equal(await page.locator('input').count(), 0);

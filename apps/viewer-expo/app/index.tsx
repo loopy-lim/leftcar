@@ -280,11 +280,11 @@ export default function Hub() {
       <ScrollView
         className="flex-1"
         contentContainerClassName={cn(
-          "mx-auto w-full gap-3 px-4 pb-5 pt-3",
-          wide ? "max-w-4xl" : "max-w-2xl",
+          "mx-auto w-full gap-5 pb-6 pt-3",
+          wide ? "max-w-4xl px-6" : "max-w-2xl px-4",
         )}
       >
-        <View className="w-full flex-row flex-wrap items-center justify-between gap-x-3 border-b border-line pb-2">
+        <View className="w-full flex-row flex-wrap items-center justify-between gap-x-3">
           <Label variant="title">Leftcar</Label>
           <Action
             variant="ghost"
@@ -301,6 +301,13 @@ export default function Hub() {
           autoConnecting={autoConnecting}
           signal={focusSignal}
           t={t}
+          wide={wide}
+          recovery={connectionError && (
+            <Notice tone="error" className="items-start">
+              <Label>{connectionError}</Label>
+              <Action variant="secondary" onPress={openHostPicker} label={t.common.retry} />
+            </Notice>
+          )}
           onBeginSavedHostOpen={beginSavedHostOpen}
           onFinishSavedHostOpen={finishSavedHostOpen}
           onError={setConnectionError}
@@ -311,16 +318,6 @@ export default function Hub() {
           onCancel={cancelReconnect}
         />
         {!selected && <InputSharingEntry connected={false} t={t} />}
-        {connectionError ? (
-          <Notice tone="error">
-            <Label variant="body">{connectionError}</Label>
-            <Action
-              variant="secondary"
-              onPress={openHostPicker}
-              label={t.common.retry}
-            />
-          </Notice>
-        ) : null}
       </ScrollView>
     </SafeArea>
   );

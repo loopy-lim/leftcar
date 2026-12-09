@@ -8,9 +8,9 @@ import { Action, Label, VisualIcon } from "./ui/primitives";
 
 type Model = ReturnType<typeof useCatalogModel>;
 
-export function CatalogDisplays({ displays, model }: { displays: DisplayInfo[]; model: Model }) {
+export function CatalogDisplays({ displays, model, split }: { displays: DisplayInfo[]; model: Model; split: boolean }) {
   const { width } = useWindowDimensions();
-  const wide = width >= 600;
+  const wide = width >= 600 && !split;
   const { t } = useAppLanguage();
   return (
     <View className={cn("gap-y-2", wide && "flex-row flex-wrap")}>

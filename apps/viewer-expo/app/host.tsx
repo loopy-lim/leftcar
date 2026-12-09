@@ -503,7 +503,7 @@ function HostRow({
   const endpoint = formatHostEndpoint(item.host, item.port);
   const recent = "lastConnected" in item ? item : null;
   return (
-    <View className="flex-row flex-wrap items-center gap-2 border-t border-line py-2.5">
+    <View className="min-h-16 flex-row flex-wrap items-center gap-2 px-3 py-2.5">
       <View className="min-w-32 flex-1 flex-row items-center gap-3">
         <VisualIcon icon={Laptop} />
         <View className="min-w-0 flex-1 gap-0.5">
@@ -578,7 +578,7 @@ function DiscoverySection({ model }: { model: HostModel }) {
     <Surface className="gap-2">
       <Label variant="title">{t.viewer.searchTitle}</Label>
       {nearbyHosts.length ? (
-        <View>
+        <View className="rounded-lg bg-surface">
           {nearbyHosts.map((item) => (
             <HostRow key={formatHostEndpoint(item.host, item.port)} item={item} model={model} />
           ))}
@@ -591,7 +591,7 @@ function DiscoverySection({ model }: { model: HostModel }) {
 function DiscoveryEmpty({ model }: { model: HostModel }) {
   const { t, discoverySettled, showDiscoveryHint, retryDiscovery } = model;
   return (
-    <View className="gap-2 border-t border-line py-3">
+    <View className="items-start gap-2 rounded-lg bg-subtle p-4">
       <View className="flex-row items-center gap-2">
         {!discoverySettled && <ActivityIndicator />}
         <Label accessibilityLiveRegion="polite">
@@ -626,7 +626,7 @@ function RecentSection({ model }: { model: HostModel }) {
           label={t.viewer.clearRecentHosts}
         />
       </View>
-      <View>
+      <View className="rounded-lg bg-surface">
         {recentHosts.map((item) => (
           <HostRow
             key={formatHostEndpoint(item.host, item.port)}
@@ -643,8 +643,9 @@ function ManualSection({ model }: { model: HostModel }) {
   const { t, ip, busy, manualOpen, setManualOpen, setIp, connectManual } =
     model;
   return (
-    <Surface className="gap-3">
+    <Surface className="gap-2">
       <Action
+        variant="secondary"
         icon={QrCode}
         onPress={() => router.push("/pairing")}
         label={t.viewer.btnQrConnect}
@@ -739,7 +740,7 @@ export default function Host() {
     <SafeArea className="flex-1 bg-canvas" edges={["left", "right", "bottom"]}>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-4xl gap-3 px-4 pb-5 pt-3"
+        contentContainerClassName={cn("mx-auto w-full max-w-4xl gap-4 pb-6 pt-4", wide ? "px-6" : "px-4")}
         keyboardShouldPersistTaps="handled"
       >
         {model.busy ? (
@@ -767,12 +768,12 @@ export default function Host() {
             />
           </Notice>
         ) : null}
-        <View className={cn("gap-4", wide && "flex-row items-start")}>
-          <View className={cn("min-w-0 gap-3", wide && "flex-1")}>
+        <View className={cn("gap-5", wide && "flex-row items-start gap-8")}>
+          <View className={cn("min-w-0 gap-4", wide && "flex-1")}>
             <RecentSection model={model} />
             <DiscoverySection model={model} />
           </View>
-          <View className={cn("min-w-0 gap-3", wide && "w-72 shrink-0 border-l border-line pl-4")}>
+          <View className={cn("min-w-0 gap-2", wide && "w-72 shrink-0")}>
             <ManualSection model={model} />
             <ConnectionHelp model={model} />
             <Action icon={Globe} variant="ghost" size="compact" className="self-start" onPress={() => router.push("/account")} label={t.viewer.remoteHelpTitle} />

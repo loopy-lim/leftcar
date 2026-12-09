@@ -249,7 +249,7 @@ function PairingModeCard({
   }
   return (
     <Surface className="gap-4">
-      <Label variant="title">{t.viewer.pinTitle}</Label>
+      <Label variant="heading" accessibilityRole="header">{t.viewer.pinTitle}</Label>
       <Label nativeID={pinDescriptionId} tone="muted">
         {hasCodeTarget ? t.viewer.pinDesc : t.viewer.pinNoTargetDesc}
       </Label>
@@ -306,8 +306,8 @@ function CameraPairingCard({ cameraState, onRequestPermission, onOpenSettings, s
     );
   if (cameraState !== "live")
     return (
-      <Surface className="gap-3">
-        <Label variant="title">{t.viewer.cameraPermNeeded}</Label>
+      <Surface className="items-start gap-3 rounded-lg bg-subtle p-4">
+        <Label variant="heading" accessibilityRole="header">{t.viewer.cameraPermNeeded}</Label>
         <Label tone="muted">{t.viewer.cameraPermDesc}</Label>
         <Action
           icon={cameraState === "blocked" ? Settings : Camera}
@@ -325,7 +325,7 @@ function CameraPairingCard({ cameraState, onRequestPermission, onOpenSettings, s
     );
   return (
     <Surface className="items-center gap-3">
-      <Label variant="title" className="text-center">{t.viewer.qrScanHint}</Label>
+      <Label variant="heading" accessibilityRole="header" className="text-center">{t.viewer.qrScanHint}</Label>
       <View className="relative aspect-square w-full max-w-sm overflow-hidden rounded-lg bg-ink">
         <StyledCameraView
           className="flex-1"
@@ -658,14 +658,14 @@ export default function Pairing() {
     <SafeArea className="flex-1 bg-canvas" edges={["left", "right", "bottom"]}>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-xl gap-3 px-4 pb-5 pt-3"
+        contentContainerClassName="mx-auto w-full max-w-lg gap-5 px-4 pb-6 pt-4"
         keyboardShouldPersistTaps="handled"
       >
-        <View className="flex-row gap-2">
+        <View accessibilityRole="tablist" className="flex-row gap-1 rounded-lg bg-subtle p-1">
           <Action
             icon={ScanLine}
-            variant="secondary"
-            className={cn("min-w-0 flex-1 px-2", mode === "qr" && "border-strong bg-active")}
+            variant={mode === "qr" ? "secondary" : "ghost"}
+            className={cn("min-w-0 flex-1 px-2", mode === "qr" && "border-transparent bg-surface")}
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === "qr" }}
             onPress={() => void cancelPairing("qr")}
@@ -673,8 +673,8 @@ export default function Pairing() {
           />
           <Action
             icon={KeyboardIcon}
-            variant="secondary"
-            className={cn("min-w-0 flex-1 px-2", mode === "code" && "border-strong bg-active")}
+            variant={mode === "code" ? "secondary" : "ghost"}
+            className={cn("min-w-0 flex-1 px-2", mode === "code" && "border-transparent bg-surface")}
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === "code" }}
             onPress={() => void cancelPairing("code")}
