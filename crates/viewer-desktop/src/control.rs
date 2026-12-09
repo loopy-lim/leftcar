@@ -204,7 +204,7 @@ impl Engine {
                 self.control.connect_host(&t.host, t.port, None, None)?;
                 let catalog = parse_catalog(self.request("getCatalog", None)?)?;
                 self.catalog = Some(catalog.clone());
-                let _ = self.events.send(ViewerEvent::Catalog(catalog));
+                let _ = self.events.send(ViewerEvent::Catalog(Box::new(catalog)));
             }
             ViewerCommand::StartStream {
                 source,

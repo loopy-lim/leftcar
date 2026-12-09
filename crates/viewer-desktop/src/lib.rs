@@ -111,7 +111,7 @@ pub enum PairingState {
 #[derive(Debug)]
 pub enum ViewerEvent {
     Pairing(PairingState),
-    Catalog(CatalogView),
+    Catalog(Box<CatalogView>),
     StreamStarted {
         session: u32,
         width: u32,

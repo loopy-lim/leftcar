@@ -51,6 +51,18 @@ fn standalone_host_includes_local_nonmembers_and_allows_platform_facade() {
     .is_empty());
 }
 #[test]
+fn desktop_viewer_keeps_ui_above_the_engine() {
+    for (parent, child) in [
+        ("viewer-desktop", "leftcar-viewer"),
+        ("leftcar-viewer", "android-viewer"),
+    ] {
+        let ws = parse_metadata(&graph(parent, child, true, serde_json::Value::Null));
+        assert!(check_workspace(&ws)
+            .iter()
+            .any(|v| v.rule == "dependency-direction"));
+    }
+}
+#[test]
 fn unknown_local_package_rejected() {
     assert!(check_workspace(&parse_metadata(&graph(
         "session",

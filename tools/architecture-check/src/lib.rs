@@ -159,6 +159,14 @@ pub fn check_workspace(ws: &Workspace) -> Vec<Violation> {
         ("leftcar-unikit", &["control-contract"]),
         ("viewer-decoder", &[]),
         (
+            "viewer-desktop",
+            &["viewer-app-core", "android-viewer", "viewer-decoder"],
+        ),
+        (
+            "leftcar-viewer",
+            &["viewer-desktop", "viewer-decoder", "viewer-app-core"],
+        ),
+        (
             "leftcar-host-desktop",
             &[
                 "control-contract",
