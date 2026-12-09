@@ -2399,6 +2399,7 @@ dependencies = [
  "control-contract",
  "dirs 5.0.1",
  "domain",
+ "embed-resource",
  "fec-core",
  "futures-lite",
  "futures-util",
