@@ -8,11 +8,11 @@ type DesktopModesProps = {
   language: SupportedLanguage;
   t: TranslationSchema;
   onShare?: () => void;
+  shareDisabled?: boolean;
 };
 
-export function DesktopModes({ language, t, onShare }: DesktopModesProps) {
+export function DesktopModes({ language, t, onShare, shareDisabled }: DesktopModesProps) {
   const [viewer, setViewer] = useState<"closed" | "open" | "failed">("closed");
-  const viewVariant = onShare ? "primary" : "secondary";
 
   async function connect() {
     setViewer("open");
@@ -24,30 +24,35 @@ export function DesktopModes({ language, t, onShare }: DesktopModesProps) {
     }
   }
 
-  return (
-    <section className={onShare ? "m-auto max-w-lg space-y-3 py-6 text-center" : "space-y-2 self-start"}>
-      {onShare && (
-        <h2 className="text-heading text-ink font-semibold">{t.host.desktopModeTitle}</h2>
-      )}
-      <div className={onShare ? "flex flex-wrap items-center justify-center gap-2" : "flex items-center"}>
-        {onShare && (
-          <Button variant="secondary" onClick={onShare}>
-            <MonitorUp size={18} aria-hidden="true" />
-            {t.host.desktopShare}
-          </Button>
-        )}
-        {viewer === "open" ? (
-          <Text role="status" tone="muted">{t.host.desktopViewing}</Text>
-        ) : (
-          <Button variant={viewVariant} onClick={() => void connect()}>
-            <MonitorPlay size={18} className={actionLabelVariants({ variant: viewVariant })} aria-hidden="true" />
-            {t.host.desktopConnect}
-          </Button>
-        )}
+  const connectAction = viewer === "open" ? (
+    <Text role="status" tone="muted">{t.host.desktopViewing}</Text>
+  ) : (
+    <Button variant={onShare ? "primary" : "secondary"} onClick={() => void connect()}>
+      <MonitorPlay size={18} className={actionLabelVariants({ variant: onShare ? "primary" : "secondary" })} aria-hidden="true" />
+      {t.host.desktopConnect}
+    </Button>
+  );
+  if (!onShare) {
+    // While a stream is running the other role is a shortcut beside the list,
+    // not a second heading above it.
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {connectAction}
+        {viewer === "failed" && <Text role="alert">{t.host.desktopViewFailed}</Text>}
       </div>
-      {viewer === "failed" && (
-        <Text role="alert">{t.host.desktopViewFailed}</Text>
-      )}
+    );
+  }
+  return (
+    <section className="m-auto flex w-full max-w-lg flex-col items-center gap-3 py-6 text-center">
+      <h2 className="text-heading text-ink font-semibold">{t.host.desktopModeTitle}</h2>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button variant="secondary" onClick={onShare} disabled={shareDisabled}>
+          <MonitorUp size={18} aria-hidden="true" />
+          {t.host.desktopShare}
+        </Button>
+        {connectAction}
+      </div>
+      {viewer === "failed" && <Text role="alert">{t.host.desktopViewFailed}</Text>}
     </section>
   );
 }

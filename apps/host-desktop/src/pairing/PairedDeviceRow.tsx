@@ -113,6 +113,7 @@ export default function PairedDeviceRow({
         <Button
           variant="ghost"
           size="compact"
+          className="-mr-2.5"
           busy={revoking === device.device_id || revoking === "all"}
           disabled={busy}
           onClick={() => onRevoke(device.device_id)}

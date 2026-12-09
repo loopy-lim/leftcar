@@ -11,19 +11,20 @@ import {
 const pending = new Map();
 Object.assign(window, {
   pendingCount(command) { return pending.get(command)?.length ?? 0; },
+  pendingArgs(command) { return pending.get(command)?.[0]?.args; },
   __TAURI_INTERNALS__: {
     metadata: { currentWindow: { label: location.hash === '#/indicator' ? 'indicator' : 'main' } },
-    invoke(command) {
+    invoke(command, args) {
       return new Promise((resolve, reject) => {
         pending.set(command, [
           ...(pending.get(command) ?? []),
-          { resolve, reject },
+          { args, resolve, reject },
         ]);
       });
     },
   },
-  settle(command, value, fail = false) {
-    const operation = pending.get(command)?.shift();
+  settle(command, value, fail = false, index = 0) {
+    const [operation] = pending.get(command)?.splice(index, 1) ?? [];
     if (!operation) throw new Error(`No pending ${command}`);
     if (fail) operation.reject(value);
     else operation.resolve(value);

@@ -2,16 +2,13 @@ import { useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { TranslationSchema } from "@leftcar/ui-tokens";
 import type { SessionRow } from "../sessionTypes";
-import { hostErrorView } from "./useHostStatus";
 export type SessionActionKind = "input" | "quality" | "stop";
 export function useSessionActions(
   t: TranslationSchema,
   refresh: () => Promise<void>,
 ) {
   const [inputActionError, setInputActionError] = useState<string | null>(null);
-  const [inputBusy, setInputBusy] = useState<number | "permission" | null>(
-    null,
-  );
+  const [inputBusy, setInputBusy] = useState<number | null>(null);
   const [qualityBusy, setQualityBusy] = useState<number | null>(null);
   const [actionsBusy, setActionsBusy] = useState<
     Record<number, SessionActionKind>
@@ -22,34 +19,6 @@ export function useSessionActions(
     useState<SessionRow | null>(null);
   const running = useRef(new Set<number>());
   const retries = useRef(new Map<number, () => Promise<void>>());
-  const permissionRunning = useRef(false);
-  const openAccessibilitySettings = async () => {
-    try {
-      await invoke("open_system_settings", { pane: "accessibility" });
-    } catch (cause) {
-      setInputActionError(hostErrorView(cause, t).message);
-    }
-  };
-  const requestInputPermission = async () => {
-    if (permissionRunning.current) return;
-    permissionRunning.current = true;
-    setInputBusy("permission");
-    try {
-      const granted = await invoke<boolean>("request_input_permission");
-      if (!granted) {
-        await invoke("open_system_settings", { pane: "accessibility" }).catch(
-          () => {},
-        );
-        setInputActionError(t.host.permissionErrorGuide);
-      } else setInputActionError(null);
-      await refresh();
-    } catch (cause) {
-      setInputActionError(hostErrorView(cause, t).message);
-    } finally {
-      permissionRunning.current = false;
-      setInputBusy(null);
-    }
-  };
   const runSessionAction = async (
     sessionId: number,
     kind: SessionActionKind,
@@ -129,8 +98,6 @@ export function useSessionActions(
     pendingStopSession,
     setPendingStopSession: selectStopSession,
     stopError,
-    openAccessibilitySettings,
-    requestInputPermission,
     toggleSessionInput,
     setSessionQuality,
     forceStopSession,

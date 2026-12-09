@@ -2,6 +2,19 @@ const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
 const { getTranslation } = require('../../packages/ui-tokens/src');
 const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
+const uiTestDir = process.env.UI_TEST_DIR || '/tmp/leftcar-task4-ui';
+
+async function settleMacStatus(page, overrides = {}) {
+  await page.waitForFunction(() => pendingCount('get_status') > 0);
+  await page.evaluate(overrides => {
+    for (const [command, value] of Object.entries({
+      get_status: { sessions: [] }, get_input_permission: false, get_screen_permission: false,
+      get_host_platform: 'macos', get_control_port: 7777, get_lan_ip: '192.168.0.42',
+      list_input_requests: [], list_paired_device_state: { revision: 0, devices: [] }, ...overrides,
+    })) while (pendingCount(command)) settle(command, value);
+  }, overrides);
+}
+
 (async () => {
   const browser = await chromium.launch({ headless: true });
   let failures = 0;
@@ -11,31 +24,128 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
       const errors = []; page.on('pageerror', error => errors.push(String(error))); page.setDefaultTimeout(4000);
       try {
         const t = getTranslation(language);
-        await page.goto(`file://${process.env.UI_TEST_DIR || '/tmp/leftcar-task4-ui'}/index.html?dashboard&lang=${language}`);
-        await page.waitForFunction(() => pendingCount('get_status') === 1);
-        assert.equal(await page.getByText(t.host.inputPermBannerTitle, { exact: true }).count(), 0);
-        assert.equal(await page.getByText(t.host.setupScreenStep, { exact: true }).count(), 0);
-        await page.evaluate(() => {
-          for (const [command, value] of Object.entries({ get_status: { sessions: [] }, get_input_permission: false, get_screen_permission: false, get_host_platform: 'macos', get_control_port: 7777, get_lan_ip: '192.168.0.42', list_input_requests: [], list_paired_device_state: { revision: 0, devices: [] } })) settle(command, value);
-        });
+        await page.goto(`file://${uiTestDir}/index.html?dashboard&lang=${language}`);
         const screenTitle = page.getByText(t.host.setupScreenStep, { exact: true });
         const inputTitle = page.getByText(t.host.inputPermBannerTitle, { exact: true });
-        await inputTitle.waitFor();
-        await screenTitle.waitFor();
-        for (const [title, actionName] of [[screenTitle, t.host.openScreenCaptureSettings], [inputTitle, t.host.btnGrantPerm]]) {
-          const notice = page.getByRole('status').filter({ has: title });
-          const frame = await notice.boundingBox();
-          const heading = await title.boundingBox();
-          const action = await notice.getByRole('button', { name: actionName, exact: true }).boundingBox();
-          assert.ok(heading.x - frame.x <= 24, 'permission text is aligned near the start of its banner');
-          assert.ok(action.x + action.width <= frame.x + frame.width, 'permission action stays inside its banner');
+        const createPairing = page.getByRole('button', { name: t.host.btnCreatePairing, exact: true }).first();
+        const viewerAvailable = colorScheme === 'light';
+        // Pairing is offered as soon as the device list is known, before the host
+        // status has answered, but it cannot run yet.
+        await page.waitForFunction(() => pendingCount('desktop_viewer_available') === 1);
+        await page.evaluate(available => settle('desktop_viewer_available', available), viewerAvailable);
+        await page.waitForFunction(() => pendingCount('list_paired_device_state') > 0);
+        if (viewerAvailable) {
+          const share = page.getByRole('button', { name: t.host.desktopShare, exact: true });
+          await page.evaluate(() => settle('list_paired_device_state', 'status unavailable', true));
+          await share.waitFor();
+          assert.equal(await share.isDisabled(), true);
+        } else {
+          await page.evaluate(() => settle('list_paired_device_state', { revision: 0, devices: [] }));
+          await createPairing.waitFor();
+          assert.equal(await createPairing.isDisabled(), true);
         }
-        await page.setViewportSize({ width: 360, height: 360 });
+        await settleMacStatus(page);
+        assert.equal(await createPairing.count(), viewerAvailable ? 0 : 1);
+        if (!viewerAvailable) assert.equal(await createPairing.isEnabled(), true);
+        // First run: neither macOS permission is asked for while no viewer is paired.
+        assert.equal(await screenTitle.count(), 0);
+        assert.equal(await inputTitle.count(), 0);
+        assert.equal(await page.evaluate(() => pendingCount('begin_pairing')), 0);
+        const entry = viewerAvailable
+          ? page.getByRole('button', { name: t.host.desktopShare, exact: true })
+          : createPairing;
+        await entry.click();
+        const createDialog = page.getByRole('dialog', { name: t.host.pairingModalTitle, exact: true });
+        await createDialog.waitFor();
+        await page.waitForFunction(() => pendingCount('begin_pairing') === 1);
+        assert.equal(await screenTitle.count(), 0);
+        assert.deepEqual(await page.evaluate(() => [pendingCount('open_system_settings'), pendingCount('request_input_permission')]), [0, 0]);
+        await page.keyboard.press('Escape');
+        await createDialog.waitFor({ state: 'detached' });
+        await page.getByRole('button', { name: t.host.btnManageDevices, exact: true }).click();
+        const devicesDialog = page.getByRole('dialog', { name: t.host.btnManageDevices, exact: true });
+        await devicesDialog.getByRole('button', { name: t.host.btnCreatePairing, exact: true }).waitFor();
+        assert.equal(await screenTitle.count(), 0);
+        assert.equal(await inputTitle.count(), 0);
+        await page.keyboard.press('Escape');
+        await devicesDialog.waitFor({ state: 'detached' });
+        // A paired viewer can open a screen, so the missing screen permission is
+        // named once, beside the way to fix it — and nothing asks for input.
+        const paired = { revision: 1, devices: [{ device_id: 'test', connected: true }] };
+        await settleMacStatus(page, { list_paired_device_state: paired });
+        await screenTitle.waitFor();
+        assert.equal(await page.getByText(t.host.setupScreenStep, { exact: true }).count(), 1);
+        assert.equal(await inputTitle.count(), 0);
+        // Pairing another device stays available while the permission is fixed.
+        assert.equal(await entry.isEnabled(), true);
+        const screenAction = page.getByRole('button', { name: t.host.openScreenCaptureSettings, exact: true });
+        await page.setViewportSize({ width: 360, height: 490 });
         const narrowTitle = await screenTitle.boundingBox();
-        const narrowAction = await page.getByRole('button', { name: t.host.openScreenCaptureSettings, exact: true }).boundingBox();
-        assert.ok(narrowAction.y >= narrowTitle.y + narrowTitle.height, 'required action reflows below its text');
-        assert.ok(narrowAction.x >= 0 && narrowAction.x + narrowAction.width <= 360, 'required action stays visible');
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+        const narrowAction = await screenAction.boundingBox();
+        assert.ok(narrowAction.y >= narrowTitle.y + narrowTitle.height);
+        assert.ok(narrowAction.x >= 0 && narrowAction.x + narrowAction.width <= 360);
+        assert.equal(await page.evaluate(() => document.querySelector('header').scrollWidth > innerWidth), false);
+        await screenAction.click();
+        assert.deepEqual(await page.evaluate(() => pendingArgs('open_system_settings')), { pane: 'screencapture' });
+        assert.equal(await page.evaluate(() => pendingCount('request_input_permission')), 0);
+        await page.evaluate(() => {
+          settle('open_system_settings', null);
+          window.dispatchEvent(new Event('focus'));
+        });
+        await settleMacStatus(page, { get_screen_permission: true, list_paired_device_state: paired });
+        await screenTitle.waitFor({ state: 'detached' });
+        const stream = { session: 7, sourceName: 'Display 1', sourceIndex: 0, viewerAddr: '192.168.0.42', state: 'running', fps: 60, kbps: 3000, inputRateHz: 0, inputEnabled: false };
+        await page.keyboard.press('Control+r');
+        const streamingStatus = { get_status: { sessions: [stream] }, get_screen_permission: true, list_input_requests: [{ session: 7 }], list_paired_device_state: paired };
+        await settleMacStatus(page, streamingStatus);
+        await page.getByText(t.host.remoteInputRequestedBadge, { exact: true }).waitFor();
+        assert.equal(await inputTitle.count(), 0);
+        const allowInput = page.getByRole('button', { name: t.host.remoteInputOff, exact: true });
+        await allowInput.click();
+        await inputTitle.waitFor();
+        assert.equal(await screenTitle.count(), 0);
+        assert.deepEqual(await page.evaluate(() => [pendingCount('request_input_permission'), pendingCount('set_session_input')]), [0, 0]);
+        await page.waitForFunction(() => pendingCount('get_input_permission') > 0);
+        await page.evaluate(() => { while (pendingCount('get_input_permission')) settle('get_input_permission', false); });
+        const inputAction = page.getByRole('button', { name: t.host.setUpAccessibility, exact: true });
+        const inputBounds = await inputAction.boundingBox();
+        assert.ok(inputBounds.x >= 0 && inputBounds.x + inputBounds.width <= 360);
+        if (language === 'ko' && !viewerAvailable) await page.screenshot({ path: `${uiTestDir}/host-input-permission.png` });
+        await inputAction.click();
+        await page.waitForFunction(() => pendingCount('get_input_permission') > 0);
+        if (viewerAvailable) {
+          await page.evaluate(() => {
+            window.dispatchEvent(new Event('focus'));
+            const newest = pendingCount('get_input_permission') - 1;
+            settle('get_input_permission', true, false, newest);
+          });
+          await inputTitle.waitFor({ state: 'detached' });
+          const requests = await page.evaluate(async () => {
+            while (pendingCount('get_input_permission')) settle('get_input_permission', false);
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            return pendingCount('request_input_permission');
+          });
+          assert.equal(requests, 0, 'a late denial cannot prompt after a newer grant');
+        } else {
+          await page.evaluate(() => { while (pendingCount('get_input_permission')) settle('get_input_permission', false); });
+          await page.waitForFunction(() => pendingCount('request_input_permission') === 1);
+          await page.evaluate(() => settle('request_input_permission', false));
+          await page.waitForFunction(() => pendingCount('open_system_settings') === 1);
+          assert.deepEqual(await page.evaluate(() => pendingArgs('open_system_settings')), { pane: 'accessibility' });
+          await page.getByText(t.host.inputPermissionRestartHint, { exact: true }).waitFor();
+          await page.evaluate(() => {
+            settle('open_system_settings', null);
+            window.dispatchEvent(new Event('focus'));
+            while (pendingCount('get_input_permission')) settle('get_input_permission', true);
+          });
+          assert.ok(await page.evaluate(() => pendingCount('get_status')) > 0);
+        }
+        await inputTitle.waitFor({ state: 'detached' });
+        assert.equal(await page.evaluate(() => pendingCount('set_session_input')), 0);
+        await allowInput.click();
+        await page.waitForFunction(() => pendingCount('set_session_input') === 1);
+        assert.deepEqual(await page.evaluate(() => pendingArgs('set_session_input')), { session: 7, enabled: true });
+        await page.evaluate(() => settle('set_session_input', null));
         await page.setViewportSize({ width: 780, height: 540 });
         const settings = page.getByRole('button', { name: t.host.settingsTitle, exact: true });
         await settings.click();
@@ -57,7 +167,7 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
         await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'detached' });
         assert.equal(await settings.evaluate(element => element === document.activeElement), true);
         if (language === 'en' && colorScheme === 'light') await page.screenshot({ path: `${process.env.UI_TEST_DIR || '/tmp/leftcar-task4-ui'}/host-dashboard.png` });
-        assert.deepEqual(errors, []); console.log(`PASS actual Host ${language}/${colorScheme} permission states, settings retry, targets and keyboard`);
+        assert.deepEqual(errors, []); console.log(`PASS actual Host ${language}/${colorScheme} first-run pairing, paired screen permission, input permission, settings retry, targets and keyboard`);
       } catch (error) { failures++; console.error(`FAIL Host ${language}/${colorScheme}: ${error.stack}`); }
       finally { await page.close(); }
     }
@@ -102,9 +212,10 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
         })) settle(command, value);
       });
       await page.getByRole('heading', { name: t.host.idleConnectedTitle }).waitFor();
+      // A paired or connected viewer can still add another device; that is a secondary action now.
       const connectedStatus = page.getByRole('status').filter({ hasText: t.host.statusViewerConnected });
       assert.equal(await connectedStatus.count(), 1);
-      assert.equal(await createCode.count(), 0);
+      assert.equal(await createCode.count(), 1);
       const manage = page.getByRole('button', { name: t.host.btnManageDevices, exact: true });
       await manage.click();
       const manageDialog = page.getByRole('dialog', { name: t.host.btnManageDevices, exact: true });
@@ -125,7 +236,7 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
         requestAnimationFrame(() => requestAnimationFrame(resolve));
       }));
       assert.equal(await connectedStatus.count(), 1);
-      assert.equal(await createCode.count(), 0);
+      assert.equal(await createCode.count(), 1);
       await page.keyboard.press('Control+r');
       await page.waitForFunction(() => pendingCount('list_paired_device_state') >= 1);
       await page.evaluate(() => {
@@ -135,7 +246,7 @@ const { app } = require('../../apps/host-desktop/src-tauri/tauri.conf.json');
       });
       await page.getByRole('heading', { name: t.host.idlePairedTitle }).waitFor();
       assert.equal(await connectedStatus.count(), 0);
-      assert.equal(await createCode.count(), 0);
+      assert.equal(await createCode.count(), 1);
       assert.ok(app.windows[0].minWidth <= 360 && app.windows[0].minHeight <= 360);
       await page.setViewportSize({ width: 360, height: 360 });
       assert.equal(await page.evaluate(() => document.querySelector('header').scrollWidth > innerWidth), false);

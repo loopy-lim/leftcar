@@ -1,6 +1,6 @@
 import { Check, Clock, Copy, KeyRound, QrCode, RefreshCw } from "lucide-react";
 import type { TranslationSchema } from "@leftcar/ui-tokens";
-import { Button, Surface, Text } from "../ui/primitives";
+import { Button, Text } from "../ui/primitives";
 export interface ActivePairingSession {
   offerId: string;
   qrDataUrl: string;
@@ -36,11 +36,9 @@ function PairingIdleCard({
   "expired" | "starting" | "cancelling" | "t" | "onStartPairing"
 >) {
   const Icon = expired ? Clock : QrCode;
+  // The panel around it is already the one outlined surface; content sits directly on it.
   return (
-    <Surface
-      variant="card"
-      className="flex flex-col items-center gap-3 py-6 text-center"
-    >
+    <div className="flex flex-col items-center gap-3 py-4 text-center">
       <Icon size={24} className="text-muted-foreground" />
       {expired && (
         <Text variant="title">{t.host.pairingExpiredTitle}</Text>
@@ -56,7 +54,7 @@ function PairingIdleCard({
             ? t.host.regenerateCode
             : t.host.btnCreatePairing}
       </Button>
-    </Surface>
+    </div>
   );
 }
 function ActivePairingCard({
@@ -74,11 +72,8 @@ function ActivePairingCard({
   session: ActivePairingSession;
 }) {
   return (
-    <Surface
-      variant="card"
-      className="flex flex-col items-center gap-3 text-center"
-    >
-      <div className="rounded-md border border-outline bg-qr p-2">
+    <div className="flex flex-col items-center gap-3 text-center">
+      <div className="rounded-md bg-qr p-2">
         <img
           src={session.qrDataUrl}
           alt={t.host.pairingQrScanHint}
@@ -87,7 +82,7 @@ function ActivePairingCard({
           className="block"
         />
       </div>
-      <div className="flex max-w-full flex-wrap items-center justify-center gap-2 rounded-md border border-outline bg-subtle px-3 py-1">
+      <div className="flex max-w-full flex-wrap items-center justify-center gap-2 rounded-md bg-subtle px-3 py-1">
         <Text variant="caption" tone="muted">
           {t.host.pairingCodeLabel}
         </Text>
@@ -99,7 +94,7 @@ function ActivePairingCard({
           {session.code.replace(/(\d{3})(\d{3})/, "$1 $2")}
         </Text>
         <Button
-          variant="secondary"
+          variant="ghost"
           size="compact"
           onClick={onCopyCode}
           aria-label={t.host.copyCode}
@@ -124,7 +119,7 @@ function ActivePairingCard({
           {t.host.remainingTime} {formatCountdown(remainingMs)}
         </Text>
         <div
-          className="h-1 overflow-hidden rounded-sm bg-subtle"
+          className="h-1 overflow-hidden rounded-sm bg-line"
           aria-hidden="true"
         >
           <div
@@ -154,7 +149,7 @@ function ActivePairingCard({
           {cancelling ? t.host.remoteInputProcessing : t.host.pairingCancel}
         </Button>
       </div>
-    </Surface>
+    </div>
   );
 }
 export default function PairingQrCard(props: PairingQrCardProps) {

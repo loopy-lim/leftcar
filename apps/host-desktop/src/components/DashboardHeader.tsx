@@ -19,8 +19,17 @@ export interface DashboardHeaderProps {
   onTheme: () => void;
   onToggleLanguage: () => void;
   onOpenSettings: () => void;
-  onOpenPairing?: () => void;
+  onOpenPairing: () => void;
 }
+
+/** main.tsx marks the document before the first paint when the window controls sit over this header. */
+function titleBarMerged() {
+  return typeof document !== "undefined" && document.documentElement?.dataset.platform === "macos";
+}
+
+/** Horizontal room for the macOS window controls placed at x=16 (tauri.macos.conf.json). */
+const WINDOW_CONTROLS_INSET = 78;
+
 export function DashboardHeader({
   isStreaming,
   sessionCount,
@@ -42,35 +51,52 @@ export function DashboardHeader({
       ? t.host.statusChecking
       : viewerConnected ? t.host.statusViewerConnected : t.host.statusIdle;
   return (
-    <header className="shrink-0 border-b border-outline bg-surface">
-      <div className="dashboard-rail flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-x-3 gap-y-0.5 min-[650px]:flex-row min-[650px]:items-center">
-          <h1 className="text-title text-ink shrink-0 font-semibold">Leftcar</h1>
-          <div className="flex min-w-0 items-center gap-1.5" role="status">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "h-2 w-2 shrink-0 rounded-full",
-                isStreaming || viewerConnected ? "bg-live" : "bg-strong",
-              )}
-            />
-            <Text variant="caption" tone="muted">
-              {statusText}
-            </Text>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {onOpenPairing && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onOpenPairing}
-              title={`${t.host.btnManageDevices} (${t.host.shortcutPair})`}
-              aria-label={t.host.btnManageDevices}
-            >
-              <QrCode size={16} />
-            </Button>
+    // On macOS this row is the title bar: the window is dragged from its empty
+    // space, so it must stay free of text or controls there.
+    <header
+      data-tauri-drag-region={titleBarMerged() || undefined}
+      className={cn(
+        "shrink-0",
+        titleBarMerged() && "border-b border-line bg-surface",
+      )}
+    >
+      <div
+        data-tauri-drag-region={titleBarMerged() || undefined}
+        className="dashboard-rail flex flex-wrap items-center justify-between gap-x-3 py-0"
+        style={titleBarMerged() ? { paddingLeft: WINDOW_CONTROLS_INSET } : undefined}
+      >
+        <div
+          role="status"
+          className={cn(
+            "flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap",
+            // On macOS this is the window-controls row even when the icon
+            // buttons wrap below in a narrow window.
+            titleBarMerged() ? "min-h-[52px]" : "min-h-11",
           )}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              "h-2 w-2 shrink-0 rounded-full",
+              isStreaming || viewerConnected ? "bg-live" : "bg-strong",
+            )}
+          />
+          <Text variant="caption" tone="muted">
+            {statusText}
+          </Text>
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            onClick={onOpenPairing}
+            title={`${t.host.btnManageDevices} (${t.host.shortcutPair})`}
+            aria-label={t.host.btnManageDevices}
+          >
+            <QrCode size={16} />
+            <Text variant="caption" className="hidden font-semibold min-[650px]:inline">
+              {t.host.btnManageDevices}
+            </Text>
+          </Button>
           <Button
             variant="ghost"
             onClick={onToggleLanguage}

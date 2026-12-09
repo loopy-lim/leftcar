@@ -71,7 +71,7 @@ export default function QualityOverride({
           aria-valuetext={interpolate(t.fixedQualityPercent, {
             percent: activePercent,
           })}
-          className="h-11 min-w-28 flex-1 cursor-pointer accent-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default"
+          className="h-11 w-64 max-w-full cursor-pointer accent-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default"
           onChange={(event) =>
             setDraftPercent(Number(event.currentTarget.value))
           }

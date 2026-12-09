@@ -81,10 +81,23 @@ export function useHostStatus(
   const seenTerminations = useRef(new Set<string>());
   const hasStatusSnapshot = useRef(false);
   const refreshRevision = useRef(0);
+  const inputPermissionRead = useRef<Promise<boolean | null> | null>(null);
   const mounted = useRef(false);
+
+  const refreshInputPermission = useCallback(() => {
+    const pending: Promise<boolean | null> = invoke<boolean>("get_input_permission").then((granted) => {
+      const latest = inputPermissionRead.current;
+      if (latest !== pending) return latest;
+      if (mounted.current) setInputPermission(granted);
+      return granted;
+    });
+    inputPermissionRead.current = pending;
+    return pending;
+  }, []);
 
   const refresh = useCallback(async () => {
     const revision = ++refreshRevision.current;
+    void refreshInputPermission().catch(() => undefined);
     void invoke<PairedDeviceState>("list_paired_device_state")
       .then(({ devices }) => {
         if (mounted.current && revision === refreshRevision.current)
@@ -94,7 +107,6 @@ export function useHostStatus(
     try {
       const [
         status,
-        permission,
         screenGranted,
         hostPlatform,
         actualControlPort,
@@ -102,7 +114,6 @@ export function useHostStatus(
         requests,
       ] = await Promise.all([
         invoke<StatusView>("get_status"),
-        invoke<boolean>("get_input_permission"),
         invoke<boolean>("get_screen_permission"),
         invoke<HostSnapshotView["platform"]>("get_host_platform"),
         invoke<number>("get_control_port"),
@@ -168,7 +179,6 @@ export function useHostStatus(
         } satisfies HostSnapshotView),
       );
       setError(null);
-      setInputPermission(permission);
       setScreenPermission(screenGranted);
       setPlatform(hostPlatform);
       setControlPort(actualControlPort);
@@ -178,7 +188,7 @@ export function useHostStatus(
       if (mounted.current && revision === refreshRevision.current)
         setError(hostErrorView(cause, t));
     }
-  }, [language, t]);
+  }, [language, refreshInputPermission, t]);
 
   useEffect(() => {
     mounted.current = true;
@@ -192,6 +202,7 @@ export function useHostStatus(
     return () => {
       mounted.current = false;
       refreshRevision.current += 1;
+      inputPermissionRead.current = null;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       window.removeEventListener("focus", refreshWhenVisible);
@@ -219,5 +230,6 @@ export function useHostStatus(
     lanIp,
     lastUpdated,
     refresh,
+    refreshInputPermission,
   };
 }

@@ -35,7 +35,7 @@ export default function PendingApprovalSection({
           {t.host.pairApprovalCardHint}
         </p>
       </div>
-      <ul className="divide-y divide-outline">
+      <ul className="divide-y divide-line">
         {requests.map((request) => (
           <li
             key={request.offer_id}

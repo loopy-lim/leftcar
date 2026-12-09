@@ -1,17 +1,21 @@
+import { useState } from "react";
 import { Square } from "lucide-react";
 import { interpolate, type TranslationSchema } from "@leftcar/ui-tokens";
 import type { SessionRow } from "../sessionTypes";
 import QualityOverride from "../QualityOverride";
 import SessionInspector from "../SessionInspector";
 import { Badge, Button, Notice, Text } from "../ui/primitives";
+import { PermissionSetupNotice } from "./PermissionSetupNotice";
 export interface SessionCardProps {
   session: SessionRow;
   inputPermission: boolean;
+  canSetUpInputPermission: boolean;
   inputBusy: boolean;
   showInspector: boolean;
   inputRequested?: boolean;
   t: TranslationSchema;
   onToggleInput: (session: SessionRow) => Promise<void>;
+  checkInputPermission: () => Promise<boolean | null>;
   onSetQuality: (session: SessionRow, quality: number | null) => Promise<void>;
   qualityBusy: boolean;
   stopping?: boolean;
@@ -69,23 +73,20 @@ function SessionIdentity({
 
 function SessionActions({
   session,
-  inputPermission,
   inputBusy,
   inputRequested,
   t,
-  onToggleInput,
   onForceStop,
   busy,
-}: Pick<
-  SessionCardProps,
-  | "session"
-  | "inputPermission"
-  | "inputBusy"
-  | "inputRequested"
-  | "t"
-  | "onToggleInput"
-  | "onForceStop"
-> & { busy: boolean }) {
+  inputBlocked,
+  inputSetupOpen,
+  onInputAction,
+}: Pick<SessionCardProps, "session" | "inputBusy" | "inputRequested" | "t" | "onForceStop"> & {
+  busy: boolean;
+  inputBlocked: boolean;
+  inputSetupOpen?: boolean;
+  onInputAction: () => void;
+}) {
   const inputLabel = inputBusy
     ? t.host.remoteInputProcessing
     : session.inputEnabled
@@ -97,7 +98,7 @@ function SessionActions({
         <Badge
           variant="outline"
           accessibilityRole="status"
-          className="border-warning bg-warning-subtle px-2.5 py-1 text-caption font-semibold text-foreground"
+          className="rounded-md border-warning bg-warning-subtle px-2.5 py-1 text-caption font-semibold text-foreground"
         >
           {t.host.remoteInputRequestedBadge}
         </Badge>
@@ -106,16 +107,13 @@ function SessionActions({
         variant={inputRequested && !session.inputEnabled ? "primary" : "secondary"}
         size="compact"
         busy={inputBusy}
-        disabled={
-          (!inputPermission && !session.inputEnabled) ||
-          session.state !== "running" ||
-          busy
-        }
-        onClick={() => void onToggleInput(session)}
+        disabled={inputBlocked || session.state !== "running" || busy}
+        onClick={onInputAction}
+        aria-expanded={inputSetupOpen}
         title={
           session.inputEnabled
             ? t.host.remoteInputAllowed
-            : t.host.remoteInputApprovalHint
+            : inputSetupOpen !== undefined ? t.host.setUpAccessibility : t.host.remoteInputApprovalHint
         }
       >
         {inputLabel}
@@ -130,6 +128,9 @@ function SessionActions({
         <Square size={16} fill="currentColor" />
         {t.host.stopShare}
       </Button>
+      {inputRequested && inputBlocked && (
+        <Text variant="caption" tone="muted" className="basis-full">{t.host.remoteInputUnavailable}</Text>
+      )}
     </div>
   );
 }
@@ -169,11 +170,13 @@ function SessionActionError({
 export function SessionCard({
   session,
   inputPermission,
+  canSetUpInputPermission,
   inputBusy,
   showInspector,
   inputRequested = false,
   t,
   onToggleInput,
+  checkInputPermission,
   onSetQuality,
   qualityBusy,
   stopping = false,
@@ -181,33 +184,44 @@ export function SessionCard({
   onRetry,
   onForceStop,
 }: SessionCardProps) {
+  const [inputSetupOpen, setInputSetupOpen] = useState(false);
   const busy = inputBusy || qualityBusy || stopping;
+  const inputNeedsPermission = !inputPermission && !session.inputEnabled;
+  const inputNeedsSetup = inputNeedsPermission && canSetUpInputPermission;
   const qualitySupported = session.qualityHint != null;
   const qualityPercent = Math.round(
     (session.qualityOverride ?? session.qualityHint ?? 0.5) * 100,
   );
   return (
     <article
-      className="space-y-3 border-t border-outline py-4 first:border-0"
+      className="space-y-3 border-t border-line py-4 first:border-0"
       aria-label={session.sourceName}
     >
       <div className="grid grid-cols-1 items-start gap-3 min-[760px]:grid-cols-[minmax(0,1fr)_auto]">
         <SessionIdentity session={session} t={t} />
         <SessionActions
           session={session}
-          inputPermission={inputPermission}
           inputBusy={inputBusy}
           inputRequested={inputRequested}
           t={t}
-          onToggleInput={onToggleInput}
+          inputBlocked={inputNeedsPermission && !canSetUpInputPermission}
+          inputSetupOpen={inputNeedsSetup ? inputSetupOpen : undefined}
+          onInputAction={() => {
+            if (inputNeedsSetup) {
+              void checkInputPermission().catch(() => undefined);
+              setInputSetupOpen((open) => !open);
+            } else {
+              setInputSetupOpen(false);
+              void onToggleInput(session);
+            }
+          }}
           onForceStop={onForceStop}
           busy={busy}
         />
       </div>
-      {!inputPermission && !session.inputEnabled && (
-        <Text variant="caption" tone="muted" className="block">
-          {t.host.inputDisabledPermHint}
-        </Text>
+      {inputNeedsSetup && inputSetupOpen && (
+        // The stream's own input button stays the primary action of this row.
+        <PermissionSetupNotice kind="input" t={t} actionVariant="secondary" checkPermission={checkInputPermission} />
       )}
       {session.state !== "running" && <Notice>{t.host.statusChecking}</Notice>}
       <SessionActionError
@@ -216,20 +230,18 @@ export function SessionCard({
         busy={busy}
         t={t}
       />
-      {qualitySupported && (
-        <div className="border-t border-outline pt-3">
-          <QualityOverride
-            session={session}
-            qualitySupported={qualitySupported}
-            qualityPercent={qualityPercent}
-            qualityBusy={qualityBusy}
-            blocked={busy}
-            onSetQuality={onSetQuality}
-          />
-        </div>
-      )}
       {showInspector && (
-        <div className="border-t border-outline pt-4">
+        <div className="space-y-4 border-t border-line pt-4">
+          {qualitySupported && (
+            <QualityOverride
+              session={session}
+              qualitySupported={qualitySupported}
+              qualityPercent={qualityPercent}
+              qualityBusy={qualityBusy}
+              blocked={busy}
+              onSetQuality={onSetQuality}
+            />
+          )}
           <SessionInspector
             session={session}
             transportLabel={sessionTransportLabel(session, t)}

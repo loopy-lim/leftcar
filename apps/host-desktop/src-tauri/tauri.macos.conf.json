@@ -1,6 +1,9 @@
 {
   "bundle": {
-    "targets": ["app", "dmg"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "macOS": {
       "infoPlist": "Info.plist",
       "signingIdentity": "3D28D0786675B5D4AF9747098D7042816506BE50"
@@ -8,5 +11,24 @@
     "resources": {
       "../../../native/macos-capture-shim/libleftcar_capture.dylib": "libleftcar_capture.dylib"
     }
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Leftcar Host",
+        "width": 780,
+        "height": 540,
+        "minWidth": 360,
+        "minHeight": 360,
+        "resizable": true,
+        "visible": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 16,
+          "y": 20
+        }
+      }
+    ]
   }
 }

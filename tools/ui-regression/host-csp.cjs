@@ -26,6 +26,14 @@ const assert = require('node:assert/strict');
     assert(violations.includes('connect-src'));
     await page.keyboard.press('Escape');
     await page.evaluate(() => window.settle('list_paired_device_state', { revision: 0, devices: [] }));
+    await page.evaluate(() => {
+      // Pairing waits for a first status answer, so give the dashboard one.
+      for (const [command, value] of Object.entries({
+        get_status: { sessions: [] }, get_input_permission: true, get_screen_permission: true,
+        get_host_platform: 'macos', get_control_port: 7777, get_lan_ip: '192.168.0.42', list_input_requests: [],
+      })) while (pendingCount(command)) settle(command, value);
+    });
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(button => /Generate Pairing Code/.test(button.title) && !button.disabled));
     await page.getByRole('button', { name: /Generate Pairing Code/ }).click();
     const pairing = page.getByRole('dialog', { name: 'Generate Pairing Code', exact: true });
     await pairing.waitFor();

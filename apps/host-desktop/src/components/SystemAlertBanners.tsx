@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { AlertTriangle, Square, X } from "lucide-react";
+import { AlertTriangle, MonitorUp, Square, X } from "lucide-react";
 import {
   interpolate,
   type SupportedLanguage,
@@ -9,18 +9,47 @@ import {
 import type { HostSnapshotView } from "../hostState";
 import type { TerminationNotice } from "../streamTermination";
 import type { HostErrorView } from "../hooks/useHostStatus";
+import { actionLabelVariants } from "@leftcar/ui-tokens";
 import { Button, Notice, Text } from "../ui/primitives";
+
+type SettingsPane = "screencapture" | "accessibility" | "remote_desktop";
+
+/** Opens a System Settings pane and reports a failure next to the control that asked. */
+export function useSettingsPane(t: TranslationSchema) {
+  const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState<SettingsPane | null>(null);
+  const lastPane = useRef<SettingsPane>("screencapture");
+  const open = useCallback(async (pane: SettingsPane) => {
+    lastPane.current = pane;
+    setOpening(pane);
+    setError(null);
+    try {
+      await invoke("open_system_settings", { pane });
+    } catch (cause) {
+      setError(
+        `${t.host.connectionCheckError} ${String(cause instanceof Error ? cause.message : cause)}`,
+      );
+    } finally {
+      setOpening(null);
+    }
+  }, [t]);
+  const retry = () => void open(lastPane.current);
+  return { error, opening, open, retry };
+}
 
 export function TerminationBanner({
   notice,
   language,
   t,
   onDismiss,
+  children,
 }: {
   notice: TerminationNotice;
   language: SupportedLanguage;
   t: TranslationSchema;
   onDismiss: () => void;
+  /** Recovery for the cause of the ending, kept beside the explanation. */
+  children?: ReactNode;
 }) {
   return (
     <Notice
@@ -35,27 +64,31 @@ export function TerminationBanner({
           <Square size={14} fill="currentColor" />
         )}
       </span>
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <Text className="font-semibold">{notice.title}</Text>
-          <time
-            className="text-caption text-muted-foreground tabular-nums"
-            dateTime={notice.observedAt.toISOString()}
-          >
-            {notice.observedAt.toLocaleTimeString(
-              language === "ko" ? "ko-KR" : "en-US",
-            )}
-          </time>
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <Text className="font-semibold">{notice.title}</Text>
+            <time
+              className="text-caption text-muted-foreground tabular-nums"
+              dateTime={notice.observedAt.toISOString()}
+            >
+              {notice.observedAt.toLocaleTimeString(
+                language === "ko" ? "ko-KR" : "en-US",
+              )}
+            </time>
+          </div>
+          <Text variant="caption" tone="muted" className="block break-words">
+            {notice.sourceName} ·{" "}
+            {interpolate(t.host.connectedDevice, { addr: notice.viewerAddr })}
+          </Text>
+          <p className="text-caption text-muted-foreground">{notice.detail}</p>
         </div>
-        <Text variant="caption" tone="muted" className="block break-words">
-          {notice.sourceName} ·{" "}
-          {interpolate(t.host.connectedDevice, { addr: notice.viewerAddr })}
-        </Text>
-        <p className="text-caption text-muted-foreground">{notice.detail}</p>
+        {children}
       </div>
       <Button
         variant="ghost"
         size="icon"
+        className="-mt-2 -mr-2"
         onClick={onDismiss}
         aria-label={t.common.close}
       >
@@ -69,23 +102,17 @@ export interface SystemAlertBannersProps {
   ready: boolean;
   error: HostErrorView | null;
   inputActionError: string | null;
-  inputPermission: boolean;
-  screenPermission: boolean;
   platform: HostSnapshotView["platform"];
-  inputBusy: number | "permission" | null;
   t: TranslationSchema;
-  onRequestPermission: () => void;
-  onOpenAccessibility: () => void;
   onRefresh: () => void;
 }
 
 interface SettingsLauncher {
-  openingPane: string | null;
-  onOpenPane: (pane: string) => void;
+  openingPane: SettingsPane | null;
+  onOpenPane: (pane: SettingsPane) => void;
 }
 function HostStatusError({
   error,
-  ready,
   platform,
   t,
   onRefresh,
@@ -93,11 +120,13 @@ function HostStatusError({
   onOpenPane,
 }: Pick<
   SystemAlertBannersProps,
-  "error" | "ready" | "platform" | "t" | "onRefresh"
+  "error" | "platform" | "t" | "onRefresh"
 > &
   SettingsLauncher) {
   if (!error) return null;
-  const canOpenSettings = ready && platform === "macos";
+  // A status query that fails on a permission is exactly when the shortcut is
+  // needed, so it must not depend on a successful status.
+  const canOpenSettings = platform === "macos";
   return (
     <Notice
       tone="error"
@@ -133,119 +162,16 @@ function HostStatusError({
     </Notice>
   );
 }
-function ScreenPermissionNotice({
-  ready,
-  platform,
-  screenPermission,
-  error,
-  t,
-  openingPane,
-  onOpenPane,
-}: Pick<
-  SystemAlertBannersProps,
-  "ready" | "platform" | "screenPermission" | "error" | "t"
-> &
-  SettingsLauncher) {
-  if (
-    !ready ||
-    platform !== "macos" ||
-    screenPermission ||
-    error?.kind === "screen-permission"
-  )
-    return null;
-  return (
-    <Notice className="flex flex-wrap items-center gap-3">
-      <div className="min-w-0 flex-[1_1_16rem]">
-        <Text className="block font-semibold">{t.host.setupScreenStep}</Text>
-        <p className="text-caption text-muted-foreground mt-1">
-          {t.host.screenPermBannerDesc}
-        </p>
-      </div>
-      <Button
-        className="max-w-full"
-        busy={openingPane === "screencapture"}
-        onClick={() => onOpenPane("screencapture")}
-      >
-        {t.host.openScreenCaptureSettings}
-      </Button>
-    </Notice>
-  );
-}
-function InputPermissionNotice({
-  ready,
-  platform,
-  inputPermission,
-  inputBusy,
-  t,
-  onRequestPermission,
-  onOpenAccessibility,
-}: Pick<
-  SystemAlertBannersProps,
-  | "ready"
-  | "platform"
-  | "inputPermission"
-  | "inputBusy"
-  | "t"
-  | "onRequestPermission"
-  | "onOpenAccessibility"
->) {
-  if (!ready || platform !== "macos" || inputPermission) return null;
-  const busy = inputBusy === "permission";
-  return (
-    <Notice className="flex flex-wrap items-center gap-3">
-      <div className="min-w-0 flex-[1_1_16rem]">
-        <Text className="block font-semibold">
-          {t.host.inputPermBannerTitle}
-        </Text>
-        <p className="text-caption text-muted-foreground mt-1">
-          {t.host.inputPermBannerDesc}
-        </p>
-        <p className="text-caption text-muted-foreground mt-1">
-          {t.host.inputOptionalHint}
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" busy={busy} onClick={onRequestPermission}>
-          {busy ? t.host.checkingPerm : t.host.btnGrantPerm}
-        </Button>
-        <Button variant="ghost" onClick={onOpenAccessibility}>
-          {t.host.btnOpenSettings}
-        </Button>
-      </div>
-    </Notice>
-  );
-}
 export function SystemAlertBanners(props: SystemAlertBannersProps) {
-  const [settingsError, setSettingsError] = useState<string | null>(null);
-  const [openingPane, setOpeningPane] = useState<string | null>(null);
-  const lastPane = useRef("screencapture");
-  const openPane = async (pane: string) => {
-    lastPane.current = pane;
-    setOpeningPane(pane);
-    setSettingsError(null);
-    try {
-      await invoke("open_system_settings", { pane });
-    } catch (cause) {
-      setSettingsError(
-        `${props.t.host.connectionCheckError} ${String(cause instanceof Error ? cause.message : cause)}`,
-      );
-    } finally {
-      setOpeningPane(null);
-    }
-  };
+  const settings = useSettingsPane(props.t);
   if (!props.ready && !props.error)
     return <Notice>{props.t.host.checkingHost}</Notice>;
   return (
     <>
       <HostStatusError
         {...props}
-        openingPane={openingPane}
-        onOpenPane={(pane) => void openPane(pane)}
-      />
-      <ScreenPermissionNotice
-        {...props}
-        openingPane={openingPane}
-        onOpenPane={(pane) => void openPane(pane)}
+        openingPane={settings.opening}
+        onOpenPane={(pane) => void settings.open(pane)}
       />
       {props.inputActionError && (
         <Notice
@@ -258,22 +184,21 @@ export function SystemAlertBanners(props: SystemAlertBannersProps) {
           </Button>
         </Notice>
       )}
-      {settingsError && (
+      {settings.error && (
         <Notice
           tone="error"
           className="flex flex-wrap items-center justify-between gap-3"
         >
-          <Text>{settingsError}</Text>
+          <Text>{settings.error}</Text>
           <Button
             variant="secondary"
-            busy={openingPane !== null}
-            onClick={() => void openPane(lastPane.current)}
+            busy={settings.opening !== null}
+            onClick={settings.retry}
           >
             {props.t.common.retry}
           </Button>
         </Notice>
       )}
-      <InputPermissionNotice {...props} />
     </>
   );
 }

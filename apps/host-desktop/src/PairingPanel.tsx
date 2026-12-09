@@ -74,6 +74,7 @@ function PairedDevicesSection({
           <Button
             variant="ghost"
             size="compact"
+            className="-mr-2.5"
             disabled={
               disabled || revoking !== null || approvingScreens !== null
             }
@@ -85,7 +86,7 @@ function PairedDevicesSection({
       </div>
       {devices.length > 0 ? (
         <Surface variant="card" className="p-0">
-          <ul className="divide-y divide-outline">
+          <ul className="divide-y divide-line">
             {devices.map((device) => (
               <PairedDeviceRow
                 key={device.source_grants.credentialId}

@@ -8,12 +8,19 @@
 @utility dashboard-rail {
   width: min(100%, 64rem);
   margin-inline: auto;
-  padding-inline: clamp(1rem, 3vw, 1.5rem);
+  padding-inline: var(--rail-pad);
 }
 
 @layer base {
   :root {
     color-scheme: light;
+    /* 16px up to 800px wide, 24px beyond: whole pixels at the default 780px window. */
+    --rail-pad: 1rem;
+  }
+  @media (min-width: 50rem) {
+    :root {
+      --rail-pad: 1.5rem;
+    }
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {

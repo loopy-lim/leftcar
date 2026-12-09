@@ -6,7 +6,7 @@ import type { useSessionActions } from "../hooks/useSessionActions";
 import { DesktopModes } from "./DesktopModes";
 import { IdleStudioView, type IdleStudioViewProps } from "./IdleStudioView";
 import { StreamsListView } from "./StreamsListView";
-import { TerminationBanner } from "./SystemAlertBanners";
+import { PermissionSetupNotice } from "./PermissionSetupNotice";
 
 type DashboardWorkspaceProps = {
   status: ReturnType<typeof useHostStatus>;
@@ -14,6 +14,8 @@ type DashboardWorkspaceProps = {
   deviceState: IdleStudioViewProps["deviceState"];
   language: SupportedLanguage;
   t: TranslationSchema;
+  /** Pairing requests waiting for a decision on this screen. */
+  pendingApprovals: number;
   onOpenPairing: () => void;
 };
 
@@ -31,48 +33,76 @@ function useDesktopViewer() {
   return available;
 }
 
-export function DashboardWorkspace({ status, actions, deviceState, language, t, onOpenPairing }: DashboardWorkspaceProps) {
-  const viewerAvailable = useDesktopViewer();
-  const [showInspector, setShowInspector] = useState(false);
-  const isStreaming = status.sessions.length > 0;
+type IdleWorkspaceProps = Pick<
+  DashboardWorkspaceProps,
+  "status" | "deviceState" | "language" | "t" | "onOpenPairing"
+> & { viewerAvailable: boolean; decideFirst: boolean };
+
+function IdleWorkspace({ status, deviceState, language, t, onOpenPairing, viewerAvailable, decideFirst }: IdleWorkspaceProps) {
+  // Screen recording is asked for once a paired viewer can open a screen, not
+  // while the computer is still being paired or the device list is still unknown.
+  const screenPermissionRequired =
+    status.ready && status.platform === "macos" && !status.screenPermission &&
+    (deviceState === "paired" || deviceState === "connected");
   return (
     <>
-      {viewerAvailable && (
-        <DesktopModes language={language} t={t} onShare={isStreaming ? undefined : onOpenPairing} />
+      {screenPermissionRequired && !decideFirst && (
+        <PermissionSetupNotice kind="screen" t={t} />
       )}
-      {isStreaming ? (
-        <StreamsListView
-          sessions={status.sessions}
-          inputPermission={status.inputPermission}
-          inputBusy={actions.inputBusy}
-          showInspector={showInspector}
-          inputRequestSessions={status.inputRequests.map((request) => request.session)}
+      {viewerAvailable ? (
+        <DesktopModes
+          language={language}
           t={t}
-          onToggleInspector={() => setShowInspector((prev) => !prev)}
-          onToggleInput={actions.toggleSessionInput}
-          onSetQuality={actions.setSessionQuality}
-          qualityBusy={actions.qualityBusy}
-          actionsBusy={actions.actionsBusy}
-          actionErrors={actions.actionErrors}
-          onRetryAction={actions.retrySessionAction}
-          onForceStop={actions.setPendingStopSession}
+          onShare={onOpenPairing}
+          shareDisabled={!status.ready || decideFirst}
         />
-      ) : !viewerAvailable && (
+      ) : (
         <IdleStudioView
-          screenReady={status.ready && (status.platform !== "macos" || status.screenPermission)}
           deviceState={deviceState}
           t={t}
           onOpenPairing={onOpenPairing}
-        />
-      )}
-      {status.terminationNotice && (
-        <TerminationBanner
-          notice={status.terminationNotice}
-          language={language}
-          t={t}
-          onDismiss={status.dismissTerminationNotice}
+          ready={status.ready}
+          paused={decideFirst}
         />
       )}
     </>
+  );
+}
+
+export function DashboardWorkspace({ status, actions, deviceState, language, t, pendingApprovals, onOpenPairing }: DashboardWorkspaceProps) {
+  const viewerAvailable = useDesktopViewer();
+  const [showInspector, setShowInspector] = useState(false);
+  const isStreaming = status.sessions.length > 0;
+  const decideFirst = pendingApprovals > 0 || status.error !== null;
+  return isStreaming ? (
+    <StreamsListView
+      sessions={status.sessions}
+      inputPermission={status.inputPermission}
+      canSetUpInputPermission={status.ready && status.platform === "macos"}
+      inputBusy={actions.inputBusy}
+      showInspector={showInspector}
+      inputRequestSessions={status.inputRequests.map((request) => request.session)}
+      t={t}
+      toolbar={viewerAvailable ? <DesktopModes language={language} t={t} /> : undefined}
+      onToggleInspector={() => setShowInspector((prev) => !prev)}
+      onToggleInput={actions.toggleSessionInput}
+      checkInputPermission={status.refreshInputPermission}
+      onSetQuality={actions.setSessionQuality}
+      qualityBusy={actions.qualityBusy}
+      actionsBusy={actions.actionsBusy}
+      actionErrors={actions.actionErrors}
+      onRetryAction={actions.retrySessionAction}
+      onForceStop={actions.setPendingStopSession}
+    />
+  ) : (
+    <IdleWorkspace
+      status={status}
+      deviceState={deviceState}
+      language={language}
+      t={t}
+      onOpenPairing={onOpenPairing}
+      viewerAvailable={viewerAvailable}
+      decideFirst={decideFirst}
+    />
   );
 }

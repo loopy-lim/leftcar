@@ -150,7 +150,7 @@ function ExperimentsExpandedPanel({
               </Button>
             </div>
           )}
-          <Surface variant="card" className="divide-y divide-outline p-0">
+          <Surface variant="card" className="divide-y divide-line p-0">
             {numericRows.map(({ key, ...spec }) => (
               <ExperimentNumberRow
                 key={`${key}:${experiments[key] ?? "default"}`}

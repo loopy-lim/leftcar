@@ -18,6 +18,8 @@ export interface TerminationNotice {
   title: string;
   detail: string;
   tone: TerminationTone;
+  /** The one system setting that would have prevented this ending. */
+  recovery?: "screen-permission";
   observedAt: Date;
 }
 
@@ -45,6 +47,7 @@ export function createTerminationNotice(
     ? "Screen sharing ended at the request of the connected device or computer."
     : "연결된 기기 또는 컴퓨터의 요청으로 화면 공유를 마쳤습니다.";
   let tone: TerminationTone = "neutral";
+  let recovery: TerminationNotice["recovery"];
 
   if (normalized === "viewer closed stream") {
     title = isEn
@@ -84,6 +87,7 @@ export function createTerminationNotice(
       ? "Screen Recording permission is turned off on this computer. Allow Leftcar Host in System Settings."
       : "컴퓨터의 화면 녹화 권한이 꺼져 있습니다. 시스템 설정에서 Leftcar Host를 허용해 주세요.";
     tone = "danger";
+    recovery = "screen-permission";
   } else if (session.state === "error") {
     title = isEn
       ? "Screen sharing stopped due to an error"
@@ -124,6 +128,7 @@ export function createTerminationNotice(
     title,
     detail,
     tone,
+    ...(recovery ? { recovery } : {}),
     observedAt,
   };
 }

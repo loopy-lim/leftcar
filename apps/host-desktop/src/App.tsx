@@ -20,8 +20,14 @@ import { useSessionActions } from "./hooks/useSessionActions";
 import { DashboardHeader, type ThemeMode } from "./components/DashboardHeader";
 import { DashboardFooter } from "./components/DashboardFooter";
 import { DashboardWorkspace } from "./components/DashboardWorkspace";
-import { SystemAlertBanners } from "./components/SystemAlertBanners";
-import { DashboardModals } from "./modals/DashboardModals";
+import {
+  SystemAlertBanners,
+  TerminationBanner,
+  useSettingsPane,
+} from "./components/SystemAlertBanners";
+import { DashboardModals, type PairingMode } from "./modals/DashboardModals";
+import { Button, Text } from "./ui/primitives";
+import { MonitorUp } from "lucide-react";
 
 function readSavedThemeMode(): ThemeMode {
   if (typeof localStorage === "undefined") return "system";
@@ -289,22 +295,20 @@ function Dashboard() {
   const t = getTranslation(language);
 
   const status = useHostStatus(t, language);
-  const { sessions, devices, error, ready, inputPermission, screenPermission, platform, controlPort, lanIp, refresh } = status;
+  const settingsPane = useSettingsPane(t);
+  const { sessions, devices, error, ready, platform, controlPort, lanIp, refresh } = status;
   const actions = useSessionActions(t, refresh);
   const {
     inputActionError,
     stopError,
     setInputActionError,
-    inputBusy,
     actionsBusy,
     pendingStopSession,
     setPendingStopSession,
-    openAccessibilitySettings,
-    requestInputPermission,
     forceStopSession,
   } = actions;
 
-  const [pairingMode, setPairingMode] = useState<"create" | "manage" | null>(null);
+  const [pairingMode, setPairingMode] = useState<PairingMode | null>(null);
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
@@ -363,9 +367,12 @@ function Dashboard() {
     retryWan,
   } = useWanAccess();
 
-  const togglePairingModal = useCallback(() => {
+  const openPairing = useCallback((mode: PairingMode) => {
     setShowHelpModal(false);
     setShowSettingsModal(false);
+    setPairingMode(mode);
+  }, []);
+  const togglePairingModal = useCallback(() => {
     setPairingMode((mode) => mode ? null : isStreaming || deviceState !== "unpaired" ? "manage" : "create");
   }, [deviceState, isStreaming]);
   const toggleHelpModal = useCallback(() => {
@@ -417,9 +424,7 @@ function Dashboard() {
         onTheme={toggleTheme}
         onToggleLanguage={toggleLanguage}
         onOpenSettings={() => setShowSettingsModal(true)}
-        onOpenPairing={isStreaming || deviceState !== "unpaired"
-          ? () => setPairingMode("manage")
-          : undefined}
+        onOpenPairing={() => openPairing("manage")}
       />
 
       <main className="dashboard-rail flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden py-3 min-[540px]:py-4">
@@ -431,13 +436,8 @@ function Dashboard() {
           }}
           error={error}
           inputActionError={inputActionError}
-          inputPermission={inputPermission}
-          screenPermission={screenPermission}
           platform={platform}
-          inputBusy={inputBusy}
           t={t}
-          onRequestPermission={requestInputPermission}
-          onOpenAccessibility={openAccessibilitySettings}
         />
 
         {!pairingMode && pendingPairings.length > 0 && (
@@ -460,9 +460,36 @@ function Dashboard() {
           deviceState={deviceState}
           language={language}
           t={t}
-          onOpenPairing={() => setPairingMode("create")}
+          pendingApprovals={pendingPairings.length}
+          onOpenPairing={() => openPairing("create")}
         />
       </main>
+
+      {status.terminationNotice && (
+        <div className="dashboard-rail shrink-0 pb-3">
+          <TerminationBanner
+            notice={status.terminationNotice}
+            language={language}
+            t={t}
+            onDismiss={status.dismissTerminationNotice}
+          >
+            {status.terminationNotice.recovery === "screen-permission" && platform === "macos" && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  busy={settingsPane.opening === "screencapture"}
+                  onClick={() => void settingsPane.open("screencapture")}
+                >
+                  <MonitorUp size={16} aria-hidden="true" />
+                  {t.host.openScreenCaptureSettings}
+                </Button>
+                {settingsPane.error && <Text role="alert">{settingsPane.error}</Text>}
+              </div>
+            )}
+          </TerminationBanner>
+        </div>
+      )}
 
       <DashboardFooter
         controlPort={controlPort}
@@ -485,7 +512,6 @@ function Dashboard() {
             ? actionsBusy[pendingStopSession.session] === "stop"
             : false
         }
-        inputBusy={inputBusy}
         language={language}
         platform={platform}
         t={t}

@@ -1,12 +1,6 @@
 import { Button, Notice, Surface, Text, Toggle } from "../ui/primitives";
-import {
-  AlertTriangle,
-  AppWindow,
-  Monitor,
-  ShieldCheck,
-  Square,
-  Wifi,
-} from "lucide-react";
+import { AlertTriangle, AppWindow, Monitor, ShieldCheck, Square, Wifi } from "lucide-react";
+import { ConfirmDialog } from "./ConfirmDialog";
 import {
   interpolate,
   type SupportedLanguage,
@@ -109,12 +103,12 @@ export function HostSettingsModal(props: HostSettingsModalProps) {
         closeLabel={t.host.settingsModalClose}
         onClose={onClose}
       >
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           <section className="space-y-2" aria-label={t.host.privacySection}>
             <h3 className="text-caption text-muted-foreground font-semibold">
               {t.host.privacySection}
             </h3>
-            <Surface variant="card" className="divide-y divide-outline p-0">
+            <Surface variant="card" className="divide-y divide-line p-0">
               {settingsItems.map((item) => (
                 <div key={item.title} className="flex items-start gap-3 p-4">
                   <div className="min-w-0 flex-1">
@@ -204,7 +198,7 @@ export function TroubleshootingModal({
         onClose={onClose}
       >
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          <Surface variant="card" className="divide-y divide-outline p-0">
+          <Surface variant="card" className="divide-y divide-line p-0">
             {(
               [
                 {
@@ -249,6 +243,8 @@ export function TroubleshootingModal({
   );
 }
 
+export type PairingMode = "create" | "manage";
+
 export function PairingModal({
   onClose,
   language,
@@ -258,9 +254,12 @@ export function PairingModal({
   onClose: () => void;
   language: SupportedLanguage;
   t: TranslationSchema;
-  mode: "create" | "manage";
+  mode: PairingMode;
 }) {
-  const title = mode === "create" ? t.host.pairingModalTitle : t.host.btnManageDevices;
+  const title = {
+    create: t.host.pairingModalTitle,
+    manage: t.host.btnManageDevices,
+  }[mode];
   return (
     <Modal
       ariaLabel={title}
@@ -297,60 +296,36 @@ export function StopStreamModal({
   onConfirm: () => void;
 }) {
   return (
-    <Modal
-      labelledBy="stop-stream-title"
-      onClose={() => {
-        if (!busy) onCancel();
-      }}
-    >
-      <DialogPanel
-        title={t.host.stopModalTitle}
-        titleId="stop-stream-title"
-        closeLabel={t.common.close}
-        onClose={onCancel}
-        busy={busy}
-        size="compact"
-      >
-        <div className="min-h-0 space-y-3 overflow-y-auto p-3">
-          <Surface variant="inset" className="space-y-1">
-            <Text className="block break-words font-semibold">
-              {session.sourceName}
-            </Text>
-            <Text variant="code" tone="muted" className="block break-all">
-              {interpolate(t.host.stopModalConnectedDevice, {
-                addr: session.viewerAddr,
-              })}
-            </Text>
-          </Surface>
-          <p className="text-body text-muted-foreground">{t.host.stopModalSummary}</p>
-          {error && <Notice tone="error">{error}</Notice>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={onCancel}>
-              {t.host.btnKeepStreaming}
-            </Button>
-            <Button variant="danger" busy={busy} onClick={onConfirm}>
-              <Square size={16} fill="currentColor" />
-              {busy
-                ? t.host.stopping
-                : error
-                  ? t.common.retry
-                  : t.host.btnConfirmStop}
-            </Button>
-          </div>
-        </div>
-      </DialogPanel>
-    </Modal>
+    <ConfirmDialog
+      title={t.host.stopModalTitle}
+      titleId="stop-stream-title"
+      closeLabel={t.common.close}
+      subject={session.sourceName}
+      detail={interpolate(t.host.stopModalConnectedDevice, {
+        addr: session.viewerAddr,
+      })}
+      summary={t.host.stopModalSummary}
+      cancelLabel={t.host.btnKeepStreaming}
+      confirmLabel={
+        busy ? t.host.stopping : error ? t.common.retry : t.host.btnConfirmStop
+      }
+      confirmIcon={<Square size={16} fill="currentColor" aria-hidden="true" />}
+      busy={busy}
+      error={error}
+      t={t}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
   );
 }
 
 export interface DashboardModalsProps {
-  pairingMode: "create" | "manage" | null;
+  pairingMode: PairingMode | null;
   showHelpModal: boolean;
   showSettingsModal: boolean;
   pendingStopSession: SessionRow | null;
   stopError: string | null;
   stopBusy: boolean;
-  inputBusy: number | "permission" | null;
   language: SupportedLanguage;
   platform?: HostSnapshotView["platform"];
   t: TranslationSchema;

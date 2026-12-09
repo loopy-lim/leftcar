@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { interpolate, type TranslationSchema } from "@leftcar/ui-tokens";
+import type { ReactNode } from "react";
 import type { SessionRow } from "../sessionTypes";
 import type { SessionActionKind } from "../hooks/useSessionActions";
 import { Button } from "../ui/primitives";
@@ -7,12 +8,16 @@ import { SessionCard } from "./SessionCard";
 export interface StreamsListViewProps {
   sessions: SessionRow[];
   inputPermission: boolean;
-  inputBusy: number | "permission" | null;
+  canSetUpInputPermission: boolean;
+  inputBusy: number | null;
   showInspector: boolean;
   inputRequestSessions?: number[];
+  /** Another way to use this computer, offered beside the list heading. */
+  toolbar?: ReactNode;
   t: TranslationSchema;
   onToggleInspector: () => void;
   onToggleInput: (session: SessionRow) => Promise<void>;
+  checkInputPermission: () => Promise<boolean | null>;
   onSetQuality: (session: SessionRow, quality: number | null) => Promise<void>;
   qualityBusy: number | null;
   actionsBusy?: Record<number, SessionActionKind>;
@@ -23,12 +28,15 @@ export interface StreamsListViewProps {
 export function StreamsListView({
   sessions,
   inputPermission,
+  canSetUpInputPermission,
   inputBusy,
   showInspector,
   inputRequestSessions = [],
+  toolbar,
   t,
   onToggleInspector,
   onToggleInput,
+  checkInputPermission,
   onSetQuality,
   qualityBusy,
   actionsBusy = {},
@@ -37,26 +45,25 @@ export function StreamsListView({
   onForceStop,
 }: StreamsListViewProps) {
   const requestedSessions = new Set(inputRequestSessions);
+  const label = interpolate(t.host.activeSectionTitle, { count: sessions.length });
   return (
-    <section
-      className="space-y-3"
-      aria-label={interpolate(t.host.activeSectionTitle, {
-        count: sessions.length,
-      })}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-title text-ink font-semibold">
-          {interpolate(t.host.activeSectionTitle, { count: sessions.length })}
-        </h2>
-        <Button
-          variant="ghost"
-          size="compact"
-          onClick={onToggleInspector}
-          aria-expanded={showInspector}
-        >
-          {showInspector ? t.host.hideMetrics : t.host.showMetrics}
-          {showInspector ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-        </Button>
+    <section className="space-y-3" aria-label={label}>
+      <div className="flex flex-wrap items-center gap-2">
+        {/* The live count stays in the title bar; repeating it here is noise. */}
+        <h2 className="text-title text-ink font-semibold">{t.host.activeSectionHeading}</h2>
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          {toolbar}
+          <Button
+            variant="ghost"
+            size="compact"
+            className="-mr-2.5"
+            onClick={onToggleInspector}
+            aria-expanded={showInspector}
+          >
+            {showInspector ? t.host.hideMetrics : t.host.showMetrics}
+            {showInspector ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </Button>
+        </div>
       </div>
       <div>
         {sessions.map((session) => (
@@ -64,6 +71,7 @@ export function StreamsListView({
             key={session.session}
             session={session}
             inputPermission={inputPermission}
+            canSetUpInputPermission={canSetUpInputPermission}
             inputBusy={
               actionsBusy[session.session] === "input" ||
               inputBusy === session.session
@@ -72,6 +80,7 @@ export function StreamsListView({
             inputRequested={requestedSessions.has(session.session)}
             t={t}
             onToggleInput={onToggleInput}
+            checkInputPermission={checkInputPermission}
             onSetQuality={onSetQuality}
             qualityBusy={
               actionsBusy[session.session] === "quality" ||

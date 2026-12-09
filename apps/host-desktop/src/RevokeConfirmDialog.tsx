@@ -1,7 +1,5 @@
 import type { TranslationSchema } from "@leftcar/ui-tokens";
-import Modal from "./Modal";
-import { DialogPanel } from "./modals/DialogPanel";
-import { Button, Notice, Text } from "./ui/primitives";
+import { ConfirmDialog } from "./modals/ConfirmDialog";
 export interface RevokeConfirm {
   deviceId: string | null;
   name: string | null;
@@ -24,41 +22,25 @@ export default function RevokeConfirmDialog({
 }: RevokeConfirmDialogProps) {
   const busy = revoking !== null;
   return (
-    <Modal
-      ariaLabel={t.host.revokeConfirmTitle}
-      onClose={() => {
+    <ConfirmDialog
+      title={t.host.revokeConfirmTitle}
+      titleId="revoke-confirm-title"
+      closeLabel={t.common.close}
+      subject={confirm.name ?? undefined}
+      summary={
+        confirm.deviceId
+          ? t.host.revokeConfirmDesc
+          : t.host.revokeConfirmAllDesc
+      }
+      cancelLabel={t.common.cancel}
+      confirmLabel={busy ? t.host.revoking : error ? t.common.retry : t.host.revoke}
+      busy={busy}
+      error={error}
+      t={t}
+      onCancel={() => {
         if (!busy) onCancel();
       }}
-    >
-      <DialogPanel
-        title={t.host.revokeConfirmTitle}
-        closeLabel={t.common.close}
-        onClose={onCancel}
-        busy={busy}
-        size="compact"
-      >
-        <div className="min-h-0 space-y-4 overflow-y-auto p-4">
-          {confirm.name && (
-            <Text className="block break-words font-semibold">
-              {confirm.name}
-            </Text>
-          )}
-          <p className="text-body text-muted-foreground">
-            {confirm.deviceId
-              ? t.host.revokeConfirmDesc
-              : t.host.revokeConfirmAllDesc}
-          </p>
-          {error && <Notice tone="error">{error}</Notice>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={onCancel}>
-              {t.common.cancel}
-            </Button>
-            <Button variant="danger" busy={busy} onClick={onConfirm}>
-              {busy ? t.host.revoking : error ? t.common.retry : t.host.revoke}
-            </Button>
-          </div>
-        </div>
-      </DialogPanel>
-    </Modal>
+      onConfirm={onConfirm}
+    />
   );
 }
