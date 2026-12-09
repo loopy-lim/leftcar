@@ -503,7 +503,7 @@ function HostRow({
   const endpoint = formatHostEndpoint(item.host, item.port);
   const recent = "lastConnected" in item ? item : null;
   return (
-    <View className="flex-row flex-wrap items-center gap-2 border-t border-outline py-2.5">
+    <View className="flex-row flex-wrap items-center gap-2 border-t border-line py-2.5">
       <View className="min-w-32 flex-1 flex-row items-center gap-3">
         <VisualIcon icon={Laptop} />
         <View className="min-w-0 flex-1 gap-0.5">
@@ -591,7 +591,7 @@ function DiscoverySection({ model }: { model: HostModel }) {
 function DiscoveryEmpty({ model }: { model: HostModel }) {
   const { t, discoverySettled, showDiscoveryHint, retryDiscovery } = model;
   return (
-    <View className="gap-2 border-t border-outline py-3">
+    <View className="gap-2 border-t border-line py-3">
       <View className="flex-row items-center gap-2">
         {!discoverySettled && <ActivityIndicator />}
         <Label accessibilityLiveRegion="polite">
@@ -772,12 +772,12 @@ export default function Host() {
             <RecentSection model={model} />
             <DiscoverySection model={model} />
           </View>
-          <View className={cn("min-w-0 gap-3", wide && "w-72 shrink-0 border-l border-outline pl-4")}>
+          <View className={cn("min-w-0 gap-3", wide && "w-72 shrink-0 border-l border-line pl-4")}>
             <ManualSection model={model} />
             <ConnectionHelp model={model} />
             <Action icon={Globe} variant="ghost" size="compact" className="self-start" onPress={() => router.push("/account")} label={t.viewer.remoteHelpTitle} />
             {model.hasStoredToken && (
-              <Surface className="gap-1 border-t border-outline pt-3">
+              <Surface className="gap-1 border-t border-line pt-3">
                 <Label variant="caption" tone="muted">{t.viewer.rememberTitle}</Label>
                 {currentHost && <Label variant="code" tone="muted" selectable>{currentHost}</Label>}
                 <Action

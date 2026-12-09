@@ -97,9 +97,10 @@ function Sheet({
           onPress={onClose}
         />
         <Surface
-          variant="card"
+          // A sheet is separated from the page by the scrim; an outline adds nothing.
+          variant="plain"
           className={cn(
-            "relative z-10 mx-auto min-h-0 max-h-[88%] w-full max-w-2xl overflow-hidden bg-canvas",
+            "relative z-10 mx-auto min-h-0 max-h-[88%] w-full max-w-2xl gap-2 overflow-hidden bg-canvas",
             wide ? "rounded-xl" : "rounded-t-xl rounded-b-none",
           )}
           accessibilityViewIsModal
@@ -1116,7 +1117,7 @@ export default function Catalog() {
         <View className="flex-row flex-wrap items-center justify-between gap-1">
           <View accessibilityRole="tablist" className="max-w-full flex-row flex-wrap items-center self-start rounded-lg bg-subtle p-1">
             {([['screens', Monitor, t.viewer.screensTab], ['workspaces', UsersRound, t.viewer.workspacesTab]] as const).map(([key, icon, label]) => (
-              <Action key={key} icon={icon} label={label} size="compact" variant={tab === key ? "secondary" : "ghost"} className={tab === key ? "bg-surface" : undefined} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} onPress={() => setTab(key)} />
+              <Action key={key} icon={icon} label={label} size="compact" variant={tab === key ? "secondary" : "ghost"} className={tab === key ? "border-transparent bg-surface" : undefined} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} onPress={() => setTab(key)} />
             ))}
           </View>
           {tab === "screens" && !hasStreams && <Action icon={RefreshCw} variant="ghost" size="icon" label={t.common.refresh} disabled={!model.host || model.refreshing || model.loading} onPress={model.handleRefresh} />}

@@ -9,7 +9,7 @@ import { RecentHostQuickConnect } from "./RecentHostQuickConnect";
 
 function ComputerRow({ name, status, children }: { name: string; status?: string; children: ReactNode }) {
   return (
-    <View className="min-h-16 flex-row flex-wrap items-center gap-x-3 gap-y-1 border-b border-outline py-2">
+    <View className="min-h-16 flex-row flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2">
       <View className="min-w-32 flex-1 flex-row items-center gap-3">
         <VisualIcon icon={Laptop} size={24} />
         <View className="min-w-0 flex-1 gap-1">
@@ -52,7 +52,7 @@ export function HomeComputers({ saved, selected, checking, autoConnecting, signa
         )}
       </View>
       {hasComputers ? (
-        <View className="border-t border-outline">
+        <View className="border-t border-line">
           {items.map((item, index) => {
             const connected = item === selectedItem;
             const primary = connected || (!selected && index === 0);

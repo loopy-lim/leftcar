@@ -150,13 +150,13 @@ export default function InputSharingScreen() {
       <View className="gap-3"><SharingStatus t={t} model={model} /></View>
       {isStopMode && <SessionActions t={t} model={model} active={active} />}
       {permissionsFirst && permissions}
-      <View className={cn("gap-3 border-t border-outline pt-3", wide && "flex-row items-start")}>
+      <View className={cn("gap-3 border-t border-line pt-3", wide && "flex-row items-start")}>
         <Surface className={cn("min-w-0 gap-3", wide && "flex-1")}>
           <DirectionConsent t={t} model={model} active={active} />
           <ArrangementControls t={t} model={model} active={active} />
           {!isStopMode && <SessionActions t={t} model={model} active={active} />}
         </Surface>
-        {!permissionsFirst && <View className={cn(wide && "w-72 shrink-0 border-l border-outline pl-5")}>{permissions}</View>}
+        {!permissionsFirst && <View className={cn(wide && "w-72 shrink-0 border-l border-line pl-5")}>{permissions}</View>}
       </View>
     </ScrollView>
   </SafeArea>;

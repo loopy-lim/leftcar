@@ -284,7 +284,7 @@ export default function Hub() {
           wide ? "max-w-4xl" : "max-w-2xl",
         )}
       >
-        <View className="w-full flex-row flex-wrap items-center justify-between gap-x-3 border-b border-outline pb-2">
+        <View className="w-full flex-row flex-wrap items-center justify-between gap-x-3 border-b border-line pb-2">
           <Label variant="title">Leftcar</Label>
           <Action
             variant="ghost"

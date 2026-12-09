@@ -15,7 +15,7 @@ export default function RemoteConnectionHelp() {
           <Label tone="muted">{t.viewer.remoteHelpBody}</Label>
           <Action icon={QrCode} onPress={() => router.replace("/pairing")} label={t.viewer.btnQrConnect} />
         </View>
-        <View className="gap-3 border-t border-outline pt-4">
+        <View className="gap-3 border-t border-line pt-4">
           <Label variant="caption" tone="muted">{t.viewer.remoteHelpPairing}</Label>
           <Label variant="caption" tone="muted">{t.viewer.remoteHelpNetwork}</Label>
         </View>
