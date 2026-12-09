@@ -30,6 +30,7 @@ struct Access {
     buttons: u32,
 }
 impl Access {
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     fn request_capture(&mut self, inside: bool, button: Option<(u8, bool)>) -> bool {
         let click =
             self.enabled && !self.captured && inside && button.is_some_and(|(_, down)| down);
@@ -283,6 +284,7 @@ impl Stream {
         }
         Ok(())
     }
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn pointer(&self, position: Option<(u16, u16, bool)>, button: Option<(u8, bool)>) {
         let Some((x, y, inside)) = position else {
             return;
@@ -391,6 +393,7 @@ impl Stream {
             let _ = self.handle.send(ViewerCommand::Disconnect);
         }
     }
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn failure(&self, reason: String) {
         self.finish(&mut self.live.lock().unwrap(), Phase::Failed, reason)
     }
@@ -418,6 +421,7 @@ impl Stream {
         self.capture(false);
         stop(self.handle.clone());
     }
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn painted(&self, elapsed: Duration) {
         self.upload_us
             .store(elapsed.as_micros() as u64, Ordering::Relaxed);
