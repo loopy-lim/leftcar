@@ -12,7 +12,7 @@
 
 ### 1.1 현재 실패를 설명하는 로컬 근거
 
-유효한 기준은 S6 `2560×1440@60 / HEVC RTVC / Tailscale direct / UDP auto / 즉시 Surface 출력`이다. 실제 고동작 장면과 태블릿 표시 대응을 확인한 181.31초 기록이며, APK SHA는 `8432ffeb1056c6df042a47fe50c19e57295ec0b6e666c191259c7ac746c45b5d`다. 같은 LAN에서의 Tailscale 직접 연결이므로 외부 인터넷 경로의 성능 증거는 아니다. [S6 측정 결과](/Users/loopy/dev/ll3/leftcar/artifacts/performance-acceptance-2026-09-16/s6-tailnet-1440-auto-fgs-metrics.json), [기존 검증 보고서](/Users/loopy/dev/ll3/leftcar/docs/2026-09-16-adb-acceptance-followup.md)
+유효한 기준은 S6 `2560×1440@60 / HEVC RTVC / Tailscale direct / UDP auto / 즉시 Surface 출력`이다. 실제 고동작 장면과 태블릿 표시 대응을 확인한 181.31초 기록이며, APK SHA는 `8432ffeb1056c6df042a47fe50c19e57295ec0b6e666c191259c7ac746c45b5d`다. 같은 LAN에서의 Tailscale 직접 연결이므로 외부 인터넷 경로의 성능 증거는 아니다. [S6 측정 결과](/Users/loopy/dev/ll3/leftcar/artifacts/performance-acceptance-2026-09-16/s6-tailnet-1440-auto-fgs-metrics.json), [기존 검증 보고서](2026-09-16-adb-acceptance-followup.md)
 
 | 관측 | S6 결과 | 판단 범위 |
 | --- | --- | --- |
@@ -31,11 +31,11 @@
 
 ### 1.2 이미 구현된 최적화와 남은 후보
 
-- **전송:** UDP, FEC, 일부 NACK 복구, 묶음 pacing, 큰 프레임 가속과 송신 deadline이 이미 있다. [pacing 정책](/Users/loopy/dev/ll3/leftcar/native/macos-capture-shim/Sources/Transport/UdpPacingPolicy.swift), [UDP 송신](/Users/loopy/dev/ll3/leftcar/native/macos-capture-shim/Sources/Transport/CaptureSession+UdpPacket.swift). 따라서 새 UDP 도입이나 단순 pacing 해제가 해결책은 아니다. `paceUdpDatagram`의 예정 시각·실제 기상 시각·암호화·send 시간을 따로 기록해 스케줄링 초과가 누적되는지 확인한다.
-- **대기열:** 영상 모드 UDP는 3칸, 다른 UDP 모드는 8칸이다. S6에서는 실제 최대 8개가 관측됐다. 프레임 개수만으로 지연을 제한하지 못하므로 시간 예산과 인코딩 전 유입 제한을 비교한다. [큐 제한](/Users/loopy/dev/ll3/leftcar/native/macos-capture-shim/Sources/Capture/CaptureSession.swift:180), [참조 관계를 보존하는 큐 처리](/Users/loopy/dev/ll3/leftcar/native/macos-capture-shim/Sources/Transport/CaptureSession+NetworkQueue.swift). 압축된 P-frame 중 최신 것만 남기면 뒤의 영상도 깨질 수 있다. 앞단의 원본 프레임을 건너뛰는 방법과 이미 압축된 참조 연결의 복구를 구분한다.
-- **혼잡 대응:** 현재 ABR은 drop, 송신 지체, 손실 또는 큰 RTT/wire 증가를 본다. RTT는 50ms 이상이면서 이전보다 30ms 이상 증가하는 조건이므로 서서히 쌓이는 대기가 이 조건만으로 잡히지 않을 수 있다. 지속적인 높은 기준 RTT 때문에 화질이 계속 내려가던 문제를 다시 만들지 않도록, 최소 RTT 대비 추가 대기와 추세·Host 큐 시간을 함께 시험한다. [ABR 구현](/Users/loopy/dev/ll3/leftcar/native/macos-capture-shim/Sources/Encoder/CaptureSession+AdaptiveBitrate.swift)
-- **디코더:** `low-latency=1`, `priority=0`, operating rate와 QTI용 일부 옵션, 이름 지정 실패 시 fallback이 이미 있다. QTI 추가 옵션은 현재 H.264 경로에 적용된다. 새 옵션을 무작정 추가하기보다 실제 선택된 HEVC/H.264 디코더와 input→output 시간을 기록한다. [Android decoder](/Users/loopy/dev/ll3/leftcar/crates/viewer-decoder/src/android/decoder.rs)
-- **표시와 시계:** S6은 균형 표시 대기 없이 출력했으므로 그 옵션을 끄는 것은 새 개선안이 아니다. 현재 offset은 왕복 probe의 양방향 지연 대칭을 가정한 추정치다. 비대칭 지연과 loop 대기가 영상 age를 흔들 수 있으므로 offset·probe 표본도 기록한다. 이는 계측 한계이며 측정된 Host 큐 대기 자체를 없애는 설명은 아니다. [시계 추정](/Users/loopy/dev/ll3/leftcar/native/android-viewer/src/input_protocol.rs:324), [age 계산](/Users/loopy/dev/ll3/leftcar/native/android-viewer/src/renderer/single_session/feedback.rs:132)
+- **전송:** UDP, FEC, 일부 NACK 복구, 묶음 pacing, 큰 프레임 가속과 송신 deadline이 이미 있다. [pacing 정책](../native/macos-capture-shim/Sources/Transport/UdpPacingPolicy.swift), [UDP 송신](../native/macos-capture-shim/Sources/Transport/CaptureSession+UdpPacket.swift). 따라서 새 UDP 도입이나 단순 pacing 해제가 해결책은 아니다. `paceUdpDatagram`의 예정 시각·실제 기상 시각·암호화·send 시간을 따로 기록해 스케줄링 초과가 누적되는지 확인한다.
+- **대기열:** 영상 모드 UDP는 3칸, 다른 UDP 모드는 8칸이다. S6에서는 실제 최대 8개가 관측됐다. 프레임 개수만으로 지연을 제한하지 못하므로 시간 예산과 인코딩 전 유입 제한을 비교한다. [큐 제한](../native/macos-capture-shim/Sources/Capture/CaptureSession.swift#L180), [참조 관계를 보존하는 큐 처리](../native/macos-capture-shim/Sources/Transport/CaptureSession+NetworkQueue.swift). 압축된 P-frame 중 최신 것만 남기면 뒤의 영상도 깨질 수 있다. 앞단의 원본 프레임을 건너뛰는 방법과 이미 압축된 참조 연결의 복구를 구분한다.
+- **혼잡 대응:** 현재 ABR은 drop, 송신 지체, 손실 또는 큰 RTT/wire 증가를 본다. RTT는 50ms 이상이면서 이전보다 30ms 이상 증가하는 조건이므로 서서히 쌓이는 대기가 이 조건만으로 잡히지 않을 수 있다. 지속적인 높은 기준 RTT 때문에 화질이 계속 내려가던 문제를 다시 만들지 않도록, 최소 RTT 대비 추가 대기와 추세·Host 큐 시간을 함께 시험한다. [ABR 구현](../native/macos-capture-shim/Sources/Encoder/CaptureSession+AdaptiveBitrate.swift)
+- **디코더:** `low-latency=1`, `priority=0`, operating rate와 QTI용 일부 옵션, 이름 지정 실패 시 fallback이 이미 있다. QTI 추가 옵션은 현재 H.264 경로에 적용된다. 새 옵션을 무작정 추가하기보다 실제 선택된 HEVC/H.264 디코더와 input→output 시간을 기록한다. [Android decoder](../crates/viewer-decoder/src/android/decoder.rs)
+- **표시와 시계:** S6은 균형 표시 대기 없이 출력했으므로 그 옵션을 끄는 것은 새 개선안이 아니다. 현재 offset은 왕복 probe의 양방향 지연 대칭을 가정한 추정치다. 비대칭 지연과 loop 대기가 영상 age를 흔들 수 있으므로 offset·probe 표본도 기록한다. 이는 계측 한계이며 측정된 Host 큐 대기 자체를 없애는 설명은 아니다. [시계 추정](../native/android-viewer/src/input_protocol.rs#L324), [age 계산](../native/android-viewer/src/renderer/single_session/feedback.rs#L132)
 
 ## 2. 지연 수치를 먼저 같은 의미로 맞추기
 
@@ -100,7 +100,7 @@ Parsec은 혼잡 상황에서 비트레이트를 낮추며, 공식 문제 해결
 
 **직접 P2P는 유리하지만, 그 경로에 여유가 있을 때만 전송 속도를 올리는 것이 맞다.** Tailscale은 직접 연결이 일반적으로 relay보다 지연·처리량에 유리하다고 안내한다. 직접 연결이 무선 링크의 혼잡이나 물리적인 거리까지 없애는 것은 아니다. Linux용 GRO 설정은 Linux subnet router/exit node 조건의 안내이므로 현재 macOS↔Android 단말에 그대로 적용하지 않는다. [Tailscale 성능 지침](https://tailscale.com/docs/reference/best-practices/performance)
 
-UDP 애플리케이션도 burst 크기와 혼잡을 관리해야 하며, 경로 MTU를 넘는 패킷은 피해야 한다. 현재 Tailnet용 plaintext 1200바이트는 IPv4/UDP·앱 암호화 후 1252바이트여서 관측한 터널 MTU 1280 안에 들어간다. P2P라는 이유로 이를 다시 1400바이트로 키우지 않는다. [IETF UDP 지침, §3.1.6·§3.2](https://www.rfc-editor.org/rfc/rfc8085.html), [프로젝트 MTU 검증](/Users/loopy/dev/ll3/leftcar/docs/2026-09-16-adb-acceptance-followup.md:90)
+UDP 애플리케이션도 burst 크기와 혼잡을 관리해야 하며, 경로 MTU를 넘는 패킷은 피해야 한다. 현재 Tailnet용 plaintext 1200바이트는 IPv4/UDP·앱 암호화 후 1252바이트여서 관측한 터널 MTU 1280 안에 들어간다. P2P라는 이유로 이를 다시 1400바이트로 키우지 않는다. [IETF UDP 지침, §3.1.6·§3.2](https://www.rfc-editor.org/rfc/rfc8085.html), [프로젝트 MTU 검증](2026-09-16-adb-acceptance-followup.md#L90)
 
 권장 방향은 **경로 여유에 따라 묶음 크기·전송 속도를 올리되, 큐 시간이 늘면 인코딩 비트레이트와 유입량을 조절하는 것**이다. 실시간 혼잡 제어의 목표는 사용할 수 있는 대역폭을 활용하면서 스스로 만든 대기를 줄이는 것이다. 현재의 30ms 단위 급증 감지만으로 충분한지는 실험해야 한다. [IETF 실시간 혼잡 제어 요구사항](https://www.rfc-editor.org/rfc/rfc8836.html)
 
