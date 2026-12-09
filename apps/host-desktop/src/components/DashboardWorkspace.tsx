@@ -44,28 +44,29 @@ function IdleWorkspace({ status, deviceState, language, t, onOpenPairing, viewer
   const screenPermissionRequired =
     status.ready && status.platform === "macos" && !status.screenPermission &&
     (deviceState === "paired" || deviceState === "connected");
-  return (
-    <>
-      {screenPermissionRequired && !decideFirst && (
+  if (screenPermissionRequired && !decideFirst) {
+    return (
+      <>
         <PermissionSetupNotice kind="screen" t={t} />
-      )}
-      {viewerAvailable ? (
-        <DesktopModes
-          language={language}
-          t={t}
-          onShare={onOpenPairing}
-          shareDisabled={!status.ready || decideFirst}
-        />
-      ) : (
-        <IdleStudioView
-          deviceState={deviceState}
-          t={t}
-          onOpenPairing={onOpenPairing}
-          ready={status.ready}
-          paused={decideFirst}
-        />
-      )}
-    </>
+        {viewerAvailable && <DesktopModes language={language} t={t} />}
+      </>
+    );
+  }
+  return viewerAvailable ? (
+    <DesktopModes
+      language={language}
+      t={t}
+      onShare={onOpenPairing}
+      shareDisabled={!status.ready || decideFirst}
+    />
+  ) : (
+    <IdleStudioView
+      deviceState={deviceState}
+      t={t}
+      onOpenPairing={onOpenPairing}
+      ready={status.ready}
+      paused={decideFirst}
+    />
   );
 }
 

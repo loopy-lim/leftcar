@@ -15,6 +15,14 @@ async function settleMacStatus(page, overrides = {}) {
   }, overrides);
 }
 
+async function assertActionIconMatchesLabel(button) {
+  const [icon, label] = await button.evaluate(element => [
+    getComputedStyle(element.querySelector('svg')).color,
+    getComputedStyle(element.lastElementChild).color,
+  ]);
+  assert.equal(icon, label, 'the icon uses the same foreground as the action label');
+}
+
 (async () => {
   const browser = await chromium.launch({ headless: true });
   let failures = 0;
@@ -76,18 +84,27 @@ async function settleMacStatus(page, overrides = {}) {
         await screenTitle.waitFor();
         assert.equal(await page.getByText(t.host.setupScreenStep, { exact: true }).count(), 1);
         assert.equal(await inputTitle.count(), 0);
-        // Pairing another device stays available while the permission is fixed.
-        assert.equal(await entry.isEnabled(), true);
+        assert.equal(await entry.count(), 0);
+        assert.equal(await page.getByRole('heading', { name: t.host.idleConnectedTitle }).count(), 0);
+        await page.getByRole('button', { name: t.host.btnManageDevices, exact: true }).click();
+        await devicesDialog.getByRole('button', { name: t.host.btnCreatePairing, exact: true }).waitFor();
+        await page.keyboard.press('Escape');
+        await devicesDialog.waitFor({ state: 'detached' });
         const screenAction = page.getByRole('button', { name: t.host.openScreenCaptureSettings, exact: true });
+        if (language === 'ko' && !viewerAvailable) await page.screenshot({ path: `${uiTestDir}/host-screen-permission-wide.png` });
         await page.setViewportSize({ width: 360, height: 490 });
         const narrowTitle = await screenTitle.boundingBox();
         const narrowAction = await screenAction.boundingBox();
+        await assertActionIconMatchesLabel(screenAction);
         assert.ok(narrowAction.y >= narrowTitle.y + narrowTitle.height);
         assert.ok(narrowAction.x >= 0 && narrowAction.x + narrowAction.width <= 360);
         assert.equal(await page.evaluate(() => document.querySelector('header').scrollWidth > innerWidth), false);
         await screenAction.click();
         assert.deepEqual(await page.evaluate(() => pendingArgs('open_system_settings')), { pane: 'screencapture' });
         assert.equal(await page.evaluate(() => pendingCount('request_input_permission')), 0);
+        await page.evaluate(() => settle('open_system_settings', 'System Settings did not open', true));
+        await page.getByRole('alert').filter({ hasText: 'System Settings did not open' }).waitFor();
+        await screenAction.click();
         await page.evaluate(() => {
           settle('open_system_settings', null);
           window.dispatchEvent(new Event('focus'));
@@ -99,19 +116,25 @@ async function settleMacStatus(page, overrides = {}) {
         const streamingStatus = { get_status: { sessions: [stream] }, get_screen_permission: true, list_input_requests: [{ session: 7 }], list_paired_device_state: paired };
         await settleMacStatus(page, streamingStatus);
         await page.getByText(t.host.remoteInputRequestedBadge, { exact: true }).waitFor();
-        assert.equal(await inputTitle.count(), 0);
-        const allowInput = page.getByRole('button', { name: t.host.remoteInputOff, exact: true });
-        await allowInput.click();
         await inputTitle.waitFor();
+        const allowInput = page.getByRole('button', { name: t.host.remoteInputOff, exact: true });
+        assert.equal(await allowInput.count(), 0);
         assert.equal(await screenTitle.count(), 0);
         assert.deepEqual(await page.evaluate(() => [pendingCount('request_input_permission'), pendingCount('set_session_input')]), [0, 0]);
-        await page.waitForFunction(() => pendingCount('get_input_permission') > 0);
-        await page.evaluate(() => { while (pendingCount('get_input_permission')) settle('get_input_permission', false); });
         const inputAction = page.getByRole('button', { name: t.host.setUpAccessibility, exact: true });
+        const stopShare = page.getByRole('button', { name: `${stream.sourceName}: ${t.host.stopShare}`, exact: true });
+        assert.equal(await stopShare.isEnabled(), true);
         const inputBounds = await inputAction.boundingBox();
+        await assertActionIconMatchesLabel(inputAction);
         assert.ok(inputBounds.x >= 0 && inputBounds.x + inputBounds.width <= 360);
-        if (language === 'ko' && !viewerAvailable) await page.screenshot({ path: `${uiTestDir}/host-input-permission.png` });
-        await inputAction.click();
+        if (language === 'ko' && !viewerAvailable) {
+          await page.screenshot({ path: `${uiTestDir}/host-input-permission.png` });
+          await page.setViewportSize({ width: 780, height: 540 });
+          await page.screenshot({ path: `${uiTestDir}/host-input-permission-wide.png` });
+          await page.setViewportSize({ width: 360, height: 490 });
+        }
+        await inputAction.focus();
+        await page.keyboard.press('Enter');
         await page.waitForFunction(() => pendingCount('get_input_permission') > 0);
         if (viewerAvailable) {
           await page.evaluate(() => {
@@ -142,10 +165,16 @@ async function settleMacStatus(page, overrides = {}) {
         }
         await inputTitle.waitFor({ state: 'detached' });
         assert.equal(await page.evaluate(() => pendingCount('set_session_input')), 0);
+        await page.getByText(t.host.remoteInputApprovalHint, { exact: true }).waitFor();
+        await assertActionIconMatchesLabel(allowInput);
         await allowInput.click();
         await page.waitForFunction(() => pendingCount('set_session_input') === 1);
         assert.deepEqual(await page.evaluate(() => pendingArgs('set_session_input')), { session: 7, enabled: true });
         await page.evaluate(() => settle('set_session_input', null));
+        await settleMacStatus(page, { ...streamingStatus, get_status: { sessions: [{ ...stream, inputEnabled: true }] }, get_input_permission: true, list_input_requests: [] });
+        await page.getByRole('button', { name: t.host.remoteInputAllowed, exact: true }).waitFor();
+        assert.equal(await page.getByText(t.host.remoteInputRequestedBadge, { exact: true }).count(), 0);
+        assert.equal(await stopShare.isEnabled(), true);
         await page.setViewportSize({ width: 780, height: 540 });
         const settings = page.getByRole('button', { name: t.host.settingsTitle, exact: true });
         await settings.click();

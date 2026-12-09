@@ -4,8 +4,8 @@ import { MonitorUp, MousePointer2 } from "lucide-react";
 import { actionLabelVariants, type TranslationSchema } from "@leftcar/ui-tokens";
 import { Button, Notice, Text } from "../ui/primitives";
 
-type PermissionSetupProps = { t: TranslationSchema; actionVariant?: "primary" | "secondary" } & (
-  { kind: "screen" } | { kind: "input"; checkPermission: () => Promise<boolean | null> }
+type PermissionSetupProps = { t: TranslationSchema } & (
+  { kind: "screen" } | { kind: "input"; disabled: boolean; checkPermission: () => Promise<boolean | null> }
 );
 
 export function PermissionSetupNotice(props: PermissionSetupProps) {
@@ -43,17 +43,17 @@ export function PermissionSetupNotice(props: PermissionSetupProps) {
         <p className="text-caption text-muted-foreground mt-1">
           {screen ? t.host.screenPermBannerDesc : t.host.inputPermBannerDesc}
         </p>
-        {showInputRecovery && (
+        {showInputRecovery && !error && (
           <p className="text-caption text-muted-foreground mt-1">{t.host.inputPermissionRestartHint}</p>
         )}
         {error && <Text role="alert" className="mt-1 block">{error}</Text>}
       </div>
       <Button
-        variant={props.actionVariant}
+        disabled={props.kind === "input" && props.disabled}
         busy={busy}
         onClick={() => void setUpPermission()}
       >
-        <Icon size={16} className={actionLabelVariants({ variant: props.actionVariant ?? "primary" })} aria-hidden="true" />
+        <Icon size={16} className={actionLabelVariants({ variant: "primary" })} aria-hidden="true" />
         {screen ? t.host.openScreenCaptureSettings : t.host.setUpAccessibility}
       </Button>
     </Notice>

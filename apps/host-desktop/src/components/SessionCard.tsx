@@ -1,6 +1,5 @@
-import { useState } from "react";
-import { Square } from "lucide-react";
-import { interpolate, type TranslationSchema } from "@leftcar/ui-tokens";
+import { MousePointer2, Square } from "lucide-react";
+import { actionLabelVariants, interpolate, type TranslationSchema } from "@leftcar/ui-tokens";
 import type { SessionRow } from "../sessionTypes";
 import QualityOverride from "../QualityOverride";
 import SessionInspector from "../SessionInspector";
@@ -79,19 +78,20 @@ function SessionActions({
   onForceStop,
   busy,
   inputBlocked,
-  inputSetupOpen,
-  onInputAction,
+  inputNeedsSetup,
+  onToggleInput,
 }: Pick<SessionCardProps, "session" | "inputBusy" | "inputRequested" | "t" | "onForceStop"> & {
   busy: boolean;
   inputBlocked: boolean;
-  inputSetupOpen?: boolean;
-  onInputAction: () => void;
+  inputNeedsSetup: boolean;
+  onToggleInput: SessionCardProps["onToggleInput"];
 }) {
   const inputLabel = inputBusy
     ? t.host.remoteInputProcessing
     : session.inputEnabled
       ? t.host.remoteInputAllowed
       : t.host.remoteInputOff;
+  const inputVariant = inputRequested && !session.inputEnabled ? "primary" : "secondary";
   return (
     <div className="flex flex-wrap items-center gap-2">
       {inputRequested && !session.inputEnabled && (
@@ -103,21 +103,18 @@ function SessionActions({
           {t.host.remoteInputRequestedBadge}
         </Badge>
       )}
-      <Button
-        variant={inputRequested && !session.inputEnabled ? "primary" : "secondary"}
-        size="compact"
-        busy={inputBusy}
-        disabled={inputBlocked || session.state !== "running" || busy}
-        onClick={onInputAction}
-        aria-expanded={inputSetupOpen}
-        title={
-          session.inputEnabled
-            ? t.host.remoteInputAllowed
-            : inputSetupOpen !== undefined ? t.host.setUpAccessibility : t.host.remoteInputApprovalHint
-        }
-      >
-        {inputLabel}
-      </Button>
+      {!inputNeedsSetup && (
+        <Button
+          variant={inputVariant}
+          size="compact"
+          busy={inputBusy}
+          disabled={inputBlocked || session.state !== "running" || busy}
+          onClick={() => void onToggleInput(session)}
+        >
+          <MousePointer2 size={16} className={actionLabelVariants({ variant: inputVariant })} aria-hidden="true" />
+          {inputLabel}
+        </Button>
+      )}
       <Button
         variant="danger"
         size="compact"
@@ -167,6 +164,26 @@ function SessionActionError({
   );
 }
 
+function SessionInputNotice({
+  session,
+  inputPermission,
+  needsSetup,
+  busy,
+  checkInputPermission,
+  t,
+}: Pick<SessionCardProps, "session" | "inputPermission" | "checkInputPermission" | "t"> & {
+  needsSetup: boolean;
+  busy: boolean;
+}) {
+  if (session.state !== "running" || session.inputEnabled) return null;
+  if (needsSetup) {
+    return <PermissionSetupNotice kind="input" t={t} disabled={busy} checkPermission={checkInputPermission} />;
+  }
+  return inputPermission ? (
+    <Text variant="caption" tone="muted" className="block">{t.host.remoteInputApprovalHint}</Text>
+  ) : null;
+}
+
 export function SessionCard({
   session,
   inputPermission,
@@ -184,7 +201,6 @@ export function SessionCard({
   onRetry,
   onForceStop,
 }: SessionCardProps) {
-  const [inputSetupOpen, setInputSetupOpen] = useState(false);
   const busy = inputBusy || qualityBusy || stopping;
   const inputNeedsPermission = !inputPermission && !session.inputEnabled;
   const inputNeedsSetup = inputNeedsPermission && canSetUpInputPermission;
@@ -205,24 +221,20 @@ export function SessionCard({
           inputRequested={inputRequested}
           t={t}
           inputBlocked={inputNeedsPermission && !canSetUpInputPermission}
-          inputSetupOpen={inputNeedsSetup ? inputSetupOpen : undefined}
-          onInputAction={() => {
-            if (inputNeedsSetup) {
-              void checkInputPermission().catch(() => undefined);
-              setInputSetupOpen((open) => !open);
-            } else {
-              setInputSetupOpen(false);
-              void onToggleInput(session);
-            }
-          }}
+          inputNeedsSetup={inputNeedsSetup}
+          onToggleInput={onToggleInput}
           onForceStop={onForceStop}
           busy={busy}
         />
       </div>
-      {inputNeedsSetup && inputSetupOpen && (
-        // The stream's own input button stays the primary action of this row.
-        <PermissionSetupNotice kind="input" t={t} actionVariant="secondary" checkPermission={checkInputPermission} />
-      )}
+      <SessionInputNotice
+        session={session}
+        inputPermission={inputPermission}
+        needsSetup={inputNeedsSetup}
+        busy={busy}
+        checkInputPermission={checkInputPermission}
+        t={t}
+      />
       {session.state !== "running" && <Notice>{t.host.statusChecking}</Notice>}
       <SessionActionError
         error={actionError}
