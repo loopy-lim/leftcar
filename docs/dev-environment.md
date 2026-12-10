@@ -113,6 +113,10 @@ Linux 스트림 창은 같은 Tauri 창 안에서 GTK GLArea가 영상을 그리
 
 Wayland에서는 창 크기와 컨트롤 바 설정은 복원해도 절대 위치는 복원하지 않는다. "항상 위" 요청은 컴포지터에 따라 효과가 없을 수 있다. 2026-12-06 빌드로는 XRGB8888만 내놓는 sway 출력에서 영상을 캡처하지 못했다. macOS·Windows는 허브만 구현됐고 스트림 창에는 플랫폼별 네이티브 영상 뷰가 필요하다.
 
+### 로컬 화면과 별도의 Linux 작업 공간
+
+[Linux 작업 공간](linux-workspace.md)은 기존 모니터를 캡처하지 않는 Sway 세션과 그 세션 전용 Leftcar Host를 실행한다.
+
 ## 호스트 CLI: leftcar-cli (2026-11-12)
 
 실행 중인 호스트(Tauri GUI `leftcar-host-desktop` 또는 사이드카 `leftcar-hostd`)를 루프백 패널 프로토콜로 제어한다. CLI는 호스트를 시작하지 않고 떠 있는 호스트를 조작한다.

@@ -25,6 +25,7 @@
 | [macOS 지속 전체 화면 캡처](macos-persistent-capture.md) | macOS에서 선택기 없이 전체 화면을 캡처하려면 무엇이 필요한가 |
 | [USB 물리 검증](usb-physical-validation.md) | USB(AOAP) 연결을 실기기로 어떻게 검증하나 |
 | [키보드·마우스 공유 설정](input-sharing-setup.md) | Mac과 Android 사이의 입력 공유는 어떻게 설치하고 쓰나 |
+| [Linux 작업 공간](linux-workspace.md) | 물리 모니터를 쓰지 않는 별도 Linux 작업 공간은 어떻게 여나 |
 
 시작하는 분은 [지원 범위와 완료 기준](completion-and-support.md)과 [화면 안내](screen-guide/README.md)를 먼저 읽는다.
 

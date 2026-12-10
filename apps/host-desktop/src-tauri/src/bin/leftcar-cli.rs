@@ -103,7 +103,9 @@ commands:
   wan                             외부 접속(UPnP WAN) 상태
   wan on | wan off                외부 접속 켜기/끄기
   sources                         호스트 화면 소스 목록
-  session stop <sessionId>        스트림 세션 강제 종료
+  session requests                제어 요청 대기 목록
+  session input <sessionId> on|off  원격 입력 승인 또는 해제 (이 기기의 다음 연결에도 적용)
+  session stop <sessionId>         스트림 세션 강제 종료
   help                            이 도움말
 
 QR은 어두운 터미널을 가정해 렌더링한다(밝은 터미널에서는 --json의
@@ -126,6 +128,8 @@ enum Command {
     WanOn,
     WanOff,
     Sources,
+    SessionRequests,
+    SessionInput { session: u32, enabled: bool },
     SessionStop(u32),
     Help,
 }
@@ -187,11 +191,16 @@ fn parse_cli<I: Iterator<Item = String>>(mut args: I) -> Result<Cli, String> {
         },
         Some("sources") => Command::Sources,
         Some("session") => match words.next() {
-            Some("stop") => {
-                let id = take_id(words.next(), "sessionId")?;
-                id.parse::<u32>()
-                    .map(Command::SessionStop)
-                    .map_err(|_| format!("sessionId must be a number, got: {id}"))?
+            Some("stop") => Command::SessionStop(parse_session_id(words.next())?),
+            Some("requests") => Command::SessionRequests,
+            Some("input") => {
+                let session = parse_session_id(words.next())?;
+                let enabled = match words.next() {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => return Err("session input expects on|off".into()),
+                };
+                Command::SessionInput { session, enabled }
             }
             other => {
                 return Err(format!(
@@ -211,6 +220,12 @@ fn parse_cli<I: Iterator<Item = String>>(mut args: I) -> Result<Cli, String> {
         port_file,
         command,
     })
+}
+
+fn parse_session_id(word: Option<&str>) -> Result<u32, String> {
+    let id = word.ok_or("sessionId is required")?;
+    id.parse()
+        .map_err(|_| format!("sessionId must be a number, got: {id}"))
 }
 
 fn take_id(word: Option<&str>, name: &str) -> Result<String, String> {
@@ -585,6 +600,41 @@ fn run(client: &mut PanelClient, cli: &Cli, cache_path: &std::path::Path) -> Res
             }
             Ok(())
         }
+        Command::SessionRequests => {
+            let requests = client.call0("list_input_requests")?;
+            if cli.json {
+                println!("{requests}");
+                return Ok(());
+            }
+            let requests = requests.as_array().ok_or("invalid input request list")?;
+            if requests.is_empty() {
+                println!("대기 중인 제어 요청이 없습니다.");
+            }
+            for request in requests {
+                let session = request["session"]
+                    .as_u64()
+                    .ok_or("invalid request session")?;
+                let device = request["device"].as_str().unwrap_or("(기기 ID 없음)");
+                println!("#{session}  {device:?}");
+            }
+            Ok(())
+        }
+        Command::SessionInput { session, enabled } => {
+            client.call(
+                "set_session_input",
+                serde_json::json!({ "session": session, "enabled": enabled }),
+            )?;
+            if cli.json {
+                println!(
+                    "{}",
+                    serde_json::json!({ "session": session, "enabled": enabled })
+                );
+            } else {
+                let action = if *enabled { "승인" } else { "해제" };
+                println!("세션 #{session}의 원격 입력을 {action}했습니다. 이 기기의 다음 연결에도 적용됩니다.");
+            }
+            Ok(())
+        }
         Command::SessionStop(id) => {
             client.call("force_stop_session", serde_json::json!({ "session": id }))?;
             println!("세션 {id}을(를) 종료했습니다.");
@@ -787,6 +837,34 @@ mod tests {
             Command::SessionStop(7)
         );
         assert!(parse_cli(args(&["session", "stop", "x"])).is_err());
+    }
+
+    #[test]
+    fn session_input_requires_a_session_id_and_explicit_decision() {
+        assert_eq!(
+            parse_cli(args(&["session", "requests"])).unwrap().command,
+            Command::SessionRequests
+        );
+        for (word, enabled) in [("on", true), ("off", false)] {
+            assert_eq!(
+                parse_cli(args(&["session", "input", "7", word]))
+                    .unwrap()
+                    .command,
+                Command::SessionInput {
+                    session: 7,
+                    enabled,
+                }
+            );
+        }
+        for invalid in [
+            &["session", "input", "7"][..],
+            &["session", "input", "7", "yes"],
+            &["session", "input", "unknown", "on"],
+            &["session", "input", "7", "on", "8"],
+            &["session", "requests", "7"],
+        ] {
+            assert!(parse_cli(args(invalid)).is_err(), "{invalid:?}");
+        }
     }
 
     #[test]

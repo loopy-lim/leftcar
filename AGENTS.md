@@ -11,3 +11,9 @@
 - After changing React, React Native, JSX/TSX, styles, or component behavior, run `npx -y react-doctor@latest . --verbose` from the repository root.
 - Completion requires a React Doctor score of `100 / 100`. Fix every reported issue in source; do not hide findings with ignore rules, score overrides, or generated-file edits.
 - Re-run the repository typecheck and relevant tests after React Doctor fixes. If the tool itself cannot run, report that as an unverified blocker instead of claiming the gate passed.
+
+## Linux host probes
+
+- Hyprland, weston, and NVENC/NVDEC probes share the NVIDIA kernel driver with the live desktop. On 2026-12-06 two concurrent probes plus a Docker build preceded a hard freeze of the whole machine.
+- Run one probe at a time through `tools/linux-workspace.sh`, which holds the machine-wide `leftcar-workspace-$UID.lock`; never start one while a Docker or cargo build is running.
+- Launch a nested compositor only through that script or the same bwrap sandbox with a single `/dev/dri/renderD…` node, never on the live session's `WAYLAND_DISPLAY`.
