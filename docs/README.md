@@ -35,7 +35,8 @@
 - 제어 경로와 영상 경로가 나뉘어 있다([ADR-0002](decisions/0002-separate-control-and-video-planes.md)). 명령·상태·오류 계약은 Rust와 TypeScript 사이의 브리지(`unikit-bridge`, 옛 이름 Rustra)를 쓰고, 압축 영상과 입력은 네이티브 경로로 보낸다.
 - 캡처 대상은 디스플레이다. 앱 창 단독 캡처는 아직 구현하지 않은 후속 목표다([ADR-0003](decisions/0003-window-streams-before-virtual-displays.md)).
 - 데스크톱 앱은 Tauri 2다. 2026-12-06부터 뷰어가 같은 앱 안에 들어간다. Linux는 화면마다 창을 열고, macOS·Windows는 컴퓨터와 화면 목록까지만 보여 준다([계획과 근거](plans/2026-12-05-desktop-viewer.md)).
-- Linux Host는 2026-11-01부터 Wayland(wlroots 계열)를 대상으로 만들었고, v0.1.16에 미서명 프리뷰로 포함됐다([계획](plans/2026-11-01-linux-host.md), [NVENC](plans/2026-11-02-linux-nvenc-60fps.md)).
+- Linux Host는 2026-11-01부터 Wayland(wlroots 계열)를 대상으로 만들었고, v0.1.16에 미서명 프리뷰로 포함됐다([계획](plans/2026-11-01-linux-host.md), [NVENC](plans/2026-11-02-linux-nvenc-60fps.md)). 2026-12-05에는 IDR 복구, NACK 재전송, 적응 비트레이트, NVENC HEVC가 더해졌다([연구](research/2026-12-05-linux-media-recovery-adaptive.md)). 실기기 수용은 아직이다.
+- 물리 모니터를 쓰지 않는 [Linux 작업 공간](linux-workspace.md) 런처가 있다.
 - 원격 제어용 릴레이([Cloudflare Workers](../apps/relay-cloudflare/README.md))가 2026-11-25에 MVP로 들어왔다. 계정·가입·컴퓨터 목록 동기화는 없다.
 - 앱 창 캡처, XR Full Space, iOS Viewer, Android 백그라운드 수신은 지원 범위 밖이다.
 

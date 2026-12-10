@@ -80,12 +80,19 @@ adb logcat -d -s Leftcar               # 스트리밍 세션 로그 덤프
 - 번들러가 쓰는 linuxdeploy는 type-2 AppImage라 `libfuse2`가 없으면 실행되지 않는다. 빌드 스크립트가 `APPIMAGE_EXTRACT_AND_RUN=1`을 넣는다. FUSE 없는 머신에서 만들어진 AppImage를 실행하려면 `"./Leftcar Host_<버전>_amd64.AppImage" --appimage-extract && ./squashfs-root/AppRun`을 쓴다. 릴리스에 올라가는 이름은 `Leftcar-Host-<버전>_amd64.AppImage`다.
 - deb은 `openh264`를 의존성에 적지 않는다. 배포판마다 패키지명이 다르고 NVENC가 먼저 선택되기 때문이다. 소프트웨어 폴백이 필요한 머신은 시스템 패키지로 설치한다.
 
-### 인코더 선택
+### 인코더와 코덱 선택
 
-세션 시작 때 자동으로 고른다. NVENC(H.264 baseline, CBR, P4와 ULTRA_LOW_LATENCY 튜닝, 무한 GOP과 뷰어 IDR 요청, 클래식 시스템 메모리 입력 버퍼)을 먼저 시도하고 실패하면 OpenH264 소프트웨어로 간다.
+세션 시작 때 자동으로 고른다.
 
-- `LEFTCAR_LINUX_ENCODER`로 강제할 수 있다. 값은 `auto`(기본), `hardware`, `software`다. 모르는 값은 세션 시작 오류다.
-- 선택 결과는 stats의 `encoder_id`와 `encoder_hardware_accelerated`, 그리고 `linux_encoder_selected` 로그로 확인한다.
+| 변수 | 값 | 뜻 |
+| --- | --- | --- |
+| `LEFTCAR_LINUX_ENCODER` | `auto`(기본) | NVENC가 있으면 하드웨어, 없으면 소프트웨어 |
+| | `hardware` / `software` | 고정. `software`는 항상 OpenH264 H.264다 |
+| `LEFTCAR_LINUX_CODEC` | `auto`(기본) | NVENC에서 HEVC를 먼저, 거절되면 H.264. 소프트웨어는 H.264 |
+| | `h264` / `hevc` | 고정 |
+| `LEFTCAR_LINUX_INTRA_REFRESH` | `0`(기본) / `1` | 순환 intra-refresh와 `LSI1` 통지. 그에 맞는 뷰어 APK가 같이 필요하다 |
+
+모르는 값은 세션 시작 오류다. 선택 결과는 stats의 `encoder_id`(`nvenc-hevc`, `nvenc`, `openh264`), `encoder_profile`, `current_bitrate`와 `linux_encoder_selected`, `linux_media_adaptive` 로그로 확인한다. HEVC 실기기 재생은 아직 받지 않았다.
 
 ### NVENC 입력 경로
 

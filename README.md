@@ -18,6 +18,8 @@ Leftcar는 컴퓨터 화면을 다른 기기에서 보고, 필요하면 키보�
 
 Linux Host는 NVIDIA NVENC 하드웨어 인코더를 쓰고, 없으면 OpenH264 소프트웨어로 대체한다. 소프트웨어 경로에는 시스템 `openh264`가 필요하다.
 
+v0.1.16의 Linux Host는 H.264만 보낸다. 현재 소스는 HEVC를 먼저 시도하고, 뷰어의 재전송 요청에 답하고, 손실과 지연에 따라 비트레이트를 조절한다. 이 변경은 아직 실제 Android 기기로 받아 보지 않았다([연구 기록](docs/research/2026-12-05-linux-media-recovery-adaptive.md)).
+
 어떤 조합을 어디까지 검증했는지는 [지원 범위와 완료 기준](docs/completion-and-support.md)에 정리했다. 날짜별 실측 기록은 [구현 증거 문서](docs/EVIDENCE.md)에 있다.
 
 ## 받는 곳과 서명
@@ -120,5 +122,6 @@ bun run dev:host:macos                # 설치본을 제자리에서 교체하�
 - [지원 범위와 완료 기준](docs/completion-and-support.md): 무엇을 검증했고 무엇이 남았는지
 - [버전·업데이트 안내](docs/versioning.md): 버전 문자열과 빌드 전 검사
 - [화면 안내](docs/screen-guide/README.md): Host와 Viewer 화면 흐름
+- [Linux 작업 공간](docs/linux-workspace.md): 물리 모니터를 쓰지 않는 별도 Linux 작업 공간 여는 법
 - [기여 안내](CONTRIBUTING.md): 개발 환경과 검증 명령
 - [디자인 시스템](DESIGN.md)

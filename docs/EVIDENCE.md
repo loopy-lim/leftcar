@@ -2,6 +2,17 @@
 
 날짜별 실측·검증 기록이다. 최신 항목이 위에 온다. 각 항목의 등급은 [검증 수준](README.md#검증-수준)(E0–E7)을 따른다. `~/.cache/...` 같은 로컬 경로는 작성한 머신에만 있고 저장소에 없다. 2026-09-16 기록이 가리키는 텍스트 증거 파일은 개인 정보를 가려 [evidence/](evidence/README.md)에 두었다.
 
+## Linux 미디어 복구·적응·HEVC와 Linux 작업 공간 커밋 검증 — 2026-12-10
+
+작업 트리에 며칠 남아 있던 Linux 미디어 경로 변경과 Linux 작업 공간 런처, 사이트 갱신을 커밋하며 합친 상태 그대로 검증했다. 등급: E1–E3.
+
+- **JS**: 타입 검사 통과. Vitest 89개 파일 1,079개, 계약 4개, 구조 검사(TS·Kotlin) 통과. React Doctor 100/100. UI 회귀 스위트 전부 통과.
+- **사이트**: `tsc --noEmit`과 `vite build` 통과. 1280과 390 너비에서 페이지를 띄워 오류 없이 그려지는지 확인했다.
+- **Rust(Linux)**: fmt와 clippy(`-D warnings`) 통과. 워크스페이스 테스트 723개, Host crate 508개 통과. GPU 라이브러리를 가린 상태라 NVENC·NVDEC 하드웨어 테스트는 건너뛰었다.
+- **다른 대상**: Host crate의 Windows 대상 clippy(`cargo xwin`) 통과. `viewer-decoder`와 `android-viewer`의 aarch64-linux-android 대상 `cargo check` 통과.
+- **커밋 전에 고친 것**: rustfmt와 clippy에 걸리던 `wayland.rs`의 불필요한 borrow, `leftcar-cli`에서 빠져 있던 `session stop` 구문 분석, Windows에서 연결되지 않은 모듈의 dead-code, 사이트 설치 파일 섹션의 빈 목록과 왼쪽 여백.
+- **돌리지 않은 것**: APK 링크와 Android JVM 테스트, macOS 빌드, 실기기 영상 연결, 이 커밋들의 원격 CI.
+
 ## 릴리스 줄기 통합 검증 — 2026-12-09
 
 main과 v0.1.16을 낸 줄기(`feat/viewer-window-controls`)를 30e020e로 합치고 격리 워크트리에서 검증했다. 등급: E1–E3.
