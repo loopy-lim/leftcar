@@ -82,6 +82,19 @@ export function isExternalRouteAddress(host?: string | null): boolean {
   return isTailscale(normalized) || !isPrivateOrLocal(normalized);
 }
 
+/**
+ * A LAN unicast address the viewer dialed itself: an RFC1918 literal, not
+ * loopback or link-local. The control connection already proved this route.
+ */
+function isDialableLanIp(host: string): boolean {
+  const octets = host.split(".").map(Number);
+  if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return false;
+  }
+  const [a, b] = octets;
+  return a === 10 || (a === 172 && b! >= 16 && b! <= 31) || (a === 192 && b === 168);
+}
+
 export function catalogMediaHost(
   controlEndpoint: string,
   advertisedHost?: string | null,
@@ -91,9 +104,12 @@ export function catalogMediaHost(
   const selected = connectedPeer || catalogDisplayHost(controlEndpoint);
   const publicHost = publicMediaEndpoint ? catalogDisplayHost(publicMediaEndpoint) : undefined;
 
-  // The advertised LAN address may be unreachable outside the Host's network.
-  // Keep an explicitly selected tailnet route for both control and media.
-  if (isTailscale(selected)) return selected;
+  // The route the control connection proved reachable wins whenever the
+  // viewer dialed a unicast address itself: a tailnet one, or a LAN IP that
+  // may differ from the Host's advertised address (multi-homed Host, routed
+  // subnet, or a NAT such as the Android emulator's — whose media then
+  // arrives from the dialed address, never from the advertised LAN one).
+  if (isTailscale(selected) || isDialableLanIp(selected)) return selected;
 
   // For direct LAN/loopback connections, preserve the local route or advertised LAN host.
   if (isPrivateOrLocal(selected)) {

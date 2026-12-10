@@ -231,6 +231,7 @@
 | 2026-10-13 | [2026-10-13-project-comparison.md](research/2026-10-13-project-comparison.md) | Leftcar 외부 접속·성능·안전성 비교 |
 | 2026-11-22 | [2026-11-22-udp-stability-auto-simplification.md](research/2026-11-22-udp-stability-auto-simplification.md) | GXR 34fps dip 원인 규명과 UDP 안정성 자동화 단순화 |
 | 2026-11-24 | [2026-11-24-host-4k-congestion-collapse.md](research/2026-11-24-host-4k-congestion-collapse.md) | Host 4K 혼잡 붕괴로 인한 세션 종료 진단 |
+| 2026-12-05 | [2026-12-05-linux-media-recovery-adaptive.md](research/2026-12-05-linux-media-recovery-adaptive.md) | Linux Host 미디어 경로: 복구·적응·코덱 개선 |
 
 ### 그 밖의 디렉터리
 

@@ -329,8 +329,7 @@ impl Dispatch<wl_output::WlOutput, u32> for ScanState {
 // Screen capture (wlr-screencopy)
 // ---------------------------------------------------------------------------
 
-/// A captured output frame in BGRA byte order (wl_shm ARGB8888 is
-/// little-endian XRGB, i.e. B,G,R,X in memory).
+/// A captured output frame in BGRA byte order.
 pub(crate) struct CapturedFrame {
     pub bgra: Vec<u8>,
     pub width: u32,
@@ -338,15 +337,55 @@ pub(crate) struct CapturedFrame {
     pub stride: u32,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct CaptureBufferSpec {
+    format: wl_shm::Format,
+    width: u32,
+    height: u32,
+    stride: u32,
+}
+
+impl CaptureBufferSpec {
+    fn from_offer(
+        format: WEnum<wl_shm::Format>,
+        width: u32,
+        height: u32,
+        stride: u32,
+    ) -> Result<Self, String> {
+        let format = match format {
+            WEnum::Value(format @ (wl_shm::Format::Argb8888 | wl_shm::Format::Xrgb8888)) => format,
+            other => return Err(format!("unsupported screencopy SHM format: {other:?}")),
+        };
+        Ok(Self {
+            format,
+            width,
+            height,
+            stride,
+        })
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn capture_buffer_reuse_requires_the_compositor_format_to_match() {
+    use wl_shm::Format;
+
+    let from_offer = |format| CaptureBufferSpec::from_offer(format, 1920, 1080, 7680);
+    let argb = from_offer(WEnum::Value(Format::Argb8888)).unwrap();
+    let xrgb = from_offer(WEnum::Value(Format::Xrgb8888)).unwrap();
+    assert_eq!(argb.format, Format::Argb8888);
+    assert_eq!(xrgb.format, Format::Xrgb8888);
+    assert!(argb != xrgb);
+    assert!(from_offer(WEnum::Value(Format::Rgb565)).is_err());
+}
+
 struct ShmBuffer {
     _fd: OwnedFd,
     map: *mut u8,
     map_len: usize,
-    _pool: wl_shm_pool::WlShmPool,
+    pool: wl_shm_pool::WlShmPool,
     buffer: wl_buffer::WlBuffer,
-    width: u32,
-    height: u32,
-    stride: u32,
+    spec: CaptureBufferSpec,
 }
 
 // SAFETY: the mapping is owned exclusively by this struct and only touched
@@ -357,10 +396,14 @@ impl ShmBuffer {
     fn create(
         shm: &wl_shm::WlShm,
         qh: &QueueHandle<CaptureState>,
-        width: u32,
-        height: u32,
-        stride: u32,
+        spec: CaptureBufferSpec,
     ) -> Result<Self, String> {
+        let CaptureBufferSpec {
+            format,
+            width,
+            height,
+            stride,
+        } = spec;
         let map_len = stride as usize * height as usize;
         let fd = make_memfd(map_len)?;
         // SAFETY: mmap of a private memfd we just sized; unmapped in Drop.
@@ -383,7 +426,7 @@ impl ShmBuffer {
             width as i32,
             height as i32,
             stride as i32,
-            wl_shm::Format::Argb8888,
+            format,
             qh,
             (),
         );
@@ -391,11 +434,9 @@ impl ShmBuffer {
             _fd: fd,
             map: map.cast(),
             map_len,
-            _pool: pool,
+            pool,
             buffer,
-            width,
-            height,
-            stride,
+            spec,
         })
     }
 
@@ -405,8 +446,8 @@ impl ShmBuffer {
         let mapped = unsafe { std::slice::from_raw_parts(self.map, len) };
         if y_invert {
             let mut out = mapped.to_vec();
-            let stride = self.stride as usize;
-            let rows = self.height as usize;
+            let stride = self.spec.stride as usize;
+            let rows = self.spec.height as usize;
             for row in 0..rows {
                 let src = (rows - 1 - row) * stride;
                 out[row * stride..(row + 1) * stride].copy_from_slice(&mapped[src..src + stride]);
@@ -420,6 +461,8 @@ impl ShmBuffer {
 
 impl Drop for ShmBuffer {
     fn drop(&mut self) {
+        self.buffer.destroy();
+        self.pool.destroy();
         // SAFETY: paired with the mmap in create().
         unsafe {
             let _ = libc::munmap(self.map.cast(), self.map_len);
@@ -451,7 +494,7 @@ struct CaptureState {
     scan: ScanState,
     target: Option<u32>,
     buffer: Option<ShmBuffer>,
-    buffer_meta: Option<(u32, u32, u32)>,
+    buffer_meta: Option<CaptureBufferSpec>,
     ready: Option<Result<CapturedFrame, String>>,
     failed: Option<String>,
     y_invert: bool,
@@ -573,7 +616,6 @@ impl ScreenCopier {
     /// Capture one frame. Blocks until the compositor delivers it (typically
     /// a few ms at 1080p) or a deadline passes.
     pub(crate) fn capture(&mut self) -> Result<CapturedFrame, String> {
-        let deadline = Instant::now() + Duration::from_secs(2);
         self.state.ready = None;
         self.state.buffer_meta = None;
         self.state.failed = None;
@@ -606,6 +648,13 @@ impl ScreenCopier {
         // overlay_cursor = 0: the viewer draws its own pointer; the macOS and
         // Windows paths likewise stream content without a baked-in cursor.
         let frame = manager.capture_output(0, output, &self.queue.handle(), ());
+        let result = self.copy_frame(&frame);
+        frame.destroy();
+        result
+    }
+
+    fn copy_frame(&mut self, frame: &ZwlrScreencopyFrameV1) -> Result<CapturedFrame, String> {
+        let deadline = Instant::now() + Duration::from_secs(2);
         // Requests sit in the outbound buffer until an explicit flush; without
         // this the compositor never sees the capture request.
         self.conn.flush().map_err(|e| e.to_string())?;
@@ -625,18 +674,10 @@ impl ScreenCopier {
             }
             // The frame's buffer event names the required dimensions; allocate
             // once and submit the copy request for exactly one buffer.
-            if let Some((width, height, stride)) = self.state.buffer_meta.take() {
-                let reallocate = !matches!(&self.state.buffer, Some(buffer) if
-                    buffer.width == width && buffer.height == height && buffer.stride == stride);
-                if reallocate {
+            if let Some(spec) = self.state.buffer_meta.take() {
+                if !matches!(&self.state.buffer, Some(buffer) if buffer.spec == spec) {
                     let shm = self.state.shm.clone().ok_or("wl_shm disappeared")?;
-                    self.state.buffer = Some(ShmBuffer::create(
-                        &shm,
-                        &self.queue.handle(),
-                        width,
-                        height,
-                        stride,
-                    )?);
+                    self.state.buffer = Some(ShmBuffer::create(&shm, &self.queue.handle(), spec)?);
                 }
                 let buffer = self
                     .state
@@ -784,13 +825,14 @@ impl Dispatch<ZwlrScreencopyFrameV1, ()> for CaptureState {
     ) {
         match event {
             wayland_protocols_wlr::screencopy::v1::client::zwlr_screencopy_frame_v1::Event::Buffer {
+                format,
                 width,
                 height,
                 stride,
-                ..
-            } => {
-                state.buffer_meta = Some((width, height, stride));
-            }
+            } => match CaptureBufferSpec::from_offer(format, width, height, stride) {
+                Ok(spec) => state.buffer_meta = Some(spec),
+                Err(error) => state.failed = Some(error),
+            },
             wayland_protocols_wlr::screencopy::v1::client::zwlr_screencopy_frame_v1::Event::Flags {
                 flags,
             } => match flags {
@@ -810,9 +852,9 @@ impl Dispatch<ZwlrScreencopyFrameV1, ()> for CaptureState {
                         let bgra = buffer.read_out(state.y_invert);
                         Ok(CapturedFrame {
                             bgra,
-                            width: buffer.width,
-                            height: buffer.height,
-                            stride: buffer.stride,
+                            width: buffer.spec.width,
+                            height: buffer.spec.height,
+                            stride: buffer.spec.stride,
                         })
                     }
                     None => Err("screencopy finished without a buffer".into()),

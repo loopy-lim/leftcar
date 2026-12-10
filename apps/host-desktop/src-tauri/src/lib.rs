@@ -22,8 +22,12 @@ pub mod km;
 #[cfg(target_os = "linux")]
 pub mod linux_backend;
 #[cfg(any(target_os = "linux", target_os = "windows", test))]
+mod media_adaptive;
+#[cfg(any(target_os = "linux", target_os = "windows", test))]
 mod media_feedback;
 pub mod media_pacing;
+#[cfg(any(target_os = "linux", target_os = "windows", test))]
+mod media_retransmit;
 #[cfg(any(target_os = "linux", target_os = "windows", test))]
 mod media_sender;
 pub mod pairing;

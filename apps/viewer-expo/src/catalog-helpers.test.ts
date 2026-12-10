@@ -53,6 +53,16 @@ describe("catalog media route", () => {
       expect(catalogMediaHost(endpoint, "192.168.0.134")).toBe("192.168.0.134");
     },
   );
+  it("keeps the dialed LAN peer when it differs from the advertised LAN address", () => {
+    // Android emulator: control reaches the Host at its user-mode gateway, and
+    // the Host's media comes back from that same address. The advertised LAN
+    // IP would make the viewer refuse every media datagram.
+    expect(catalogMediaHost("10.0.2.2:46579", "192.168.0.134", "10.0.2.2")).toBe("10.0.2.2");
+    expect(catalogMediaHost("10.1.2.3:7777", "192.168.0.134")).toBe("10.1.2.3");
+    expect(catalogMediaHost("172.16.4.5:7777", "192.168.0.134", "172.16.4.5")).toBe("172.16.4.5");
+    // Loopback keeps the advertised route (USB/adb control path).
+    expect(catalogMediaHost("127.0.0.1:7777", "192.168.0.134", "127.0.0.1")).toBe("192.168.0.134");
+  });
   it("preserves local route over publicMediaEndpoint when connected on LAN", () => {
     expect(catalogMediaHost("192.168.0.134:7777", "192.168.0.134", undefined, "1.217.35.59:5001")).toBe("192.168.0.134");
   });

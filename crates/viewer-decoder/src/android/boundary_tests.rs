@@ -11,6 +11,7 @@ struct Probe {
     live: Vec<usize>,
     attempts: Vec<(usize, Vec<String>)>,
     formats: HashMap<usize, Vec<String>>,
+    buffers: Vec<(String, Vec<u8>)>,
     reject: usize,
     outputs: std::collections::VecDeque<(usize, i64)>,
     releases: Vec<(usize, Option<i64>, bool)>,
@@ -62,7 +63,15 @@ unsafe extern "C" fn AMediaFormat_setInt32(f: *mut c_void, k: *const c_char, _: 
 #[no_mangle]
 extern "C" fn AMediaFormat_setString(_: *mut c_void, _: *const c_char, _: *const c_char) {}
 #[no_mangle]
-extern "C" fn AMediaFormat_setBuffer(_: *mut c_void, _: *const c_char, _: *const c_void, _: usize) {
+unsafe extern "C" fn AMediaFormat_setBuffer(
+    _: *mut c_void,
+    key: *const c_char,
+    data: *const c_void,
+    size: usize,
+) {
+    let key = unsafe { CStr::from_ptr(key) }.to_str().unwrap().to_owned();
+    let bytes = unsafe { std::slice::from_raw_parts(data.cast::<u8>(), size) }.to_vec();
+    PROBE.with_borrow_mut(|p| p.buffers.push((key, bytes)));
 }
 #[no_mangle]
 extern "C" fn AMediaCodec_configure(
@@ -131,6 +140,36 @@ fn codec_name_returns_owned_string_and_releases_each_ndk_allocation() {
     assert_eq!(decoder.codec_name(), "<unknown>");
     PROBE.with_borrow(|p| assert_eq!(p.outstanding_names, 0));
 }
+#[test]
+fn hevc_constructor_submits_one_annex_b_buffer_in_vps_sps_pps_order() {
+    PROBE.with_borrow_mut(|p| *p = Probe::default());
+    let _decoder = unsafe {
+        AndroidDecoder::new_video_named(VideoDecoderConfig {
+            codec: VideoCodec::Hevc,
+            vps: Some(&[0, 0, 0, 1, 0x40, 1]),
+            sps: &[0, 0, 1, 0x42, 1],
+            pps: &[0x44, 1],
+            width: 1920,
+            height: 1080,
+            window: 0,
+            fps: 60,
+            codec_name: None,
+            allow_mime_fallback: true,
+            max_frame_size: None,
+        })
+    }
+    .unwrap();
+    PROBE.with_borrow(|p| {
+        assert_eq!(
+            p.buffers,
+            vec![(
+                "csd-0".to_owned(),
+                vec![0, 0, 0, 1, 0x40, 1, 0, 0, 0, 1, 0x42, 1, 0, 0, 0, 1, 0x44, 1],
+            )]
+        );
+    });
+}
+
 #[test]
 fn real_constructor_retries_fresh_both_low_only_then_standard() {
     PROBE.with_borrow_mut(|p| {

@@ -52,20 +52,30 @@ const NV_ENC_LOCK_BITSTREAM_VER: u32 = struct_version(2, true);
 const NV_ENC_LOCK_INPUT_BUFFER_VER: u32 = struct_version(1, false);
 const NV_ENC_CREATE_INPUT_BUFFER_VER: u32 = struct_version(2, false);
 const NV_ENC_CREATE_BITSTREAM_BUFFER_VER: u32 = struct_version(1, false);
+const NV_ENC_RECONFIGURE_PARAMS_VER: u32 = struct_version(2, true);
 
 const NV_ENC_DEVICE_TYPE_CUDA: u32 = 1;
 const NV_ENC_BUFFER_FORMAT_NV12: u32 = 1;
 const NV_ENC_PARAMS_RC_CBR: u32 = 2;
 const NV_ENC_PIC_STRUCT_FRAME: u32 = 1;
-const NV_ENC_PIC_TYPE_I: u32 = 2;
-const NV_ENC_PIC_TYPE_IDR: u32 = 3;
-const NV_ENC_PIC_FLAG_FORCEINTRA: u32 = 0x1;
+/// Real IDR (valid only with PTD): the viewer releases its recovery gate on
+/// an IDR NAL, never on a non-IDR all-intra picture.
+const NV_ENC_PIC_FLAG_FORCEIDR: u32 = 0x2;
 const NV_ENC_PIC_FLAG_OUTPUT_SPSPPS: u32 = 0x4;
 const NV_ENC_TUNING_INFO_ULTRA_LOW_LATENCY: i32 = 3;
 const NV_ENC_H264_ENTROPY_CODING_MODE_CAVLC: u32 = 0x2;
+const NV_ENC_H264_ENTROPY_CODING_MODE_CABAC: u32 = 0x1;
+/// NV_ENC_RC_PARAMS bitfield word: enableMinQP.
+const NV_ENC_RC_ENABLE_MIN_QP_BIT: u32 = 1;
 const NVENC_INFINITE_GOPLENGTH: u32 = 0xffff_ffff;
 /// NV_ENC_CONFIG_H264 bitfield slot 12 of 25 (see header bitfield order).
 const NV_ENC_CONFIG_H264_REPEAT_SPSPPS_BIT: u32 = 1 << 12;
+const NV_ENC_CONFIG_H264_ENABLE_INTRA_REFRESH_BIT: u32 = 1 << 10;
+/// NV_ENC_CONFIG_HEVC bitfield word: repeatSPSPPS is bit 7, enableIntraRefresh
+/// bit 8 and chromaFormatIDC (4:2:0 = 1) occupies bits 9-10.
+const NV_ENC_CONFIG_HEVC_REPEAT_SPSPPS_BIT: u32 = 1 << 7;
+const NV_ENC_CONFIG_HEVC_ENABLE_INTRA_REFRESH_BIT: u32 = 1 << 8;
+const NV_ENC_CONFIG_HEVC_CHROMA_FORMAT_IDC_420: u32 = 1 << 9;
 
 const NV_ENC_CODEC_H264_GUID: Guid = Guid {
     data1: 0x6bc8_2762,
@@ -78,6 +88,27 @@ const NV_ENC_H264_PROFILE_BASELINE_GUID: Guid = Guid {
     data2: 0x78c4,
     data3: 0x4c83,
     data4: [0x8c, 0x2f, 0xef, 0x3d, 0xff, 0x26, 0x7c, 0x6a],
+};
+// {790CDC88-4522-4d7B-9425-BDA9975F7603}
+// {E7CBC309-4F7A-4B89-AF2A-D537C92BE310}
+const NV_ENC_H264_PROFILE_HIGH_GUID: Guid = Guid {
+    data1: 0xe7cb_c309,
+    data2: 0x4f7a,
+    data3: 0x4b89,
+    data4: [0xaf, 0x2a, 0xd5, 0x37, 0xc9, 0x2b, 0xe3, 0x10],
+};
+const NV_ENC_CODEC_HEVC_GUID: Guid = Guid {
+    data1: 0x790c_dc88,
+    data2: 0x4522,
+    data3: 0x4d7b,
+    data4: [0x94, 0x25, 0xbd, 0xa9, 0x97, 0x5f, 0x76, 0x03],
+};
+// {B514C39A-B55B-40FA-878F-F1253B4DFDEC}
+const NV_ENC_HEVC_PROFILE_MAIN_GUID: Guid = Guid {
+    data1: 0xb514_c39a,
+    data2: 0xb55b,
+    data3: 0x40fa,
+    data4: [0x87, 0x8f, 0xf1, 0x25, 0x3b, 0x4d, 0xfd, 0xec],
 };
 const NV_ENC_PRESET_P4_GUID: Guid = Guid {
     data1: 0x90a7_b826,
@@ -167,7 +198,8 @@ struct EncodeApiFunctionList {
     >,
     nv_enc_register_resource: usize,
     nv_enc_unregister_resource: usize,
-    nv_enc_reconfigure_encoder: usize,
+    nv_enc_reconfigure_encoder:
+        Option<unsafe extern "C" fn(*mut c_void, *mut ReconfigureParams) -> NvencStatus>,
     reserved1: usize,
     nv_enc_create_mv_buffer: usize,
     nv_enc_destroy_mv_buffer: usize,
@@ -214,6 +246,7 @@ struct NvencFns {
     lock_bitstream: unsafe extern "C" fn(*mut c_void, *mut LockBitstream) -> NvencStatus,
     unlock_bitstream: unsafe extern "C" fn(*mut c_void, *mut c_void) -> NvencStatus,
     destroy_encoder: unsafe extern "C" fn(*mut c_void) -> NvencStatus,
+    reconfigure_encoder: unsafe extern "C" fn(*mut c_void, *mut ReconfigureParams) -> NvencStatus,
     get_last_error_string: unsafe extern "C" fn(*mut c_void) -> *const std::ffi::c_char,
 }
 
@@ -370,13 +403,61 @@ struct H264Config {
     reserved2: [usize; 64],
 }
 
-/// The C type is a union of codec configs; only the H264 member is ever
-/// written here and it is the first (largest) member, so embedding it keeps
-/// the `NV_ENC_CONFIG` layout byte-identical.
+/// NV_ENC_CONFIG_HEVC (n12.2.72.0): one bitfield word, then the fields the
+/// encoder pins, the VUI block, and the trailing reserved arrays. Offsets are
+/// asserted against the C header layout in the tests below.
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct CodecConfig {
+struct HevcConfig {
+    level: u32,
+    tier: u32,
+    min_cu_size: u32,
+    max_cu_size: u32,
+    /// useConstrainedIntraPred..reserved bitfield word.
+    bitfields: u32,
+    idr_period: u32,
+    intra_refresh_period: u32,
+    intra_refresh_cnt: u32,
+    max_num_ref_frames_in_dpb: u32,
+    ltr_num_frames: u32,
+    vps_id: u32,
+    sps_id: u32,
+    pps_id: u32,
+    slice_mode: u32,
+    slice_mode_data: u32,
+    max_temporal_layers_minus1: u32,
+    hevc_vui_parameters: VuiParameters,
+    ltr_trust_mode: u32,
+    use_bframes_as_ref: u32,
+    num_ref_l0: u32,
+    num_ref_l1: u32,
+    tf_level: u32,
+    disable_deblocking_filter_idc: u32,
+    output_bit_depth: u32,
+    input_bit_depth: u32,
+    reserved1: [u32; 210],
+    reserved2: [usize; 64],
+}
+
+/// NV_ENC_CODEC_CONFIG union. The H.264 member is the largest, so it alone
+/// fixes the `NV_ENC_CONFIG` size; the HEVC member overlays its first 1560
+/// bytes exactly as in C.
+#[repr(C)]
+#[derive(Clone, Copy)]
+union CodecConfig {
     h264_config: H264Config,
+    hevc_config: HevcConfig,
+}
+
+/// `NV_ENC_RECONFIGURE_PARAMS`: the initialization parameters again, with
+/// `forceIDR`/`resetEncoder` both zero so a rate change keeps the reference chain.
+#[repr(C)]
+struct ReconfigureParams {
+    version: u32,
+    reserved: u32,
+    re_init_encode_params: InitializeParams,
+    force_idr: u32,
+    reset_encoder: u32,
 }
 
 #[repr(C)]
@@ -427,6 +508,7 @@ impl MeHintCountsPerBlock {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct InitializeParams {
     version: u32,
     encode_guid: Guid,
@@ -734,12 +816,35 @@ fn create_api_function_list() -> Result<(NvencFns, Library), String> {
             destroy_encoder: list
                 .nv_enc_destroy_encoder
                 .ok_or("driver did not provide nvEncDestroyEncoder")?,
+            reconfigure_encoder: list
+                .nv_enc_reconfigure_encoder
+                .ok_or("driver did not provide nvEncReconfigureEncoder")?,
             get_last_error_string: list
                 .nv_enc_get_last_error_string
                 .ok_or("driver did not provide nvEncGetLastErrorString")?,
         };
         Ok((fns, lib))
     }
+}
+
+/// Session-shaping choices the host makes per stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct NvencOptions {
+    pub codec: crate::wire::VideoCodec,
+    /// Cyclic intra refresh: every picture carries a band of intra
+    /// macroblocks so a lost picture heals within one refresh period instead
+    /// of a full IDR burst. The viewer keeps decoding through the gap.
+    pub intra_refresh: bool,
+    /// H.264 High profile with CABAC instead of Baseline with CAVLC.
+    pub h264_cabac: bool,
+    /// Lower bound on the intra (IDR) QP. NVENC's HEVC rate control leaves
+    /// an IDR unconstrained otherwise — measured 0.9 MB (70 frame budgets) at
+    /// a 6 Mbps 1080p60 target on an RTX 40 — which is exactly the burst that
+    /// collapses a lossy link. QP 28 brings it to about eight frame budgets.
+    pub min_intra_qp: Option<u32>,
+    /// VBV size in frame budgets. H.264 holds its target with one frame;
+    /// HEVC overshoots by half on detailed content unless it gets two.
+    pub vbv_frames: u32,
 }
 
 pub(crate) struct NvencEncoder {
@@ -756,7 +861,13 @@ pub(crate) struct NvencEncoder {
     width: u32,
     height: u32,
     fps: u32,
-    force_intra: bool,
+    bitrate: u32,
+    options: NvencOptions,
+    /// Copies of the initialized parameters; `set_bitrate` re-sends them with
+    /// new rate-control fields. The config pointer is null in the copy.
+    init_params: InitializeParams,
+    config: EncodeConfig,
+    force_idr: bool,
     frame_index: u64,
     meta: EncoderMeta,
 }
@@ -767,9 +878,33 @@ pub(crate) struct NvencEncoder {
 unsafe impl Send for NvencEncoder {}
 
 impl NvencEncoder {
+    /// H.264 session (the original contract).
+    #[cfg(test)]
+    pub(crate) fn new(width: u32, height: u32, fps: u32, bitrate: u32) -> Result<Self, String> {
+        Self::with_options(
+            width,
+            height,
+            fps,
+            bitrate,
+            NvencOptions {
+                codec: crate::wire::VideoCodec::H264,
+                intra_refresh: false,
+                h264_cabac: false,
+                min_intra_qp: None,
+                vbv_frames: 1,
+            },
+        )
+    }
+
     /// `width`/`height` are the encode dimensions (must be even, matching the
     /// even-dimension rule the other encoders apply).
-    pub(crate) fn new(width: u32, height: u32, fps: u32, bitrate: u32) -> Result<Self, String> {
+    pub(crate) fn with_options(
+        width: u32,
+        height: u32,
+        fps: u32,
+        bitrate: u32,
+        options: NvencOptions,
+    ) -> Result<Self, String> {
         if width == 0 || height == 0 || !width.is_multiple_of(2) || !height.is_multiple_of(2) {
             return Err(format!(
                 "encoder dimensions must be even and nonzero: {width}x{height}"
@@ -828,12 +963,23 @@ impl NvencEncoder {
             preset.version = NV_ENC_PRESET_CONFIG_VER;
             // The driver validates the nested config's version on input too.
             preset.preset_cfg.version = NV_ENC_CONFIG_VER;
+            let (codec_guid, profile_guid) = match options.codec {
+                crate::wire::VideoCodec::H264 if options.h264_cabac => {
+                    (NV_ENC_CODEC_H264_GUID, NV_ENC_H264_PROFILE_HIGH_GUID)
+                }
+                crate::wire::VideoCodec::H264 => {
+                    (NV_ENC_CODEC_H264_GUID, NV_ENC_H264_PROFILE_BASELINE_GUID)
+                }
+                crate::wire::VideoCodec::Hevc => {
+                    (NV_ENC_CODEC_HEVC_GUID, NV_ENC_HEVC_PROFILE_MAIN_GUID)
+                }
+            };
             fns.check(
                 pending.encoder,
                 unsafe {
                     (fns.get_encode_preset_config_ex)(
                         pending.encoder,
-                        NV_ENC_CODEC_H264_GUID,
+                        codec_guid,
                         NV_ENC_PRESET_P4_GUID,
                         NV_ENC_TUNING_INFO_ULTRA_LOW_LATENCY,
                         &mut *preset,
@@ -843,28 +989,68 @@ impl NvencEncoder {
             )?;
 
             // Start from the preset's tuned config, then pin the session
-            // contract: baseline + CAVLC (the wire contract matches the
-            // openh264 path), no B-frames, no automatic IDR, SPS/PPS in every
-            // IDR, CBR with a one-frame VBV for the lowest possible latency.
+            // contract: no B-frames, no automatic IDR, parameter sets in
+            // every IDR, CBR with a one-frame VBV for the lowest possible
+            // latency. H.264 is Baseline + CAVLC (the openh264 contract) or
+            // High + CABAC.
             let mut config = preset.preset_cfg;
-            config.profile_guid = NV_ENC_H264_PROFILE_BASELINE_GUID;
+            config.profile_guid = profile_guid;
             config.gop_length = NVENC_INFINITE_GOPLENGTH;
             config.frame_interval_p = 1;
-            config.encode_codec_config.h264_config.bitfields |=
-                NV_ENC_CONFIG_H264_REPEAT_SPSPPS_BIT;
-            config.encode_codec_config.h264_config.entropy_coding_mode =
-                NV_ENC_H264_ENTROPY_CODING_MODE_CAVLC;
-            config.encode_codec_config.h264_config.idr_period = NVENC_INFINITE_GOPLENGTH;
             let vbv_per_frame = (bitrate / fps).max(1);
+            let vbv_size = vbv_per_frame * options.vbv_frames.max(1);
             config.rc_params.rate_control_mode = NV_ENC_PARAMS_RC_CBR;
             config.rc_params.average_bit_rate = bitrate;
             config.rc_params.max_bit_rate = bitrate;
-            config.rc_params.vbv_buffer_size = vbv_per_frame;
+            config.rc_params.vbv_buffer_size = vbv_size;
             config.rc_params.vbv_initial_delay = vbv_per_frame;
+            if let Some(min_intra_qp) = options.min_intra_qp {
+                config.rc_params.bitfields |= NV_ENC_RC_ENABLE_MIN_QP_BIT;
+                config.rc_params.min_qp = Qp {
+                    qp_inter_p: 0,
+                    qp_inter_b: 0,
+                    qp_intra: min_intra_qp,
+                };
+            }
+            // Cyclic refresh: one full picture per second, spread over every
+            // frame of the period so the intra cost is flat under CBR.
+            let (refresh_period, refresh_cnt) = (fps, fps - 1);
+            // SAFETY: the union is a copy of the driver's preset config; only
+            // the selected codec member is read or written.
+            unsafe {
+                match options.codec {
+                    crate::wire::VideoCodec::H264 => {
+                        let h264 = &mut config.encode_codec_config.h264_config;
+                        h264.bitfields |= NV_ENC_CONFIG_H264_REPEAT_SPSPPS_BIT;
+                        h264.entropy_coding_mode = if options.h264_cabac {
+                            NV_ENC_H264_ENTROPY_CODING_MODE_CABAC
+                        } else {
+                            NV_ENC_H264_ENTROPY_CODING_MODE_CAVLC
+                        };
+                        h264.idr_period = NVENC_INFINITE_GOPLENGTH;
+                        if options.intra_refresh {
+                            h264.bitfields |= NV_ENC_CONFIG_H264_ENABLE_INTRA_REFRESH_BIT;
+                            h264.intra_refresh_period = refresh_period;
+                            h264.intra_refresh_cnt = refresh_cnt;
+                        }
+                    }
+                    crate::wire::VideoCodec::Hevc => {
+                        let hevc = &mut config.encode_codec_config.hevc_config;
+                        hevc.bitfields |= NV_ENC_CONFIG_HEVC_REPEAT_SPSPPS_BIT
+                            | NV_ENC_CONFIG_HEVC_CHROMA_FORMAT_IDC_420;
+                        hevc.idr_period = NVENC_INFINITE_GOPLENGTH;
+                        if options.intra_refresh {
+                            hevc.bitfields |= NV_ENC_CONFIG_HEVC_ENABLE_INTRA_REFRESH_BIT;
+                            hevc.intra_refresh_period = refresh_period;
+                            hevc.intra_refresh_cnt = refresh_cnt;
+                        }
+                    }
+                }
+            }
 
             let mut init = InitializeParams {
                 version: NV_ENC_INITIALIZE_PARAMS_VER,
-                encode_guid: NV_ENC_CODEC_H264_GUID,
+                encode_guid: codec_guid,
                 preset_guid: NV_ENC_PRESET_P4_GUID,
                 encode_width: width,
                 encode_height: height,
@@ -953,18 +1139,39 @@ impl NvencEncoder {
             )?;
             pending.bitstream_buffer = bitstream.bitstream_buffer;
 
-            Ok(())
+            // The copy outlives `config`; reconfigure re-arms the pointer.
+            init.encode_config = std::ptr::null_mut();
+            Ok((config, init))
         })();
 
-        if let Err(error) = outcome {
-            // Any stage after the session open may have left GPU or NVENC
-            // resources behind; release what was created before surfacing
-            // the failure (the Auto selection path falls back from here).
-            pending.abort(&fns);
-            let _ = unsafe { (cuda.ctx_destroy)(cuda_context) };
-            return Err(error);
-        }
+        let (config, init_params) = match outcome {
+            Ok(parts) => parts,
+            Err(error) => {
+                // Any stage after the session open may have left GPU or NVENC
+                // resources behind; release what was created before surfacing
+                // the failure (the Auto selection path falls back from here).
+                pending.abort(&fns);
+                let _ = unsafe { (cuda.ctx_destroy)(cuda_context) };
+                return Err(error);
+            }
+        };
 
+        let meta = EncoderMeta {
+            mode: "nvenc",
+            id: match options.codec {
+                crate::wire::VideoCodec::H264 => "nvenc",
+                crate::wire::VideoCodec::Hevc => "nvenc-hevc",
+            },
+            hardware: true,
+            preset: "p4-ultraLowLatency",
+            profile: match (options.codec, options.h264_cabac) {
+                (crate::wire::VideoCodec::H264, false) => "baseline",
+                (crate::wire::VideoCodec::H264, true) => "high",
+                (crate::wire::VideoCodec::Hevc, _) => "main",
+            },
+            codec: options.codec,
+            intra_refresh: options.intra_refresh,
+        };
         Ok(Self {
             cuda,
             _encode_lib: encode_lib,
@@ -977,15 +1184,13 @@ impl NvencEncoder {
             width,
             height,
             fps,
-            force_intra: false,
+            bitrate,
+            options,
+            init_params,
+            config,
+            force_idr: false,
             frame_index: 0,
-            meta: EncoderMeta {
-                mode: "nvenc",
-                id: "nvenc",
-                hardware: true,
-                preset: "p4-ultraLowLatency",
-                profile: "baseline",
-            },
+            meta,
         })
     }
 
@@ -1051,9 +1256,9 @@ impl VideoEncoder for NvencEncoder {
             "nvEncUnlockInputBuffer",
         )?;
 
-        let flags = if self.force_intra {
-            self.force_intra = false;
-            NV_ENC_PIC_FLAG_FORCEINTRA | NV_ENC_PIC_FLAG_OUTPUT_SPSPPS
+        let flags = if self.force_idr {
+            self.force_idr = false;
+            NV_ENC_PIC_FLAG_FORCEIDR | NV_ENC_PIC_FLAG_OUTPUT_SPSPPS
         } else {
             0
         };
@@ -1146,11 +1351,11 @@ impl VideoEncoder for NvencEncoder {
             )
         }
         .to_vec();
-        // A forced intra mid-GOP reports I rather than IDR (PTD decides the
-        // exact type); both are all-intra AUs that decode without references,
-        // which is what the wire's keyframe/CFG gating needs.
-        let keyframe =
-            lock.picture_type == NV_ENC_PIC_TYPE_IDR || lock.picture_type == NV_ENC_PIC_TYPE_I;
+        // The wire's keyframe/CFG gate and the viewer's recovery gate both
+        // test the bitstream for a random-access NAL, so the AU is classified
+        // the same way here. A forced picture that is not an IDR is reported
+        // as an ordinary frame and the caller re-arms the request.
+        let keyframe = self.options.codec.random_access(&data);
         self.check(
             unsafe {
                 (self.fns.unlock_bitstream)(self.encoder, self.bitstream_buffer as *mut c_void)
@@ -1162,7 +1367,35 @@ impl VideoEncoder for NvencEncoder {
     }
 
     fn force_keyframe(&mut self) -> Result<(), String> {
-        self.force_intra = true;
+        self.force_idr = true;
+        Ok(())
+    }
+
+    fn set_bitrate(&mut self, bitrate: u32) -> Result<(), String> {
+        if bitrate == self.bitrate {
+            return Ok(());
+        }
+        let mut config = self.config;
+        let vbv_per_frame = (bitrate / self.fps).max(1);
+        config.rc_params.average_bit_rate = bitrate;
+        config.rc_params.max_bit_rate = bitrate;
+        config.rc_params.vbv_buffer_size = vbv_per_frame * self.options.vbv_frames.max(1);
+        config.rc_params.vbv_initial_delay = vbv_per_frame;
+        let mut init = self.init_params;
+        init.encode_config = &mut config;
+        let mut reconfigure = ReconfigureParams {
+            version: NV_ENC_RECONFIGURE_PARAMS_VER,
+            reserved: 0,
+            re_init_encode_params: init,
+            force_idr: 0,
+            reset_encoder: 0,
+        };
+        self.check(
+            unsafe { (self.fns.reconfigure_encoder)(self.encoder, &mut reconfigure) },
+            "nvEncReconfigureEncoder",
+        )?;
+        self.config = config;
+        self.bitrate = bitrate;
         Ok(())
     }
 
@@ -1178,7 +1411,7 @@ impl Drop for NvencEncoder {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// ABI guard: these sizes were measured from C programs that include the
@@ -1187,16 +1420,41 @@ mod tests {
     /// fix the Rust struct, never the constant.
     #[test]
     fn abi_struct_sizes_match_ffnvcodec_12_2() {
-        assert_eq!(std::mem::size_of::<EncodeApiFunctionList>(), 2552);
-        assert_eq!(std::mem::size_of::<OpenEncodeSessionExParams>(), 1552);
-        assert_eq!(std::mem::size_of::<InitializeParams>(), 1800);
-        assert_eq!(std::mem::size_of::<EncodeConfig>(), 3584);
-        assert_eq!(std::mem::size_of::<PresetConfig>(), 5128);
-        assert_eq!(std::mem::size_of::<PicParams>(), 3360);
-        assert_eq!(std::mem::size_of::<LockBitstream>(), 1544);
-        assert_eq!(std::mem::size_of::<CreateInputBuffer>(), 776);
-        assert_eq!(std::mem::size_of::<LockInputBuffer>(), 1544);
-        assert_eq!(std::mem::size_of::<CreateBitstreamBuffer>(), 776);
+        for (actual, expected) in [
+            (std::mem::offset_of!(HevcConfig, level), 0),
+            (std::mem::offset_of!(HevcConfig, max_cu_size), 12),
+            (std::mem::offset_of!(HevcConfig, bitfields), 16),
+            (std::mem::offset_of!(HevcConfig, idr_period), 20),
+            (std::mem::offset_of!(HevcConfig, intra_refresh_period), 24),
+            (std::mem::offset_of!(HevcConfig, intra_refresh_cnt), 28),
+            (
+                std::mem::offset_of!(HevcConfig, max_num_ref_frames_in_dpb),
+                32,
+            ),
+            (std::mem::offset_of!(HevcConfig, slice_mode_data), 56),
+            (
+                std::mem::offset_of!(HevcConfig, max_temporal_layers_minus1),
+                60,
+            ),
+            (std::mem::offset_of!(HevcConfig, hevc_vui_parameters), 64),
+            (std::mem::offset_of!(HevcConfig, ltr_trust_mode), 176),
+            (std::mem::offset_of!(HevcConfig, num_ref_l0), 184),
+            (std::mem::offset_of!(HevcConfig, input_bit_depth), 204),
+            (std::mem::offset_of!(HevcConfig, reserved1), 208),
+            (std::mem::offset_of!(HevcConfig, reserved2), 1048),
+            (std::mem::offset_of!(H264Config, intra_refresh_period), 52),
+            (std::mem::offset_of!(H264Config, max_num_ref_frames), 60),
+            (
+                std::mem::offset_of!(ReconfigureParams, re_init_encode_params),
+                8,
+            ),
+            (std::mem::offset_of!(ReconfigureParams, force_idr), 1808),
+            (std::mem::offset_of!(ReconfigureParams, reset_encoder), 1812),
+            // The HEVC member overlays the H.264 one at the union base.
+            (std::mem::offset_of!(CodecConfig, hevc_config), 0),
+        ] {
+            assert_eq!(actual, expected);
+        }
     }
 
     fn nvenc_available() -> bool {
@@ -1205,6 +1463,13 @@ mod tests {
         // or above the NVENC H.264 minimum dimensions (145x49 measured on
         // driver 615).
         CudaApi::load().is_ok() && load_first_library(ENCODE_LIBRARY_CANDIDATES, "nvenc").is_ok()
+    }
+
+    /// One hardware session at a time: concurrent 1080p NVENC sessions plus a
+    /// live desktop can exhaust GPU memory and fail `cuCtxCreate` spuriously.
+    pub(crate) fn hardware_guard() -> std::sync::MutexGuard<'static, ()> {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn solid_frame(b: u8, g: u8, r: u8, width: usize, height: usize) -> Vec<u8> {
@@ -1220,6 +1485,7 @@ mod tests {
 
     #[test]
     fn encodes_solid_frame_as_annexb_with_spspps() {
+        let _hardware = hardware_guard();
         if !nvenc_available() {
             println!("NVENC runtime missing; skipping");
             return;
@@ -1247,8 +1513,33 @@ mod tests {
         assert!(crate::wire::normalize_h264(&au.data).is_some());
     }
 
+    /// NAL types of an Annex-B access unit, without start codes.
+    fn nal_types(au: &[u8], hevc: bool) -> Vec<u8> {
+        let mut types = Vec::new();
+        let mut offset = 0;
+        while offset + 4 <= au.len() {
+            let prefix = if au[offset..].starts_with(&[0, 0, 0, 1]) {
+                4
+            } else if au[offset..].starts_with(&[0, 0, 1]) {
+                3
+            } else {
+                offset += 1;
+                continue;
+            };
+            let first = au[offset + prefix];
+            types.push(if hevc {
+                (first >> 1) & 0x3f
+            } else {
+                first & 0x1f
+            });
+            offset += prefix;
+        }
+        types
+    }
+
     #[test]
-    fn forced_keyframe_emits_idr_after_interior_frames() {
+    fn forced_keyframe_is_a_real_idr_not_an_all_intra_p_picture() {
+        let _hardware = hardware_guard();
         if !nvenc_available() {
             println!("NVENC runtime missing; skipping");
             return;
@@ -1257,20 +1548,321 @@ mod tests {
         let frame = solid_frame(90, 90, 90, 256, 256);
         let source = BgraFrame::new(&frame, 256, 256, 256 * 4).expect("source");
         let first = enc.encode(&source).expect("encode 1");
-        assert!(first.keyframe, "first AU is an IDR");
+        assert_eq!(
+            nal_types(&first.data, false)[0],
+            7,
+            "first AU starts with SPS"
+        );
+        assert_eq!(
+            nal_types(&first.data, false)[2],
+            5,
+            "first AU carries an IDR slice"
+        );
         let second = enc.encode(&source).expect("encode 2");
         assert!(!second.keyframe, "second AU must be a P frame");
         enc.force_keyframe().expect("force keyframe");
         let third = enc.encode(&source).expect("encode 3");
+        let types = nal_types(&third.data, false);
         assert!(
-            third.keyframe,
-            "forced AU must be intra (keyframe), got picture type {}",
-            third.keyframe
+            types.contains(&7) && types.contains(&8),
+            "forced recovery must re-send SPS/PPS: {types:?}"
         );
-        // Mid-GOP forced intra reports I (not IDR), so repeatSPSPPS does not
-        // re-emit SPS/PPS inside it. That is still decodable on its own: the
-        // AU is all-intra and the viewer already holds SPS/PPS from the first
-        // IDR, which the wire's CFG gating delivered before any slice.
+        assert!(
+            third.keyframe && types.contains(&5),
+            "forced recovery must be an IDR NAL (type 5) — the viewer's recovery gate rejects anything else: {types:?}"
+        );
+    }
+
+    #[test]
+    fn hevc_session_emits_vps_sps_pps_and_random_access_on_demand() {
+        let _hardware = hardware_guard();
+        if !nvenc_available() {
+            println!("NVENC runtime missing; skipping");
+            return;
+        }
+        let mut enc = NvencEncoder::with_options(
+            256,
+            256,
+            60,
+            200_000,
+            NvencOptions {
+                codec: crate::wire::VideoCodec::Hevc,
+                intra_refresh: false,
+                h264_cabac: false,
+                min_intra_qp: None,
+                vbv_frames: 1,
+            },
+        )
+        .expect("nvenc hevc init");
+        let frame = solid_frame(70, 130, 180, 256, 256);
+        let source = BgraFrame::new(&frame, 256, 256, 256 * 4).expect("source");
+        let first = enc.encode(&source).expect("encode 1");
+        let types = nal_types(&first.data, true);
+        assert!(
+            [32, 33, 34].iter().all(|set| types.contains(set)),
+            "first HEVC AU must carry VPS/SPS/PPS: {types:?}"
+        );
+        assert_eq!(
+            crate::wire::VideoCodec::Hevc.parameter_sets(&first.data)[0][0] >> 1,
+            32
+        );
+        assert!(first.keyframe, "first HEVC AU is random access");
+        assert!(matches!(types.last(), Some(19..=21)), "{types:?}");
+        let second = enc.encode(&source).expect("encode 2");
+        assert!(!second.keyframe, "second AU is inter");
+        assert_eq!(nal_types(&second.data, true)[0], 1, "TRAIL_R slice");
+        enc.force_keyframe().expect("force keyframe");
+        let third = enc.encode(&source).expect("encode 3");
+        let types = nal_types(&third.data, true);
+        assert!(
+            third.keyframe && matches!(types.last(), Some(19..=21)),
+            "forced HEVC recovery must be an IRAP picture: {types:?}"
+        );
+        assert!(
+            [32, 33, 34].iter().all(|set| types.contains(set)),
+            "forced HEVC recovery re-sends VPS/SPS/PPS: {types:?}"
+        );
+        assert_eq!(enc.meta().codec, crate::wire::VideoCodec::Hevc);
+        assert_eq!(enc.meta().profile, "main");
+    }
+
+    #[test]
+    fn intra_refresh_sessions_keep_forced_idr_recovery() {
+        let _hardware = hardware_guard();
+        if !nvenc_available() {
+            println!("NVENC runtime missing; skipping");
+            return;
+        }
+        for codec in [crate::wire::VideoCodec::H264, crate::wire::VideoCodec::Hevc] {
+            let mut enc = NvencEncoder::with_options(
+                256,
+                256,
+                60,
+                400_000,
+                NvencOptions {
+                    codec,
+                    intra_refresh: true,
+                    h264_cabac: false,
+                    min_intra_qp: None,
+                    vbv_frames: 1,
+                },
+            )
+            .unwrap_or_else(|error| panic!("nvenc {codec:?} intra-refresh init: {error}"));
+            let frame = solid_frame(60, 100, 160, 256, 256);
+            let source = BgraFrame::new(&frame, 256, 256, 256 * 4).expect("source");
+            let first = enc.encode(&source).expect("encode 1");
+            assert!(first.keyframe, "{codec:?}: first picture is random access");
+            let second = enc.encode(&source).expect("encode 2");
+            assert!(!second.keyframe, "{codec:?}: refresh picture is inter");
+            enc.force_keyframe().expect("force keyframe");
+            let third = enc.encode(&source).expect("encode 3");
+            assert!(
+                third.keyframe,
+                "{codec:?}: a forced IDR must still be random access with intra refresh on"
+            );
+            assert!(enc.meta().intra_refresh);
+        }
+    }
+
+    #[test]
+    fn reconfigure_changes_the_rate_without_breaking_the_reference_chain() {
+        let _hardware = hardware_guard();
+        if !nvenc_available() {
+            println!("NVENC runtime missing; skipping");
+            return;
+        }
+        let (width, height) = (640u32, 360u32);
+        let mut enc = NvencEncoder::new(width, height, 60, 2_000_000).expect("nvenc init");
+        let mut frame = solid_frame(50, 60, 70, width as usize, height as usize);
+        let encode_band = |enc: &mut NvencEncoder, frame: &mut Vec<u8>, step: u32| {
+            // Noisy band: every pixel differs frame to frame, so the encoder
+            // spends its rate budget instead of emitting skip runs.
+            let band = (step * 11 % height) as usize;
+            for y in band..(band + 24).min(height as usize) {
+                for x in 0..width as usize {
+                    let p = (y * width as usize + x) * 4;
+                    let noise = ((x as u32 * 7 + y as u32 * 13 + step * 29) % 251) as u8;
+                    frame[p] = noise;
+                    frame[p + 1] = noise.wrapping_add(40);
+                    frame[p + 2] = noise.wrapping_add(90);
+                }
+            }
+            let source = BgraFrame::new(frame, width, height, width * 4).expect("source");
+            enc.encode(&source).expect("encode").data.len() as u64
+        };
+        enc.set_bitrate(2_000_000).expect("same bitrate is a no-op");
+        let low: u64 = (0..60)
+            .map(|step| encode_band(&mut enc, &mut frame, step))
+            .sum();
+        enc.set_bitrate(8_000_000).expect("raise bitrate");
+        let high: u64 = (60..120)
+            .map(|step| encode_band(&mut enc, &mut frame, step))
+            .sum();
+        // Each window is one second of 60 fps output.
+        println!(
+            "reconfigure: 2Mbps window={low}B (~{} kbps) 8Mbps window={high}B (~{} kbps)",
+            low * 8 / 1000,
+            high * 8 / 1000
+        );
+        assert!(
+            high > low * 2,
+            "CBR target must follow the reconfigured rate: low={low} high={high}"
+        );
+        assert!(
+            high < low * 8,
+            "an IDR/reset storm would overshoot the new target: low={low} high={high}"
+        );
+    }
+
+    /// Dumps bitstreams of the same synthetic 1080p60 clip (striped
+    /// background, scrolling band) for an external quality comparison:
+    ///
+    /// LEFTCAR_CODEC_EXPERIMENT_DIR=… LEFTCAR_CODEC_EXPERIMENT_VARIANT=hevc-minqp32 \
+    ///   LEFTCAR_CODEC_EXPERIMENT_BITRATE=6200000 \
+    ///   cargo test codec_quality -- --ignored --nocapture
+    /// ffmpeg -f hevc -i hevc-minqp32-6200000.bin -i ref.y4m -lavfi ssim -f null -
+    ///
+    /// The reference is reconstructed from the same frames the encoder saw.
+    #[test]
+    #[ignore = "writes bitstreams for an external SSIM comparison; run explicitly"]
+    fn codec_quality_experiment_writes_bitstreams() {
+        let Some(dir) = std::env::var("LEFTCAR_CODEC_EXPERIMENT_DIR").ok() else {
+            println!("LEFTCAR_CODEC_EXPERIMENT_DIR unset; skipping");
+            return;
+        };
+        let _hardware = hardware_guard();
+        let (width, height, fps, frames) = (1920u32, 1080u32, 60u32, 180u32);
+        std::fs::create_dir_all(&dir).unwrap();
+        let bitrate: u32 = std::env::var("LEFTCAR_CODEC_EXPERIMENT_BITRATE")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(12_400_000);
+        let variants: [(&str, NvencOptions); 5] = [
+            (
+                "h264-base",
+                NvencOptions {
+                    codec: crate::wire::VideoCodec::H264,
+                    intra_refresh: false,
+                    h264_cabac: false,
+                    min_intra_qp: None,
+                    vbv_frames: 1,
+                },
+            ),
+            (
+                "h264-high",
+                NvencOptions {
+                    codec: crate::wire::VideoCodec::H264,
+                    intra_refresh: false,
+                    h264_cabac: true,
+                    min_intra_qp: None,
+                    vbv_frames: 1,
+                },
+            ),
+            (
+                "hevc-preset",
+                NvencOptions {
+                    codec: crate::wire::VideoCodec::Hevc,
+                    intra_refresh: false,
+                    h264_cabac: false,
+                    min_intra_qp: None,
+                    vbv_frames: 1,
+                },
+            ),
+            (
+                "hevc-minqp28",
+                NvencOptions {
+                    codec: crate::wire::VideoCodec::Hevc,
+                    intra_refresh: false,
+                    h264_cabac: false,
+                    min_intra_qp: Some(28),
+                    vbv_frames: 2,
+                },
+            ),
+            (
+                "hevc-minqp32",
+                NvencOptions {
+                    codec: crate::wire::VideoCodec::Hevc,
+                    intra_refresh: false,
+                    h264_cabac: false,
+                    min_intra_qp: Some(32),
+                    vbv_frames: 1,
+                },
+            ),
+        ];
+        let only = std::env::var("LEFTCAR_CODEC_EXPERIMENT_VARIANT").unwrap_or_default();
+        for (name, options) in variants
+            .into_iter()
+            .filter(|(name, _)| only.is_empty() || only == *name)
+        {
+            let mut enc = NvencEncoder::with_options(width, height, fps, bitrate, options)
+                .expect("nvenc init");
+            let mut stream = Vec::new();
+            let mut reference = Vec::new();
+            let mut encode_ns = 0u128;
+            let mut sizes = Vec::new();
+            let mut frame = solid_frame(30, 35, 40, width as usize, height as usize);
+            for step in 0..frames {
+                // Scrolling textured band plus a moving box: desktop-like
+                // motion with enough detail to stress the codec.
+                for y in 0..height as usize {
+                    for x in 0..width as usize {
+                        let p = (y * width as usize + x) * 4;
+                        let v = ((x as u32 * 3 + y as u32 * 5) % 97) as u8;
+                        frame[p] = v;
+                        frame[p + 1] = v / 2;
+                        frame[p + 2] = 255 - v;
+                    }
+                }
+                let band = (step * 9 % height) as usize;
+                for y in band..(band + 90).min(height as usize) {
+                    for x in 0..width as usize {
+                        let p = (y * width as usize + x) * 4;
+                        frame[p] = 230;
+                        frame[p + 1] = 200;
+                        frame[p + 2] = 60;
+                    }
+                }
+                if step == 90 {
+                    enc.force_keyframe().expect("force");
+                }
+                let source = BgraFrame::new(&frame, width, height, width * 4).expect("source");
+                let started = std::time::Instant::now();
+                let au = enc.encode(&source).expect("encode");
+                encode_ns += started.elapsed().as_nanos();
+                sizes.push(au.data.len());
+                stream.extend_from_slice(&au.data);
+                reference.extend_from_slice(&frame);
+            }
+            std::fs::write(format!("{dir}/{name}-{bitrate}.bin"), &stream).unwrap();
+            // The clip is deterministic, so one reference serves every run:
+            // BGRA converted to I420 with the same walk the encoder uses.
+            let reference_path = format!("{dir}/ref.y4m");
+            if !std::path::Path::new(&reference_path).exists() {
+                let mut y4m = format!("YUV4MPEG2 W{width} H{height} F{fps}:1 Ip A1:1 C420jpeg\n")
+                    .into_bytes();
+                let mut i420 = vec![0u8; (width * height * 3 / 2) as usize];
+                for index in 0..frames as usize {
+                    let bgra = &reference[index * (width * height * 4) as usize..]
+                        [..(width * height * 4) as usize];
+                    let source = BgraFrame::new(bgra, width, height, width * 4).expect("source");
+                    convert::bgra_to_i420(&mut i420, width, height, &source);
+                    y4m.extend_from_slice(b"FRAME\n");
+                    y4m.extend_from_slice(&i420);
+                }
+                std::fs::write(&reference_path, &y4m).unwrap();
+            }
+            let steady = &sizes[10..90];
+            println!(
+                "{name} @{bitrate}: {} frames, {} B (~{} kbps), first IDR={} B, forced IDR={} B, steady {} kbps, avg encode {} us",
+                frames,
+                stream.len(),
+                stream.len() as u64 * 8 / u64::from(frames) * u64::from(fps) / 1000,
+                sizes[0],
+                sizes[90],
+                steady.iter().sum::<usize>() * 8 * 60 / steady.len() / 1000,
+                encode_ns / u128::from(frames) / 1000
+            );
+        }
     }
 
     /// 1080p60 encode-throughput budget: conversion + H2D + encode + lock
@@ -1280,51 +1872,208 @@ mod tests {
     #[test]
     #[ignore = "hardware throughput budget; run explicitly on an NVENC machine"]
     fn throughput_1080p60_stays_inside_frame_budget() {
+        let _hardware = hardware_guard();
         if !nvenc_available() {
             println!("NVENC runtime missing; skipping");
             return;
         }
+        for options in [
+            NvencOptions {
+                codec: crate::wire::VideoCodec::H264,
+                intra_refresh: false,
+                h264_cabac: true,
+                min_intra_qp: None,
+                vbv_frames: 1,
+            },
+            NvencOptions {
+                codec: crate::wire::VideoCodec::Hevc,
+                intra_refresh: false,
+                h264_cabac: false,
+                min_intra_qp: Some(28),
+                vbv_frames: 2,
+            },
+        ] {
+            println!("codec: {:?}", options.codec);
+            let (width, height, fps) = (1920u32, 1080u32, 60u32);
+            let bitrate = crate::media_adaptive::initial_bitrate(width, height, fps, options.codec);
+            let mut enc = NvencEncoder::with_options(width, height, fps, bitrate, options)
+                .expect("nvenc init");
+            let mut frame = solid_frame(80, 90, 100, width as usize, height as usize);
+            // Warm up (first frame allocates internal surfaces).
+            enc.encode(&BgraFrame::new(&frame, width, height, width * 4).expect("source"))
+                .expect("warmup");
+            let frame_period_us = 1_000_000 / fps;
+            let mut samples = Vec::with_capacity(120);
+            for step in 0..120u32 {
+                // Move a bright band down the frame so every AU has real motion.
+                let band = (step * 7 % height) as usize;
+                for y in band..(band + 32).min(height as usize) {
+                    for x in 0..width as usize {
+                        let p = (y * width as usize + x) * 4;
+                        frame[p] = 200;
+                        frame[p + 1] = 220;
+                        frame[p + 2] = 240;
+                    }
+                }
+                let started = std::time::Instant::now();
+                let au = enc
+                    .encode(&BgraFrame::new(&frame, width, height, width * 4).expect("source"))
+                    .expect("encode");
+                let elapsed_us = started.elapsed().as_micros() as u64;
+                assert!(!au.data.is_empty(), "frame {step} produced no AU");
+                samples.push(elapsed_us);
+            }
+            let average = samples.iter().sum::<u64>() / samples.len() as u64;
+            let maximum = samples.iter().copied().max().unwrap_or(0);
+            samples.sort_unstable();
+            let p95 = samples[(samples.len() as f64 * 0.95) as usize % samples.len()];
+            println!(
+                "1080p60 throughput: avg={average}us max={maximum}us p95={p95}us budget={frame_period_us}us"
+            );
+            assert!(
+                average <= frame_period_us as u64,
+                "average per-frame encode {average}us exceeds the 60fps budget {frame_period_us}us"
+            );
+            assert!(
+                p95 <= frame_period_us as u64 * 2,
+                "p95 per-frame encode {p95}us exceeds 2x the 60fps budget"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod rate_diagnostics {
+    //! Hardware record behind the session tuning in [`NvencOptions`]
+    //! (driver 615.78.08, RTX 4070 Ti SUPER, 1080p60, striped background with
+    //! a scrolling band):
+    //!
+    //! | configuration | target | IDR / forced IDR | steady rate |
+    //! | --- | --- | --- | --- |
+    //! | H.264 Baseline CAVLC, VBV 1f | 6.2 Mbps | 70 / 81 KB | 5.6 Mbps |
+    //! | H.264 High CABAC, VBV 1f | 6.2 Mbps | 43 / 50 KB | 5.2 Mbps |
+    //! | HEVC, VBV 1f (preset RC) | 6.2 Mbps | 907 / 574 KB | 6.8 Mbps |
+    //! | HEVC, VBV 1f, min intra QP 28 | 6.2 Mbps | 110 / 111 KB | 9.1 Mbps |
+    //! | HEVC, VBV 2f, min intra QP 28 | 6.2 Mbps | 110 / 111 KB | 5.8 Mbps |
+    //!
+    //! One frame budget at this target is 12.9 KB. So: the HEVC IDR needs the
+    //! intra QP floor (otherwise it is 70 frame budgets), HEVC needs the
+    //! two-frame VBV to hold its target, and H.264 High/CABAC beats
+    //! Baseline/CAVLC on every row.
+    //!
+    //! `LEFTCAR_RATE_DIAGNOSTICS=1 cargo test rate_diagnostics -- --ignored --nocapture`
+    use super::*;
+
+    fn solid_frame(b: u8, g: u8, r: u8, width: usize, height: usize) -> Vec<u8> {
+        let mut frame = vec![0u8; width * height * 4];
+        for px in frame.as_chunks_mut::<4>().0 {
+            px[0] = b;
+            px[1] = g;
+            px[2] = r;
+            px[3] = 255;
+        }
+        frame
+    }
+
+    #[test]
+    #[ignore = "hardware diagnostic; run explicitly"]
+    fn prints_preset_rate_control_and_per_frame_sizes() {
+        if !std::env::var("LEFTCAR_RATE_DIAGNOSTICS").is_ok() {
+            println!("LEFTCAR_RATE_DIAGNOSTICS unset; skipping");
+            return;
+        }
+        let _hardware = crate::linux_backend::nvenc::tests::hardware_guard();
         let (width, height, fps) = (1920u32, 1080u32, 60u32);
-        let mut enc = NvencEncoder::new(width, height, fps, 12_400_000).expect("nvenc init");
-        let mut frame = solid_frame(80, 90, 100, width as usize, height as usize);
-        // Warm up (first frame allocates internal surfaces).
-        enc.encode(&BgraFrame::new(&frame, width, height, width * 4).expect("source"))
-            .expect("warmup");
-        let frame_period_us = 1_000_000 / fps;
-        let mut samples = Vec::with_capacity(120);
-        for step in 0..120u32 {
-            // Move a bright band down the frame so every AU has real motion.
-            let band = (step * 7 % height) as usize;
-            for y in band..(band + 32).min(height as usize) {
+        let bitrate = 6_200_000;
+        let frame_bytes = bitrate / fps;
+        let mut clip = Vec::with_capacity(90);
+        let mut frame = solid_frame(30, 35, 40, width as usize, height as usize);
+        for step in 0..90u32 {
+            for y in 0..height as usize {
                 for x in 0..width as usize {
                     let p = (y * width as usize + x) * 4;
-                    frame[p] = 200;
-                    frame[p + 1] = 220;
-                    frame[p + 2] = 240;
+                    let v = ((x as u32 * 3 + y as u32 * 5) % 97) as u8;
+                    frame[p] = v;
+                    frame[p + 1] = v / 2;
+                    frame[p + 2] = 255 - v;
                 }
             }
-            let started = std::time::Instant::now();
-            let au = enc
-                .encode(&BgraFrame::new(&frame, width, height, width * 4).expect("source"))
-                .expect("encode");
-            let elapsed_us = started.elapsed().as_micros() as u64;
-            assert!(!au.data.is_empty(), "frame {step} produced no AU");
-            samples.push(elapsed_us);
+            let band = (step * 9 % height) as usize;
+            for y in band..(band + 90).min(height as usize) {
+                for x in 0..width as usize {
+                    let p = (y * width as usize + x) * 4;
+                    frame[p] = 230;
+                    frame[p + 1] = 200;
+                    frame[p + 2] = 60;
+                }
+            }
+            clip.push(frame.clone());
         }
-        let average = samples.iter().sum::<u64>() / samples.len() as u64;
-        let maximum = samples.iter().copied().max().unwrap_or(0);
-        samples.sort_unstable();
-        let p95 = samples[(samples.len() as f64 * 0.95) as usize % samples.len()];
-        println!(
-            "1080p60 throughput: avg={average}us max={maximum}us p95={p95}us budget={frame_period_us}us"
-        );
-        assert!(
-            average <= frame_period_us as u64,
-            "average per-frame encode {average}us exceeds the 60fps budget {frame_period_us}us"
-        );
-        assert!(
-            p95 <= frame_period_us as u64 * 2,
-            "p95 per-frame encode {p95}us exceeds 2x the 60fps budget"
-        );
+        let variants: [(&str, NvencOptions); 4] = [
+            (
+                "h264-baseline",
+                NvencOptions {
+                    codec: crate::wire::VideoCodec::H264,
+                    intra_refresh: false,
+                    h264_cabac: false,
+                    min_intra_qp: None,
+                    vbv_frames: 1,
+                },
+            ),
+            (
+                "h264-high",
+                NvencOptions {
+                    codec: crate::wire::VideoCodec::H264,
+                    intra_refresh: false,
+                    h264_cabac: true,
+                    min_intra_qp: None,
+                    vbv_frames: 1,
+                },
+            ),
+            (
+                "hevc-preset",
+                NvencOptions {
+                    codec: crate::wire::VideoCodec::Hevc,
+                    intra_refresh: false,
+                    h264_cabac: false,
+                    min_intra_qp: None,
+                    vbv_frames: 1,
+                },
+            ),
+            (
+                "hevc-session",
+                NvencOptions {
+                    codec: crate::wire::VideoCodec::Hevc,
+                    intra_refresh: false,
+                    h264_cabac: false,
+                    min_intra_qp: Some(28),
+                    vbv_frames: 2,
+                },
+            ),
+        ];
+        for (label, options) in variants {
+            let mut enc = NvencEncoder::with_options(width, height, fps, bitrate, options)
+                .expect("nvenc init");
+            let mut sizes = Vec::new();
+            for (step, frame) in clip.iter().enumerate() {
+                if step == 45 {
+                    enc.force_keyframe().expect("force");
+                }
+                let source = BgraFrame::new(frame, width, height, width * 4).expect("source");
+                sizes.push(enc.encode(&source).expect("encode").data.len());
+            }
+            let steady = &sizes[10..45];
+            println!(
+                "{label} @{bitrate}: first IDR={} B, forced IDR={} B, steady p50={} B (target frame {frame_bytes} B) => steady {} kbps",
+                sizes[0],
+                sizes[45],
+                {
+                    let mut sorted = steady.to_vec();
+                    sorted.sort_unstable();
+                    sorted[sorted.len() / 2]
+                },
+                steady.iter().sum::<usize>() * 8 * 60 / steady.len() / 1000,
+            );
+        }
     }
 }

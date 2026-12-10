@@ -97,6 +97,10 @@ pub(crate) struct RendererControl {
     pub(crate) frame_gaps: AtomicU64,
     pub(crate) last_feed_us: AtomicU64,
     pub(crate) network_rtt_ms: AtomicU64,
+    // The host runs cyclic intra refresh (announced by its LSI1 packet): a
+    // lost delta heals within one refresh period, so gaps feed through
+    // instead of freezing for a recovery IDR.
+    pub(crate) intra_refresh: AtomicBool,
     pub(crate) capture_to_decoder_ms: AtomicU64,
     pub(crate) encode_to_decoder_ms: AtomicU64,
     pub(crate) wire_to_decoder_ms: AtomicU64,
@@ -182,6 +186,7 @@ impl RendererControl {
             frame_gaps: AtomicU64::new(0),
             last_feed_us: AtomicU64::new(0),
             network_rtt_ms: AtomicU64::new(LATENCY_UNKNOWN),
+            intra_refresh: AtomicBool::new(false),
             capture_to_decoder_ms: AtomicU64::new(LATENCY_UNKNOWN),
             encode_to_decoder_ms: AtomicU64::new(LATENCY_UNKNOWN),
             wire_to_decoder_ms: AtomicU64::new(LATENCY_UNKNOWN),

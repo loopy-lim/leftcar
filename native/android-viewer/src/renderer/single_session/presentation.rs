@@ -48,6 +48,10 @@ pub(super) fn present_completed_frames(
         // A single tail-latency delta should render late instead of
         // invalidating the whole reference chain. Enter recovery only
         // after three consecutive over-budget deltas.
+        // Cyclic intra refresh: the host re-codes a band of every picture, so
+        // a gap heals by itself and the stream keeps feeding (see
+        // `should_feed_frame` / `should_freeze_after_network_loss`).
+        let intra_refresh = control.intra_refresh.load(Ordering::Relaxed);
         let over_budget = !keyframe && capture_age_ms.is_some_and(|age| age > stale_budget_ms);
         let (stale_streak, should_resync) =
             stale_streak_advance(renderer_stats.consecutive_stale, keyframe, over_budget);
@@ -90,7 +94,7 @@ pub(super) fn present_completed_frames(
                     control
                         .frame_gaps
                         .store(renderer_stats.frame_gaps, Ordering::Relaxed);
-                    let freeze = should_freeze_after_network_loss(missing, keyframe);
+                    let freeze = should_freeze_after_network_loss(missing, keyframe, intra_refresh);
                     log_info!(
                         "UDP access-unit gap detected at id={} reason=networkLoss missing={} freeze={}",
                         frame.id,
@@ -104,6 +108,7 @@ pub(super) fn present_completed_frames(
                         // delta invalidates the low-latency reference chain,
                         // so hold the last good Surface image while the
                         // recovery IDR is requested through the 250ms gate.
+                        // (Not reached with intra refresh: `freeze` is false.)
                         // awaiting_keyframe drives the feed gate below, so
                         // dependent deltas are discarded WITHOUT a MediaCodec
                         // flush — the recovery keyframe resumes feeding and
@@ -122,7 +127,7 @@ pub(super) fn present_completed_frames(
                             );
                     if keyframe {
                         *awaiting_keyframe = false;
-                    } else if !*awaiting_keyframe {
+                    } else if !*awaiting_keyframe && !intra_refresh {
                         // The selected delta may depend on one of the AUs
                         // intentionally discarded by the live-edge policy.
                         // Same no-flush freeze as a network loss: start one
@@ -146,7 +151,7 @@ pub(super) fn present_completed_frames(
                 }
             }
 
-            if should_feed_frame(gap_reason, keyframe) {
+            if should_feed_frame(gap_reason, keyframe, intra_refresh) {
                 let outcome = if !*awaiting_keyframe || keyframe {
                     decoder.as_mut().map(|decoder| {
                         feed_and_render(decoder, &frame, aus, fps, renderer_stats, control)

@@ -82,7 +82,37 @@ pub struct MediaPacer {
     burst_packets: u64,
     burst_bytes: usize,
     tcp: bool,
+    plaintext_limit: usize,
     terminal: Option<DrainError>,
+}
+
+/// Wire bytes per second the pacer may submit for one second of encoded
+/// output: the payload plus LT/AEAD/TCP framing, FEC parity at the current
+/// level (`parity_per_group` rows per full eight-fragment group plus one tail
+/// parity per AU) and one configuration packet per AU, times the headroom.
+pub fn transport_bytes_per_second(
+    bitrate: u32,
+    fps: u32,
+    tcp: bool,
+    plaintext_limit: usize,
+    parity_per_group: usize,
+) -> u64 {
+    let plaintext_limit =
+        plaintext_limit.clamp(crate::wire::REMOTE_DATAGRAM, crate::wire::MAX_DATAGRAM);
+    let payload_limit = plaintext_limit - crate::wire::FRAME_HEADER_V2_LEN;
+    let overhead = secure_channel::COUNTER_LEN + secure_channel::TAG_LEN + if tcp { 4 } else { 0 };
+    let payload_rate = u64::from(bitrate.max(1)).div_ceil(8);
+    let frames = u64::from(fps.max(1));
+    let fragments = payload_rate.div_ceil(payload_limit as u64) + frames;
+    let parity_count = fragments.div_ceil(8)
+        * parity_per_group.max(crate::fec::DEFAULT_FULL_GROUP_PARITY) as u64
+        + frames;
+    let parity_wire = payload_limit + 2 + crate::wire::PARITY_HEADER + overhead;
+    PACING_HEADROOM
+        * (payload_rate
+            + fragments * (crate::wire::FRAME_HEADER_V1_LEN + overhead) as u64
+            + parity_count * parity_wire as u64
+            + frames * (plaintext_limit + overhead) as u64)
 }
 
 impl MediaPacer {
@@ -99,23 +129,17 @@ impl MediaPacer {
     ) -> Self {
         let plaintext_limit =
             plaintext_limit.clamp(crate::wire::REMOTE_DATAGRAM, crate::wire::MAX_DATAGRAM);
-        let payload_limit = plaintext_limit - crate::wire::FRAME_HEADER_V2_LEN;
         // Encoded budget plus actual LT/AEAD/TCP framing, existing full8 FEC
         // parity (2/8), one rounded fragment and one tail parity per AU.
         // Reserve a full ordinary CFG per AU too. This bounds steady configured
         // payload without permanent debt from parity/encryption overhead.
-        let overhead =
-            secure_channel::COUNTER_LEN + secure_channel::TAG_LEN + if tcp { 4 } else { 0 };
-        let payload_rate = u64::from(bitrate.max(1)).div_ceil(8);
-        let frames = u64::from(fps.max(1));
-        let fragments = payload_rate.div_ceil(payload_limit as u64) + frames;
-        let parity_count = fragments.div_ceil(8) * fec_core::parity_count(8) as u64 + frames;
-        let parity_wire = payload_limit + 2 + crate::wire::PARITY_HEADER + overhead;
-        let bytes_per_second = PACING_HEADROOM
-            * (payload_rate
-                + fragments * (crate::wire::FRAME_HEADER_V1_LEN + overhead) as u64
-                + parity_count * parity_wire as u64
-                + frames * (plaintext_limit + overhead) as u64);
+        let bytes_per_second = transport_bytes_per_second(
+            bitrate,
+            fps,
+            tcp,
+            plaintext_limit,
+            crate::fec::DEFAULT_FULL_GROUP_PARITY,
+        );
         Self {
             metrics: DrainMetrics::default(),
             bytes_per_second: bytes_per_second as f64,
@@ -124,8 +148,28 @@ impl MediaPacer {
             burst_packets: 0,
             burst_bytes: 0,
             tcp,
+            plaintext_limit: plaintext_limit
+                .clamp(crate::wire::REMOTE_DATAGRAM, crate::wire::MAX_DATAGRAM),
             terminal: None,
         }
+    }
+
+    /// Follow an adaptive decision: the new CBR target and FEC level set the
+    /// transport budget. Accumulated credit stays, so a cut never causes a
+    /// catch-up burst and a raise cannot outpace the new rate.
+    pub fn retune(&mut self, bitrate: u32, fps: u32, parity_per_group: usize) {
+        self.bytes_per_second = transport_bytes_per_second(
+            bitrate,
+            fps,
+            self.tcp,
+            self.plaintext_limit,
+            parity_per_group,
+        ) as f64;
+        self.credit = self.credit.min(MAX_BURST_BYTES as f64);
+    }
+
+    pub fn plaintext_limit(&self) -> usize {
+        self.plaintext_limit
     }
 
     pub fn metrics(&self) -> &DrainMetrics {
@@ -325,6 +369,31 @@ impl MediaPacer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retune_follows_bitrate_and_parity_without_a_credit_jump() {
+        let start = Duration::from_secs(10);
+        let mut pacer = MediaPacer::with_plaintext_limit(10_000_000, 60, false, start, 1_400);
+        let base = pacer.transport_bytes_per_second();
+        pacer.credit = 1_000.0;
+        pacer.retune(5_000_000, 60, 2);
+        assert!(pacer.transport_bytes_per_second() < base);
+        assert_eq!(pacer.credit, 1_000.0, "a cut must not mint credit");
+        pacer.retune(20_000_000, 60, 4);
+        assert!(pacer.transport_bytes_per_second() > base * 2);
+        // Parity rows add wire budget on top of the same payload.
+        let two = transport_bytes_per_second(10_000_000, 60, false, 1_400, 2);
+        let four = transport_bytes_per_second(10_000_000, 60, false, 1_400, 4);
+        assert!(four > two);
+        assert_eq!(
+            transport_bytes_per_second(10_000_000, 60, false, 1_400, 0),
+            two,
+            "a zero parity level means the default"
+        );
+        // The remote (1200 B) budget simply prices smaller parity datagrams.
+        let remote = transport_bytes_per_second(10_000_000, 60, false, 1_200, 2);
+        assert!(remote > two * 95 / 100 && remote < two);
+    }
     use crate::{fec, wire};
     struct FakeIo {
         now: Duration,

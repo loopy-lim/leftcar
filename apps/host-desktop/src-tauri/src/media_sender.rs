@@ -430,6 +430,17 @@ impl MediaSender {
         }
     }
 
+    /// The same sealer, nonce sequence and lease aimed at the viewer's mapped
+    /// media address. Only a UDP destination moves; TCP media never redirects.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub(crate) fn redirected_to(&self, source: SocketAddr) -> Self {
+        let mut next = self.clone();
+        if let MediaSocket::UdpTo(socket, _) = &self.socket {
+            next.socket = MediaSocket::UdpTo(socket.clone(), source);
+        }
+        next
+    }
+
     pub(crate) fn udp_peer(&self) -> Option<SocketAddr> {
         match &self.socket {
             MediaSocket::Udp(socket) => socket.peer_addr().ok(),

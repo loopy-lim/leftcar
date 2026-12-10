@@ -177,6 +177,12 @@ pub(super) fn consume_viewer_response(
         control.stop.store(true, Ordering::SeqCst);
         return true;
     }
+    if let Some(flags) = crate::media_datagram::parse_session_info(packet) {
+        let intra_refresh = flags & crate::media_datagram::SESSION_INFO_INTRA_REFRESH != 0;
+        control.intra_refresh.store(intra_refresh, Ordering::SeqCst);
+        log_info!("host session capabilities: intra_refresh={intra_refresh}");
+        return true;
+    }
     if let Some(ack) = parse_ack(packet) {
         control.acknowledge_input(ack.sequence, monotonic_us());
         if let Some(enabled) = ack.enabled {

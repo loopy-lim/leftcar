@@ -1,14 +1,15 @@
-//! Linux Host H.264 encoders behind a small trait. The software fallback is
-//! the system libopenh264 through its stable C vtable API, loaded with
-//! libloading like the macOS capture shim. The hardware path lives in
-//! [`super::nvenc`]; the session selects automatically at start (see
+//! Linux Host video encoders behind a small trait. The software fallback is
+//! H.264 through the system libopenh264 and its stable C vtable API, loaded
+//! with libloading like the macOS capture shim. The hardware path lives in
+//! [`super::nvenc`] (H.264 or HEVC); the session selects at start (see
 //! [`create_video_encoder`]) and reports what it picked through session
 //! stats. No build-script codegen and no new crate dependencies; the
 //! libraries are runtime requirements (Arch `openh264`, `nvidia-utils`).
 //!
 //! Contract with the shared media path: one Annex-B access unit per output,
-//! no B-frames, SPS/PPS available up front via `parameter_sets()`, IDR on
-//! demand via `force_keyframe()` (docs/plans/2026-11-01-linux-host.md 설계).
+//! no B-frames, parameter sets available up front, a real IDR (random-access
+//! NAL, not an all-intra P picture) on demand via `force_keyframe()`
+//! (docs/plans/2026-11-01-linux-host.md 설계).
 
 use libloading::Library;
 
@@ -207,8 +208,9 @@ type EncoderHandle = std::ffi::c_void;
 type CreateFn = unsafe extern "C" fn(*mut *mut EncoderHandle) -> i32;
 type DestroyFn = unsafe extern "C" fn(*mut EncoderHandle);
 
-// ENCODER_OPTION_DATAFORMAT = 0 (codec_app_def.h).
+// Option ids from codec_app_def.h (verified against openh264 2.6.0).
 const ENCODER_OPTION_DATAFORMAT: i32 = 0;
+const ENCODER_OPTION_BITRATE: i32 = 5;
 
 /// Candidates ordered newest soname first; every distro keeps at least one.
 const LIBRARY_CANDIDATES: &[&str] = &[
@@ -257,15 +259,26 @@ pub(crate) struct EncoderMeta {
     pub preset: &'static str,
     /// `StatsInfo::encoder_profile`.
     pub profile: &'static str,
+    /// Bitstream codec; decides the configuration datagram and the AU
+    /// keyframe test on the wire.
+    pub codec: crate::wire::VideoCodec,
+    /// The encoder refreshes the whole picture cyclically (no IDR needed to
+    /// heal a loss). Mirrored to the viewer through the session-info packet.
+    pub intra_refresh: bool,
 }
 
-/// One Annex-B AU per `encode` call, no B-frames, IDR on demand. Used only
-/// from the capture thread that owns the session worker.
+/// One Annex-B AU per `encode` call, no B-frames, random access on demand.
+/// Used only from the capture thread that owns the session worker.
 pub(crate) trait VideoEncoder: Send {
     /// Encode one BGRA frame into an Annex-B access unit. The frame is
     /// scaled to the encode dimensions if they differ from `source`.
     fn encode(&mut self, source: &BgraFrame) -> Result<EncodedAu, String>;
+    /// The next AU must carry a random-access picture (IDR), not merely an
+    /// all-intra P/I picture: the viewer only releases its recovery gate on
+    /// an IDR NAL.
     fn force_keyframe(&mut self) -> Result<(), String>;
+    /// Change the CBR target without disturbing the reference chain.
+    fn set_bitrate(&mut self, bitrate: u32) -> Result<(), String>;
     fn meta(&self) -> EncoderMeta;
 }
 
@@ -276,6 +289,16 @@ pub(crate) enum EncoderPreference {
     Auto,
     Hardware,
     Software,
+}
+
+/// `LEFTCAR_LINUX_CODEC` values. Auto mirrors the macOS policy: HEVC first on
+/// NVENC (about 30% fewer bits for the same picture on the same wire), H.264
+/// when the hardware session refuses it or the software encoder is selected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CodecPreference {
+    Auto,
+    H264,
+    Hevc,
 }
 
 pub(crate) fn parse_preference(raw: Option<&str>) -> Result<EncoderPreference, String> {
@@ -289,6 +312,41 @@ pub(crate) fn parse_preference(raw: Option<&str>) -> Result<EncoderPreference, S
     }
 }
 
+pub(crate) fn parse_codec_preference(raw: Option<&str>) -> Result<CodecPreference, String> {
+    match raw {
+        None | Some("") | Some("auto") => Ok(CodecPreference::Auto),
+        Some("h264") => Ok(CodecPreference::H264),
+        Some("hevc") => Ok(CodecPreference::Hevc),
+        Some(other) => Err(format!(
+            "unknown LEFTCAR_LINUX_CODEC value {other:?} (expected auto, h264, or hevc)"
+        )),
+    }
+}
+
+/// `LEFTCAR_LINUX_INTRA_REFRESH=1` opts a session into cyclic intra refresh.
+/// It only pays off with a viewer that reads the session-info packet, so it
+/// is opt-in until that viewer build is the installed one.
+pub(crate) fn parse_intra_refresh(raw: Option<&str>) -> Result<bool, String> {
+    match raw {
+        None | Some("") | Some("0") | Some("off") => Ok(false),
+        Some("1") | Some("on") => Ok(true),
+        Some(other) => Err(format!(
+            "unknown LEFTCAR_LINUX_INTRA_REFRESH value {other:?} (expected 0 or 1)"
+        )),
+    }
+}
+
+/// Everything the selection needs. `bitrate` is the encoder's CBR target.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct EncoderRequest {
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+    pub bitrate: u32,
+    pub codec: CodecPreference,
+    pub intra_refresh: bool,
+}
+
 /// The selected encoder plus the stats fields the session publishes.
 pub(crate) struct EncoderSelection {
     pub encoder: Box<dyn VideoEncoder>,
@@ -298,7 +356,10 @@ pub(crate) struct EncoderSelection {
     pub fallback_reason: Option<String>,
 }
 
-/// Build the session encoder with the `LEFTCAR_LINUX_ENCODER` override.
+type NvencFactory = dyn Fn(EncoderRequest) -> Result<Box<dyn VideoEncoder>, String> + Send + Sync;
+
+/// Build the session encoder with the `LEFTCAR_LINUX_ENCODER`,
+/// `LEFTCAR_LINUX_CODEC` and `LEFTCAR_LINUX_INTRA_REFRESH` overrides.
 pub(crate) fn create_video_encoder(
     width: u32,
     height: u32,
@@ -306,17 +367,65 @@ pub(crate) fn create_video_encoder(
     bitrate: u32,
 ) -> Result<EncoderSelection, String> {
     let preference = parse_preference(std::env::var("LEFTCAR_LINUX_ENCODER").ok().as_deref())?;
-    create_video_encoder_with(preference, width, height, fps, bitrate, &nvenc_factory)
+    let request = EncoderRequest {
+        width,
+        height,
+        fps,
+        bitrate,
+        codec: parse_codec_preference(std::env::var("LEFTCAR_LINUX_CODEC").ok().as_deref())?,
+        intra_refresh: parse_intra_refresh(
+            std::env::var("LEFTCAR_LINUX_INTRA_REFRESH").ok().as_deref(),
+        )?,
+    };
+    create_video_encoder_with(preference, request, &nvenc_factory)
 }
 
-fn nvenc_factory(
-    width: u32,
-    height: u32,
-    fps: u32,
-    bitrate: u32,
+/// NVENC's HEVC rate control leaves an IDR unconstrained (measured 0.9 MB at
+/// a 6 Mbps 1080p60 target on an RTX 40, driver 615) and overshoots a
+/// one-frame VBV by about half on detailed content, while H.264 holds its
+/// target. A floor on the intra QP brings the HEVC IDR down to about eight
+/// frame budgets (softer first picture, refined by the following deltas) and
+/// a two-frame VBV makes the HEVC rate track its target. Both measured in
+/// `nvenc::rate_diagnostics`.
+const HEVC_MIN_INTRA_QP: u32 = 28;
+
+fn nvenc_session(
+    request: &EncoderRequest,
+    codec: crate::wire::VideoCodec,
 ) -> Result<Box<dyn VideoEncoder>, String> {
-    super::nvenc::NvencEncoder::new(width, height, fps, bitrate)
-        .map(|encoder| Box::new(encoder) as Box<dyn VideoEncoder>)
+    super::nvenc::NvencEncoder::with_options(
+        request.width,
+        request.height,
+        request.fps,
+        request.bitrate,
+        super::nvenc::NvencOptions {
+            codec,
+            intra_refresh: request.intra_refresh,
+            h264_cabac: true,
+            min_intra_qp: match codec {
+                crate::wire::VideoCodec::H264 => None,
+                crate::wire::VideoCodec::Hevc => Some(HEVC_MIN_INTRA_QP),
+            },
+            vbv_frames: match codec {
+                crate::wire::VideoCodec::H264 => 1,
+                crate::wire::VideoCodec::Hevc => 2,
+            },
+        },
+    )
+    .map(|encoder| Box::new(encoder) as Box<dyn VideoEncoder>)
+}
+
+fn nvenc_factory(request: EncoderRequest) -> Result<Box<dyn VideoEncoder>, String> {
+    match request.codec {
+        CodecPreference::Hevc => nvenc_session(&request, crate::wire::VideoCodec::Hevc),
+        CodecPreference::H264 => nvenc_session(&request, crate::wire::VideoCodec::H264),
+        CodecPreference::Auto => {
+            nvenc_session(&request, crate::wire::VideoCodec::Hevc).or_else(|hevc_error| {
+                nvenc_session(&request, crate::wire::VideoCodec::H264)
+                    .map_err(|h264_error| format!("{hevc_error}; {h264_error}"))
+            })
+        }
+    }
 }
 
 /// Testable core of [`create_video_encoder`]: `nvenc_factory` is injectable
@@ -325,43 +434,36 @@ fn nvenc_factory(
 /// session error path handles it — only selection-time failure falls back.
 pub(crate) fn create_video_encoder_with(
     preference: EncoderPreference,
-    width: u32,
-    height: u32,
-    fps: u32,
-    bitrate: u32,
-    nvenc_factory: &(dyn Fn(u32, u32, u32, u32) -> Result<Box<dyn VideoEncoder>, String>
-          + Send
-          + Sync),
+    request: EncoderRequest,
+    nvenc_factory: &NvencFactory,
 ) -> Result<EncoderSelection, String> {
     match preference {
-        EncoderPreference::Software => openh264_selection(width, height, fps, bitrate, None),
+        EncoderPreference::Software => openh264_selection(&request, None),
         EncoderPreference::Hardware => {
-            let encoder = nvenc_factory(width, height, fps, bitrate)?;
+            let encoder = nvenc_factory(request)?;
             Ok(EncoderSelection {
                 meta: encoder.meta(),
                 encoder,
                 fallback_reason: None,
             })
         }
-        EncoderPreference::Auto => match nvenc_factory(width, height, fps, bitrate) {
+        EncoderPreference::Auto => match nvenc_factory(request) {
             Ok(encoder) => Ok(EncoderSelection {
                 meta: encoder.meta(),
                 encoder,
                 fallback_reason: None,
             }),
-            Err(reason) => openh264_selection(width, height, fps, bitrate, Some(reason)),
+            Err(reason) => openh264_selection(&request, Some(reason)),
         },
     }
 }
 
 fn openh264_selection(
-    width: u32,
-    height: u32,
-    fps: u32,
-    bitrate: u32,
+    request: &EncoderRequest,
     fallback_reason: Option<String>,
 ) -> Result<EncoderSelection, String> {
-    let encoder = OpenH264Encoder::new(width, height, fps, bitrate)?;
+    let encoder =
+        OpenH264Encoder::new(request.width, request.height, request.fps, request.bitrate)?;
     Ok(EncoderSelection {
         meta: encoder.meta(),
         encoder: Box::new(encoder),
@@ -378,6 +480,7 @@ pub(crate) struct OpenH264Encoder {
     width: u32,
     height: u32,
     fps: u32,
+    bitrate: u32,
     frame_index: u64,
 }
 
@@ -428,6 +531,7 @@ impl OpenH264Encoder {
             width,
             height,
             fps,
+            bitrate,
             frame_index: 0,
         };
         encoder_ref.configure(width, height, fps, bitrate)?;
@@ -561,6 +665,25 @@ impl OpenH264Encoder {
         }
         Ok(())
     }
+
+    fn set_bitrate_impl(&mut self, bitrate: u32) -> Result<(), String> {
+        if bitrate == self.bitrate {
+            return Ok(());
+        }
+        let mut target = bitrate as i32;
+        let status = unsafe {
+            (self.vtbl.set_option)(
+                self.encoder,
+                ENCODER_OPTION_BITRATE,
+                &mut target as *mut i32 as *mut std::ffi::c_void,
+            )
+        };
+        if status != CM_RESULT_SUCCESS {
+            return Err(format!("SetOption(BITRATE) failed: {status}"));
+        }
+        self.bitrate = bitrate;
+        Ok(())
+    }
 }
 
 impl VideoEncoder for OpenH264Encoder {
@@ -572,6 +695,10 @@ impl VideoEncoder for OpenH264Encoder {
         self.force_keyframe_impl()
     }
 
+    fn set_bitrate(&mut self, bitrate: u32) -> Result<(), String> {
+        self.set_bitrate_impl(bitrate)
+    }
+
     fn meta(&self) -> EncoderMeta {
         EncoderMeta {
             mode: "software",
@@ -579,6 +706,8 @@ impl VideoEncoder for OpenH264Encoder {
             hardware: false,
             preset: "lowComplexity",
             profile: "baseline",
+            codec: crate::wire::VideoCodec::H264,
+            intra_refresh: false,
         }
     }
 }
@@ -637,21 +766,35 @@ mod tests {
         assert!(crate::wire::normalize_h264(&au.data).is_some());
     }
 
+    fn request(codec: CodecPreference) -> EncoderRequest {
+        EncoderRequest {
+            width: 64,
+            height: 64,
+            fps: 30,
+            bitrate: 200_000,
+            codec,
+            intra_refresh: false,
+        }
+    }
+
     #[test]
     fn auto_selection_falls_back_to_openh264_when_nvenc_probe_fails() {
         if !encoder_available() {
             println!("libopenh264 missing; skipping");
             return;
         }
-        let failing =
-            |_w: u32, _h: u32, _f: u32, _b: u32| -> Result<Box<dyn VideoEncoder>, String> {
-                Err("no NVENC on this machine".into())
-            };
-        let selection =
-            create_video_encoder_with(EncoderPreference::Auto, 64, 64, 30, 200_000, &failing)
-                .expect("auto must fall back to openh264");
+        let failing = |_request: EncoderRequest| -> Result<Box<dyn VideoEncoder>, String> {
+            Err("no NVENC on this machine".into())
+        };
+        let selection = create_video_encoder_with(
+            EncoderPreference::Auto,
+            request(CodecPreference::Auto),
+            &failing,
+        )
+        .expect("auto must fall back to openh264");
         assert_eq!(selection.meta.id, "openh264");
         assert!(!selection.meta.hardware);
+        assert_eq!(selection.meta.codec, crate::wire::VideoCodec::H264);
         assert_eq!(
             selection.fallback_reason.as_deref(),
             Some("no NVENC on this machine")
@@ -660,31 +803,132 @@ mod tests {
 
     #[test]
     fn hardware_selection_propagates_nvenc_failure() {
-        let failing =
-            |_w: u32, _h: u32, _f: u32, _b: u32| -> Result<Box<dyn VideoEncoder>, String> {
-                Err("no NVENC on this machine".into())
-            };
-        let error =
-            create_video_encoder_with(EncoderPreference::Hardware, 64, 64, 30, 200_000, &failing)
-                .err()
-                .expect("hardware must fail when NVENC is unavailable");
+        let failing = |_request: EncoderRequest| -> Result<Box<dyn VideoEncoder>, String> {
+            Err("no NVENC on this machine".into())
+        };
+        let error = create_video_encoder_with(
+            EncoderPreference::Hardware,
+            request(CodecPreference::Auto),
+            &failing,
+        )
+        .err()
+        .expect("hardware must fail when NVENC is unavailable");
         assert!(error.contains("no NVENC"), "unexpected error: {error}");
     }
 
     #[test]
     fn software_selection_never_probes_nvenc() {
-        let boom = |_w: u32, _h: u32, _f: u32, _b: u32| -> Result<Box<dyn VideoEncoder>, String> {
+        let boom = |_request: EncoderRequest| -> Result<Box<dyn VideoEncoder>, String> {
             panic!("software preference must not probe NVENC")
         };
         if !encoder_available() {
             println!("libopenh264 missing; skipping");
             return;
         }
-        let selection =
-            create_video_encoder_with(EncoderPreference::Software, 64, 64, 30, 200_000, &boom)
-                .expect("software selects openh264 directly");
+        let selection = create_video_encoder_with(
+            EncoderPreference::Software,
+            request(CodecPreference::Hevc),
+            &boom,
+        )
+        .expect("software selects openh264 directly");
         assert_eq!(selection.meta.id, "openh264");
+        assert_eq!(selection.meta.codec, crate::wire::VideoCodec::H264);
         assert!(selection.fallback_reason.is_none());
+    }
+
+    /// The session tuning must hold on the real encoder: the selected HEVC
+    /// session keeps its recovery keyframe near the H.264 one instead of the
+    /// 0.9 MB burst the preset emits.
+    #[test]
+    fn selected_sessions_bound_their_recovery_keyframes() {
+        let (width, height, fps, bitrate) = (1920u32, 1080u32, 60u32, 6_200_000u32);
+        let _hardware = crate::linux_backend::nvenc::tests::hardware_guard();
+        let mut frame = vec![90u8; width as usize * height as usize * 4];
+        let mut encode = |codec: CodecPreference| -> Option<Vec<usize>> {
+            let mut encoder = nvenc_factory(EncoderRequest {
+                width,
+                height,
+                fps,
+                bitrate,
+                codec,
+                intra_refresh: false,
+            })
+            .ok()?;
+            let mut sizes = Vec::new();
+            for step in 0..12u32 {
+                // A textured band that moves every frame.
+                for y in 0..height as usize {
+                    for x in 0..width as usize {
+                        let p = (y * width as usize + x) * 4;
+                        let v = ((x as u32 * 3 + y as u32 * 5) % 97) as u8;
+                        frame[p] = v;
+                        frame[p + 1] = v / 2;
+                        frame[p + 2] = 255 - v;
+                    }
+                }
+                let band = (step * 9 % height) as usize;
+                for y in band..(band + 90).min(height as usize) {
+                    for x in 0..width as usize {
+                        let p = (y * width as usize + x) * 4;
+                        frame[p] = 230;
+                        frame[p + 1] = 200;
+                        frame[p + 2] = 60;
+                    }
+                }
+                if step == 6 {
+                    encoder.force_keyframe().expect("force");
+                }
+                let source = BgraFrame::new(&frame, width, height, width * 4).expect("source");
+                sizes.push(encoder.encode(&source).expect("encode").data.len());
+            }
+            Some(sizes)
+        };
+        let (Some(hevc), Some(h264)) =
+            (encode(CodecPreference::Hevc), encode(CodecPreference::H264))
+        else {
+            println!("NVENC unavailable; skipping");
+            return;
+        };
+        let frame_budget = (bitrate / 8 / fps) as usize;
+        println!(
+            "keyframes @ {bitrate}: h264 first={} forced={} B, hevc first={} forced={} B (frame budget {frame_budget} B)",
+            h264[0], h264[6], hevc[0], hevc[6]
+        );
+        for (codec, sizes) in [("h264", &h264), ("hevc", &hevc)] {
+            assert!(
+                sizes[0] < 14 * frame_budget && sizes[6] < 14 * frame_budget,
+                "{codec} keyframes {} / {} B exceed fourteen frame budgets",
+                sizes[0],
+                sizes[6]
+            );
+        }
+        // The preset rate control would emit about seventy frame budgets here.
+        assert!(hevc[6] < 10 * frame_budget, "hevc forced IDR {} B", hevc[6]);
+    }
+
+    #[test]
+    fn codec_and_intra_refresh_parsing_covers_env_values() {
+        for raw in [None, Some(""), Some("auto")] {
+            assert!(matches!(
+                parse_codec_preference(raw),
+                Ok(CodecPreference::Auto)
+            ));
+        }
+        assert!(matches!(
+            parse_codec_preference(Some("h264")),
+            Ok(CodecPreference::H264)
+        ));
+        assert!(matches!(
+            parse_codec_preference(Some("hevc")),
+            Ok(CodecPreference::Hevc)
+        ));
+        assert!(parse_codec_preference(Some("av1")).is_err());
+        for raw in [None, Some(""), Some("0"), Some("off")] {
+            assert!(!parse_intra_refresh(raw).unwrap());
+        }
+        assert!(parse_intra_refresh(Some("1")).unwrap());
+        assert!(parse_intra_refresh(Some("on")).unwrap());
+        assert!(parse_intra_refresh(Some("yes")).is_err());
     }
 
     #[test]

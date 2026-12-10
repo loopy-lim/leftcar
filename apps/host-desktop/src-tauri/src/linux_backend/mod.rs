@@ -19,10 +19,15 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::backend::CaptureBackend;
 use crate::input_gate::InputGate;
+use crate::media_adaptive::{
+    adaptive_config, initial_bitrate, AdaptiveController, AdaptiveDecision, WindowObservation,
+    ADAPTIVE_WINDOW,
+};
 use crate::media_feedback::{latency_probe_response, ReceiverFeedback};
 use crate::media_pacing::{DrainIo, MediaPacer};
+use crate::media_retransmit::RetransmitRing;
 use crate::media_sender::{MediaSender, MediaSocket, TerminationReason};
-use crate::wire::{self, InputDecision, InputSequencer};
+use crate::wire::{self, InputDecision, InputSequencer, VideoCodec};
 use control_contract::host::{CaptureBackendInfo, DisplayInfo, EncoderExperiment, StatsInfo};
 use control_contract::udp_stability::AppliedUdpStability;
 use input::InputInjector;
@@ -53,6 +58,13 @@ pub(crate) struct LinuxSession {
     last_viewer_contact_ms: AtomicU64,
     last_receiver_feedback: Mutex<Option<Instant>>,
     pub(crate) stats: Mutex<StatsInfo>,
+    /// Receiver evidence since the last adaptive window; the input worker
+    /// reports, the capture worker decides (bitrate, FEC parity).
+    adaptive_window: Mutex<AdaptiveWindow>,
+    /// Echoed fragments for the viewer's `NAK` requests.
+    retransmit: Mutex<RetransmitRing>,
+    /// Parity rows per full FEC group the capture worker currently sends.
+    fec_parity: AtomicU32,
     injector: Option<Mutex<InputInjector>>,
     threads: Mutex<Vec<JoinHandle<()>>>,
     /// Shares this exact session's endpoint, writer lock and nonce sequence.
@@ -118,7 +130,7 @@ impl CaptureBackend for LinuxBackend {
         vec![CaptureBackendInfo {
             id: CAPTURE_BACKEND_ID.into(),
             label: "wlroots Screencopy".into(),
-            hint: "권장 · Wayland 화면 복사 + NVENC 하드웨어 H.264(소프트웨어 폴백)".into(),
+            hint: "권장 · Wayland 화면 복사 + NVENC 하드웨어 HEVC/H.264(소프트웨어 폴백)".into(),
         }]
     }
 
@@ -195,13 +207,15 @@ impl CaptureBackend for LinuxBackend {
         let socket = Arc::new(socket);
         let sender = MediaSender::new(MediaSocket::UdpTo(socket.clone(), peer), media_key)
             .with_access(access);
-        prove_udp_reachability(&socket, &sender, &crypto_rx, &challenge, ip, port)?;
+        let media_peer =
+            prove_udp_reachability(&socket, &sender, &crypto_rx, &challenge, ip, port)?;
+        let sender = sender.redirected_to(media_peer);
         let input_socket = socket
             .try_clone()
             .map_err(|error| format!("clone Linux input socket: {error}"))?;
 
         let handle = self.next_handle.fetch_add(1, Ordering::Relaxed).max(1);
-        let mut initial_stats = initial_stats(width, height, fps);
+        let mut initial_stats = initial_stats(width, height, fps, VideoCodec::H264);
         initial_stats.media_transport = media_transport.into();
         initial_stats.capture_backend = CAPTURE_BACKEND_ID.into();
         let session = Arc::new(LinuxSession {
@@ -212,6 +226,9 @@ impl CaptureBackend for LinuxBackend {
             last_viewer_contact_ms: AtomicU64::new(0),
             last_receiver_feedback: Mutex::new(None),
             stats: Mutex::new(initial_stats),
+            adaptive_window: Mutex::new(AdaptiveWindow::default()),
+            retransmit: Mutex::new(RetransmitRing::new()),
+            fec_parity: AtomicU32::new(crate::fec::DEFAULT_FULL_GROUP_PARITY as u32),
             injector: build_injector(self.availability, &target)?,
             threads: Mutex::new(Vec::new()),
             notice_sender: sender.clone(),
@@ -388,7 +405,11 @@ fn source_target_name(source_id: &str) -> Result<String, String> {
 }
 
 /// Same proof as the Windows backend: sealed LCH1 challenge, 60 attempts,
-/// 50 ms apart, exact echo required under the derived c2s key.
+/// 50 ms apart, echo required under the derived c2s key. The echo may come
+/// from another port than the declared one — NAT (and the emulator's
+/// user-mode network) rewrites the viewer's source port — but only from the
+/// control peer's IP. Returns the echo's source: that address is the one the
+/// viewer's own datagram proved reachable, so it becomes the media destination.
 fn prove_udp_reachability(
     socket: &UdpSocket,
     sender: &MediaSender,
@@ -396,10 +417,14 @@ fn prove_udp_reachability(
     challenge: &[u8],
     ip: &str,
     port: u16,
-) -> Result<(), String> {
+) -> Result<SocketAddr, String> {
     socket
         .set_read_timeout(Some(Duration::from_millis(50)))
         .map_err(|error| format!("configure reachability timeout: {error}"))?;
+    let peer_ip = sender
+        .udp_peer()
+        .map(|peer| peer.ip())
+        .ok_or("media destination must be a UDP peer")?;
     let mut response = [0u8; 65_535];
     for attempt in 0..60 {
         if attempt % 4 == 0 {
@@ -407,7 +432,7 @@ fn prove_udp_reachability(
         }
         match socket.recv_from(&mut response) {
             Ok((size, source)) => {
-                if size > 256 || Some(source) != sender.udp_peer() {
+                if size > 256 || source.ip() != peer_ip {
                     continue;
                 }
                 let opened = crypto_rx.open(&response[..size]).ok();
@@ -415,7 +440,7 @@ fn prove_udp_reachability(
                     socket
                         .set_read_timeout(Some(Duration::from_millis(50)))
                         .map_err(|error| format!("configure input timeout: {error}"))?;
-                    return Ok(());
+                    return Ok(source);
                 }
             }
             Err(error)
@@ -427,6 +452,111 @@ fn prove_udp_reachability(
         }
     }
     Err(format!("UDP reachability proof failed for {ip}:{port}"))
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod reachability_tests {
+    use super::*;
+
+    fn fixtures() -> (
+        UdpSocket,
+        UdpSocket,
+        [u8; 32],
+        DatagramSealer,
+        DatagramSealer,
+        DatagramSealer,
+        Vec<u8>,
+    ) {
+        let host = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let declared = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let media_key = [7u8; 32];
+        let keys = secure_channel::media_keys(&media_key);
+        let mut nonce = [0u8; 32];
+        secure_channel::random_bytes(&mut nonce);
+        (
+            host,
+            declared,
+            media_key,
+            DatagramSealer::new(keys.c2s),
+            DatagramSealer::new(keys.c2s),
+            DatagramSealer::new(keys.s2c),
+            wire::challenge(&nonce),
+        )
+    }
+
+    fn sender_to(host: &UdpSocket, declared: SocketAddr, media_key: &[u8; 32]) -> MediaSender {
+        MediaSender::new(
+            MediaSocket::UdpTo(Arc::new(host.try_clone().unwrap()), declared),
+            media_key,
+        )
+    }
+
+    #[test]
+    fn echo_from_a_remapped_source_port_is_accepted_and_becomes_the_media_destination() {
+        // The "viewer" answers from another socket, the way a NAT (or the
+        // Android emulator) rewrites the source port of its reply.
+        let (host, declared, media_key, crypto_rx, viewer_tx, viewer_rx, challenge) = fixtures();
+        let declared_addr = declared.local_addr().unwrap();
+        let (reply_port, reply_source) = std::sync::mpsc::channel();
+        let viewer = std::thread::spawn(move || {
+            let mut packet = [0u8; 1024];
+            let (size, host) = declared.recv_from(&mut packet).unwrap();
+            let plain = viewer_rx.open(&packet[..size]).expect("challenge opens");
+            // A second sealed datagram from a *different* port than declared.
+            let mapped = UdpSocket::bind("127.0.0.1:0").unwrap();
+            let _ = reply_port.send(mapped.local_addr().unwrap().port());
+            let _ = mapped.send_to(&viewer_tx.seal(&plain).unwrap(), host);
+        });
+        let sender = sender_to(&host, declared_addr, &media_key);
+        let source = prove_udp_reachability(
+            &host,
+            &sender,
+            &crypto_rx,
+            &challenge,
+            "127.0.0.1",
+            declared_addr.port(),
+        )
+        .expect("an echo from the same IP is accepted");
+        viewer.join().unwrap();
+        assert_eq!(source.port(), reply_source.recv().unwrap());
+        assert_ne!(source.port(), declared_addr.port());
+        let redirected = sender.redirected_to(source);
+        assert_eq!(redirected.udp_peer(), Some(source));
+        assert_eq!(
+            sender.udp_peer(),
+            Some(declared_addr),
+            "the original is unchanged"
+        );
+    }
+
+    #[test]
+    fn an_echo_from_another_ip_is_still_refused() {
+        let (host, declared, media_key, crypto_rx, viewer_tx, viewer_rx, challenge) = fixtures();
+        let declared_addr = declared.local_addr().unwrap();
+        let impostor = std::thread::spawn(move || {
+            // Learns the host address from the challenge on the declared
+            // port, then answers from another loopback address.
+            let mut packet = [0u8; 1024];
+            let (size, host) = declared.recv_from(&mut packet).unwrap();
+            let plain = viewer_rx.open(&packet[..size]).expect("challenge opens");
+            let other = UdpSocket::bind("127.0.0.2:0").unwrap();
+            let _ = other.send_to(&viewer_tx.seal(&plain).unwrap(), host);
+        });
+        let sender = sender_to(&host, declared_addr, &media_key);
+        let outcome = prove_udp_reachability(
+            &host,
+            &sender,
+            &crypto_rx,
+            &challenge,
+            "127.0.0.1",
+            declared_addr.port(),
+        );
+        impostor.join().unwrap();
+        assert!(
+            outcome.is_err(),
+            "an echo from another IP must not pass: {outcome:?}"
+        );
+    }
 }
 
 fn run_udp_input(socket: UdpSocket, sender: MediaSender, session: Arc<LinuxSession>) {
@@ -469,6 +599,7 @@ fn run_udp_input(socket: UdpSocket, sender: MediaSender, session: Arc<LinuxSessi
             &message,
             &session,
             &mut sequencer,
+            &sender,
             &reply_sender,
             started,
             received_ms,
@@ -479,10 +610,71 @@ fn run_udp_input(socket: UdpSocket, sender: MediaSender, session: Arc<LinuxSessi
     let _ = release_all(&session.injector);
 }
 
+/// Receiver counters of one adaptive window. The viewer reports cumulative
+/// values; the capture worker turns them into per-window deltas.
+#[derive(Default)]
+struct AdaptiveWindow {
+    frame_gaps: u32,
+    incomplete_aus: u32,
+    stale_frames: u32,
+    rtt_ms: Option<u32>,
+    /// `NAK` bodies received since the last window; host-side, so a plain
+    /// count rather than a cumulative maximum.
+    retransmit_requests: u32,
+    /// Retransmitted datagrams the socket refused (host-side count).
+    retransmit_send_failures: u32,
+}
+
+/// Previously seen cumulative counters, for the delta of the next window.
+#[derive(Default)]
+struct AdaptiveBaseline {
+    frame_gaps: u32,
+    incomplete_aus: u32,
+    stale_frames: u32,
+}
+
+/// Answer a selective-retransmit request from the ring. Retransmits leave
+/// through the media destination (the viewer binds one media port and only
+/// accepts that peer address there) and bypass the pacer: they are already
+/// late and the viewer holds its reorder window for them.
+fn retransmit_requested(
+    sender: &MediaSender,
+    session: &Arc<LinuxSession>,
+    au_id: u16,
+    indexes: &[u16],
+) {
+    let served = session
+        .retransmit
+        .lock()
+        .unwrap()
+        .serve(au_id, indexes, Instant::now());
+    {
+        let mut window = session.adaptive_window.lock().unwrap();
+        window.retransmit_requests = window.retransmit_requests.saturating_add(1);
+    }
+    {
+        let mut stats = session.stats.lock().unwrap();
+        stats.udp_send_retries += served.packets.len() as i64;
+        stats.recovery_requests_suppressed += served.missed as i64;
+    }
+    for packet in &served.packets {
+        if let Err(error) = sender.send(packet) {
+            eprintln!("leftcar: linux retransmit failed: {error}");
+            session
+                .adaptive_window
+                .lock()
+                .unwrap()
+                .retransmit_send_failures += 1;
+            break;
+        }
+    }
+}
+
 fn process_authenticated_message(
     message: &[u8],
     session: &Arc<LinuxSession>,
     sequencer: &mut InputSequencer,
+    media_sender: &MediaSender,
     sender: &MediaSender,
     started: Instant,
     received_ms: u64,
@@ -500,6 +692,11 @@ fn process_authenticated_message(
     }
     if message == b"IDR" {
         session.force_keyframe.store(true, Ordering::Release);
+        session.stats.lock().unwrap().recovery_keyframes += 1;
+    }
+    if let Some((au_id, indexes)) = wire::parse_nack_request(message) {
+        retransmit_requested(media_sender, session, au_id, &indexes);
+        return;
     }
     if session.input_gate.refresh_on_control(message) {
         return;
@@ -509,28 +706,35 @@ fn process_authenticated_message(
         return;
     }
     if let Some(feedback) = ReceiverFeedback::parse(message) {
-        let mut stats = session.stats.lock().unwrap();
-        stats.receiver_frame_gaps = stats
-            .receiver_frame_gaps
-            .max(i64::from(feedback.frame_gaps));
-        stats.receiver_input_drops = stats
-            .receiver_input_drops
-            .max(i64::from(feedback.input_drops));
-        stats.receiver_incomplete_aus = stats
-            .receiver_incomplete_aus
-            .max(i64::from(feedback.incomplete_aus));
-        stats.receiver_stale_frames = stats
-            .receiver_stale_frames
-            .max(i64::from(feedback.stale_frames));
-        stats.receiver_stale_input_drops = feedback.stale_input_drops.map(i64::from);
-        if let Some(discards) = feedback.output_burst_discards {
-            stats.receiver_output_burst_discards = stats
-                .receiver_output_burst_discards
-                .max(i64::from(discards));
+        {
+            let mut stats = session.stats.lock().unwrap();
+            stats.receiver_frame_gaps = stats
+                .receiver_frame_gaps
+                .max(i64::from(feedback.frame_gaps));
+            stats.receiver_input_drops = stats
+                .receiver_input_drops
+                .max(i64::from(feedback.input_drops));
+            stats.receiver_incomplete_aus = stats
+                .receiver_incomplete_aus
+                .max(i64::from(feedback.incomplete_aus));
+            stats.receiver_stale_frames = stats
+                .receiver_stale_frames
+                .max(i64::from(feedback.stale_frames));
+            stats.receiver_stale_input_drops = feedback.stale_input_drops.map(i64::from);
+            if let Some(discards) = feedback.output_burst_discards {
+                stats.receiver_output_burst_discards = stats
+                    .receiver_output_burst_discards
+                    .max(i64::from(discards));
+            }
+            stats.receiver_rtt_ms = feedback.rtt_ms;
+            stats.receiver_wire_ms = feedback.wire_ms;
+            stats.rendered_fps = feedback.rendered_fps;
         }
-        stats.receiver_rtt_ms = feedback.rtt_ms;
-        stats.receiver_wire_ms = feedback.wire_ms;
-        stats.rendered_fps = feedback.rendered_fps;
+        let mut window = session.adaptive_window.lock().unwrap();
+        window.frame_gaps = window.frame_gaps.max(feedback.frame_gaps);
+        window.incomplete_aus = window.incomplete_aus.max(feedback.incomplete_aus);
+        window.stale_frames = window.stale_frames.max(feedback.stale_frames);
+        window.rtt_ms = feedback.rtt_ms;
         *session.last_receiver_feedback.lock().unwrap() = Some(Instant::now());
         return;
     }
@@ -630,7 +834,7 @@ fn run_capture(
     fps: u32,
 ) -> Result<(), String> {
     if !width.is_multiple_of(2) || !height.is_multiple_of(2) {
-        return Err("H.264 dimensions must be even".into());
+        return Err("encoder dimensions must be even".into());
     }
     let _admission = session
         .access
@@ -648,8 +852,14 @@ fn run_capture(
     let mut copier = ScreenCopier::new(target_name)?;
     drop(_admission);
 
-    let bitrate = session.stats.lock().unwrap().current_bitrate;
-    let selection = encoder::create_video_encoder(width, height, fps, bitrate)?;
+    let starting_bitrate = session.stats.lock().unwrap().current_bitrate;
+    let mut selection = encoder::create_video_encoder(width, height, fps, starting_bitrate)?;
+    let codec = selection.meta.codec;
+    // The control plane sizes the start target for H.264; HEVC reaches the
+    // same picture with fewer bits, and the adaptive ladder starts from the
+    // target the encoder actually runs at.
+    let bitrate = initial_bitrate(width, height, fps, codec);
+    selection.encoder.set_bitrate(bitrate)?;
     eprintln!(
         "{}",
         serde_json::json!({
@@ -661,6 +871,9 @@ fn run_capture(
             "hardware": selection.meta.hardware,
             "preset": selection.meta.preset,
             "profile": selection.meta.profile,
+            "codec": codec.name(),
+            "intra_refresh": selection.meta.intra_refresh,
+            "bitrate": bitrate,
             "fallback_reason": selection.fallback_reason,
         })
     );
@@ -671,8 +884,13 @@ fn run_capture(
         stats.encoder_hardware_accelerated = Some(selection.meta.hardware);
         stats.encoder_preset = selection.meta.preset.into();
         stats.encoder_profile = selection.meta.profile.into();
+        stats.current_bitrate = bitrate;
     }
     let mut encoder = selection.encoder;
+    let mut adaptive = AdaptiveController::new(adaptive_config(bitrate));
+    session
+        .fec_parity
+        .store(adaptive.decision().fec_parity as u32, Ordering::Release);
     let started = Instant::now();
     let mut pacing = CapturePacing::new(bitrate, fps, &sender, started);
     let frame_period = Duration::from_nanos(1_000_000_000 / u64::from(fps.max(1)));
@@ -681,7 +899,9 @@ fn run_capture(
         let mut config_sent = false;
         let mut last_frame: Option<Instant> = None;
         let mut interval = FrameInterval::new();
+        let mut baseline = AdaptiveBaseline::default();
         let mut next_frame_at = Instant::now();
+        let mut next_adaptive_at = Instant::now();
 
         while !session.stop.load(Ordering::Acquire) {
             let capture_started = Instant::now();
@@ -700,6 +920,7 @@ fn run_capture(
                 &session,
                 started,
                 output,
+                selection.meta,
                 capture_to_encode_us,
                 encode_us,
                 &mut config_sent,
@@ -708,6 +929,17 @@ fn run_capture(
                 &mut interval,
                 &mut pacing,
             )?;
+            if Instant::now() >= next_adaptive_at {
+                next_adaptive_at = Instant::now() + ADAPTIVE_WINDOW;
+                adaptive_tick(
+                    &session,
+                    encoder.as_mut(),
+                    &mut pacing,
+                    &mut adaptive,
+                    &mut baseline,
+                    fps,
+                );
+            }
             next_frame_at += frame_period;
             let now = Instant::now();
             if next_frame_at > now {
@@ -730,14 +962,15 @@ fn run_capture(
     }
 }
 
-/// Send one encoded access unit: config/SPS gating, fragmentation, parity,
-/// pacing and per-AU stats. Mirrors the Windows `send_encoded_outputs`.
+/// Send one encoded access unit: configuration gating, fragmentation,
+/// adaptive parity, pacing, retransmit-ring storage and per-AU stats.
 #[allow(clippy::too_many_arguments)]
 fn send_encoded_output(
     sender: &MediaSender,
     session: &LinuxSession,
     started: Instant,
     output: encoder::EncodedAu,
+    meta: encoder::EncoderMeta,
     capture_to_encode_us: u64,
     encode_us: u64,
     config_sent: &mut bool,
@@ -754,44 +987,73 @@ fn send_encoded_output(
         // capture loop continues and a forced keyframe re-arms if one was set.
         return Ok(());
     }
-    let Some(annex_b) = wire::normalize_h264(&output.data) else {
-        return Err("encoder emitted malformed H.264".into());
+    let codec = meta.codec;
+    let Some(annex_b) = wire::normalize_annexb(&output.data) else {
+        return Err("encoder emitted a malformed access unit".into());
     };
     let mut config_packet = None;
-    let parameter_sets = wire::h264_parameter_sets(&annex_b);
-    let keyframe = output.keyframe || contains_idr(&annex_b);
+    let parameter_sets = codec.parameter_sets(&annex_b);
+    // The wire gate and the viewer's recovery gate agree on what a keyframe
+    // is: a random-access NAL, never a merely all-intra picture.
+    let keyframe = codec.random_access(&annex_b);
+    debug_assert_eq!(
+        keyframe, output.keyframe,
+        "the encoder's keyframe flag must match the bitstream's random-access NAL"
+    );
     if (!*config_sent || keyframe) && !parameter_sets.is_empty() {
-        if let Some(config) = wire::config_datagram(&parameter_sets) {
-            config_packet = Some(config);
-        }
+        config_packet = wire::codec_config_datagram(codec, &parameter_sets);
     }
-    // Do not send an undecodable access unit before SPS/PPS are known.
+    // Do not send an undecodable access unit before the parameter sets are known.
     if !*config_sent && config_packet.is_none() {
         session.force_keyframe.store(true, Ordering::Release);
         return Ok(());
     }
+    // Session capabilities ride with every configuration packet, so a decoder
+    // that re-joins mid-stream sees them without extra state on either side.
+    let session_info_packet = (config_packet.is_some() && meta.intra_refresh)
+        .then(|| wire::session_info_datagram(wire::SESSION_INFO_INTRA_REFRESH));
     *au_id = au_id.wrapping_add(1);
     let wall_ms = wall_clock_ms();
     let datagrams =
         wire::media_datagrams_with_limit(*au_id, wall_ms, &annex_b, sender.plaintext_limit());
     if datagrams.is_empty() {
-        return Err("encoded H.264 access unit exceeds Leftcar fragment limit".into());
+        return Err("encoded access unit exceeds Leftcar fragment limit".into());
     }
     let fragment_count = datagrams.len();
-    let parity_datagrams = crate::fec::parity_datagrams_for_media(*au_id, wall_ms, &datagrams);
+    let parity_level = session.fec_parity.load(Ordering::Acquire) as usize;
+    let parity_datagrams = crate::fec::parity_datagrams_for_media_with_parity(
+        *au_id,
+        wall_ms,
+        &datagrams,
+        parity_level,
+    );
     let parity_count = parity_datagrams.len();
     let send_started = Instant::now();
     let mut packets = Vec::with_capacity(
-        datagrams.len() + parity_datagrams.len() + usize::from(config_packet.is_some()),
+        datagrams.len()
+            + parity_datagrams.len()
+            + usize::from(config_packet.is_some())
+            + usize::from(session_info_packet.is_some()),
     );
     let has_config = config_packet.is_some();
     packets.extend(config_packet);
-    packets.extend(datagrams);
+    packets.extend(session_info_packet);
+    packets.extend(datagrams.iter().cloned());
     packets.extend(parity_datagrams);
     let before_bytes = pacing.policy.metrics().submitted_wire_bytes;
+    let before_failures = pacing.policy.metrics().submission_failures;
     pacing.drain(sender, session, &packets, true)?;
     *config_sent |= has_config;
     let bytes = (pacing.policy.metrics().submitted_wire_bytes - before_bytes) as usize;
+    let failed = (pacing.policy.metrics().submission_failures - before_failures) as usize;
+    if failed == 0 {
+        // Only fragments that left the socket are worth retransmitting.
+        let mut ring = session.retransmit.lock().unwrap();
+        let now = Instant::now();
+        for packet in &datagrams {
+            ring.store(packet, now);
+        }
+    }
     let send_us = send_started.elapsed().as_micros() as u64;
     interval.frames += 1;
     interval.bytes += bytes as u64;
@@ -820,6 +1082,116 @@ fn send_encoded_output(
         interval.started = Instant::now();
     }
     Ok(())
+}
+
+/// One adaptive window: fold the receiver's evidence and the pacer's own
+/// outcome into a new bitrate / FEC level and apply it to the encoder and
+/// the pacer.
+#[allow(clippy::too_many_arguments)]
+fn adaptive_tick(
+    session: &LinuxSession,
+    encoder: &mut dyn encoder::VideoEncoder,
+    pacing: &mut CapturePacing,
+    controller: &mut AdaptiveController,
+    baseline: &mut AdaptiveBaseline,
+    fps: u32,
+) {
+    let observation = {
+        let mut window = session.adaptive_window.lock().unwrap();
+        let observation = WindowObservation {
+            incomplete_aus: window
+                .incomplete_aus
+                .saturating_sub(baseline.incomplete_aus),
+            frame_gaps: window.frame_gaps.saturating_sub(baseline.frame_gaps),
+            stale_frames: window.stale_frames.saturating_sub(baseline.stale_frames),
+            retransmit_requests: std::mem::take(&mut window.retransmit_requests),
+            send_failures: 0,
+            rtt_ms: window.rtt_ms,
+        };
+        *baseline = AdaptiveBaseline {
+            frame_gaps: window.frame_gaps,
+            incomplete_aus: window.incomplete_aus,
+            stale_frames: window.stale_frames,
+        };
+        observation
+    };
+    let decision = controller.observe(observation);
+    apply_decision(
+        session,
+        encoder,
+        pacing,
+        controller.config().floor_bitrate,
+        decision,
+        fps,
+    );
+    eprintln!(
+        "{}",
+        serde_json::json!({
+            "event": "linux_media_adaptive",
+            "schema": 1,
+            "session_thread": std::thread::current().name(),
+            "reason": format!("{:?}", decision.reason),
+            "bitrate": decision.bitrate,
+            "fec_parity": decision.fec_parity,
+            "rtt_ms": observation.rtt_ms,
+            "incomplete_aus": observation.incomplete_aus,
+            "frame_gaps": observation.frame_gaps,
+            "stale_frames": observation.stale_frames,
+            "retransmit_requests": observation.retransmit_requests,
+        })
+    );
+}
+
+fn apply_decision(
+    session: &LinuxSession,
+    encoder: &mut dyn encoder::VideoEncoder,
+    pacing: &mut CapturePacing,
+    floor_bitrate: u32,
+    decision: AdaptiveDecision,
+    fps: u32,
+) {
+    let mut stats = session.stats.lock().unwrap();
+    let retransmit = session.retransmit.lock().unwrap().stats();
+    let retransmit_failures = session
+        .adaptive_window
+        .lock()
+        .unwrap()
+        .retransmit_send_failures as i64;
+    stats.udp_send_retries = retransmit.served_fragments as i64;
+    stats.recovery_requests_suppressed = retransmit.missed_fragments as i64;
+    stats.udp_send_failures =
+        pacing.policy.metrics().submission_failures as i64 + retransmit_failures;
+    let bitrate = if decision.bitrate != stats.current_bitrate {
+        match encoder.set_bitrate(decision.bitrate) {
+            // The pacer follows the rate the encoder actually runs at.
+            Ok(()) => {
+                stats.current_bitrate = decision.bitrate;
+                decision.bitrate
+            }
+            Err(error) => {
+                eprintln!("leftcar: linux bitrate change failed: {error}");
+                stats.current_bitrate
+            }
+        }
+    } else {
+        stats.current_bitrate
+    };
+    pacing.policy.retune(bitrate, fps, decision.fec_parity);
+    if bitrate <= floor_bitrate
+        && matches!(
+            decision.reason,
+            crate::media_adaptive::AdaptiveReason::HardCut
+                | crate::media_adaptive::AdaptiveReason::LossCut
+                | crate::media_adaptive::AdaptiveReason::DelayCut
+        )
+    {
+        stats.bitrate_floor_collapse_count += 1;
+        stats.bitrate_floor_collapse_last_reason = format!("{:?}", decision.reason);
+    }
+    drop(stats);
+    session
+        .fec_parity
+        .store(decision.fec_parity as u32, Ordering::Release);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -970,9 +1342,8 @@ impl DrainIo for LinuxDrain<'_> {
     }
 }
 
-fn initial_stats(width: u32, height: u32, fps: u32) -> StatsInfo {
-    let bitrate = ((u64::from(width) * u64::from(height) * u64::from(fps)) / 10)
-        .clamp(4_000_000, 50_000_000) as u32;
+fn initial_stats(width: u32, height: u32, fps: u32, codec: VideoCodec) -> StatsInfo {
+    let bitrate = initial_bitrate(width, height, fps, codec);
     StatsInfo {
         frames: 0,
         bytes: 0,
@@ -994,28 +1365,6 @@ fn initial_stats(width: u32, height: u32, fps: u32) -> StatsInfo {
         media_transport: "udp".into(),
         ..StatsInfo::default()
     }
-}
-
-fn contains_idr(annex_b: &[u8]) -> bool {
-    let mut offset = 0;
-    while offset + 4 < annex_b.len() {
-        let prefix = if annex_b[offset..].starts_with(&[0, 0, 0, 1]) {
-            4
-        } else if annex_b[offset..].starts_with(&[0, 0, 1]) {
-            3
-        } else {
-            offset += 1;
-            continue;
-        };
-        if annex_b
-            .get(offset + prefix)
-            .is_some_and(|byte| byte & 0x1f == 5)
-        {
-            return true;
-        }
-        offset += prefix;
-    }
-    false
 }
 
 #[cfg(all(test, target_os = "linux"))]
@@ -1111,7 +1460,7 @@ mod stream_smoke {
                         let _ = viewer_socket
                             .send_to(&viewer_sealer.seal(&plaintext).expect("seal proof"), source);
                         state.proof_done = true;
-                    } else if plaintext.starts_with(b"CFG") {
+                    } else if plaintext.starts_with(b"CFG") || plaintext.starts_with(b"CF2") {
                         state.cfg_count += 1;
                     } else if plaintext.first() == Some(&b'G') {
                         // G | frag u16 BE | frag u16 BE | au_id u16 LE | magic
@@ -1218,7 +1567,10 @@ mod stream_smoke {
             let viewer = viewer.lock().unwrap();
             let stats = backend.stats(handle).expect("final stats");
             assert!(viewer.proof_done, "reachability proof never completed");
-            assert!(viewer.cfg_count >= 1, "no CFG datagram reached the viewer");
+            assert!(
+                viewer.cfg_count >= 1,
+                "no configuration datagram reached the viewer"
+            );
             assert!(
                 viewer.au_ids.len() >= 60,
                 "viewer saw too few access units: {} ({} fragments)",
@@ -1252,5 +1604,394 @@ mod stream_smoke {
             "stream smoke ok: frames={} fps={} kbps={} cfg={} aus={} au_bytes_last={}",
             summary.0, summary.1, summary.2, summary.3, summary.4, summary.5
         );
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod recovery_smoke {
+    //! Loss-path smoke against the live compositor: the same backend as the
+    //! stream smoke, with a scripted viewer that asks for a retransmit
+    //! (`NAK`), for a keyframe (`IDR`) and reports losses (`LCF1`), then
+    //! checks what came back on the wire and in the session stats.
+    //!
+    //! `WAYLAND_DISPLAY=wayland-1 cargo test recovery_smoke -- --ignored --nocapture`
+
+    use super::*;
+    use crate::source_grants::{CaptureAccess, SourceLease};
+    use secure_channel::DatagramSealer;
+    use std::net::UdpSocket;
+    use std::sync::mpsc;
+
+    /// What the scripted viewer collected so far.
+    #[derive(Clone, Debug, Default)]
+    struct Seen {
+        /// `1` for a legacy `CFG` packet, else the `CF2` codec id; 0 until
+        /// a configuration packet arrived.
+        codec: u8,
+        config_packets: usize,
+        session_info: Vec<u8>,
+        /// Complete access units in arrival order.
+        aus: Vec<(u16, Vec<u8>)>,
+        /// A fragment index that arrived twice for one access unit.
+        duplicates: usize,
+    }
+
+    enum Command {
+        Nack(u16, Vec<u16>),
+        Idr,
+        Feedback(Vec<u8>),
+        Snapshot(mpsc::Sender<Seen>),
+        /// Send `BYE` from the viewer's own socket and leave the loop.
+        Bye,
+    }
+
+    fn hevc(seen: &Seen) -> bool {
+        seen.codec == 2
+    }
+
+    fn is_random_access(au: &[u8], hevc: bool) -> bool {
+        let mut offset = 0;
+        while offset + 4 <= au.len() {
+            let prefix = if au[offset..].starts_with(&[0, 0, 0, 1]) {
+                4
+            } else if au[offset..].starts_with(&[0, 0, 1]) {
+                3
+            } else {
+                offset += 1;
+                continue;
+            };
+            let first = au[offset + prefix];
+            let random_access = if hevc {
+                matches!((first >> 1) & 0x3f, 19..=21)
+            } else {
+                first & 0x1f == 5
+            };
+            if random_access {
+                return true;
+            }
+            offset += prefix;
+        }
+        false
+    }
+
+    fn feedback(incomplete_aus: u32) -> Vec<u8> {
+        let mut packet = b"LCF1".to_vec();
+        for value in [0u32, 0, incomplete_aus, 0] {
+            packet.extend_from_slice(&value.to_be_bytes());
+        }
+        for value in [3u16, u16::MAX] {
+            packet.extend_from_slice(&value.to_be_bytes());
+        }
+        for value in [0u32, 0] {
+            packet.extend_from_slice(&value.to_be_bytes());
+        }
+        packet.extend_from_slice(&60u16.to_be_bytes());
+        packet
+    }
+
+    #[test]
+    #[ignore = "needs a live Wayland compositor (run under the session)"]
+    fn serves_retransmits_real_idrs_and_cuts_the_rate_on_loss() {
+        let outputs = wayland::list_outputs().expect("list outputs");
+        let target = outputs.first().expect("at least one output").clone();
+        let (width, height, fps) = (
+            target.width.max(2) as u32,
+            target.height.max(2) as u32,
+            60u32,
+        );
+
+        let mut media_key = [0u8; 32];
+        secure_channel::random_bytes(&mut media_key);
+        let keys = secure_channel::media_keys(&media_key);
+        let viewer_opener = DatagramSealer::new(keys.s2c);
+        let viewer_sealer = DatagramSealer::new(keys.c2s);
+
+        let viewer_socket = UdpSocket::bind(("127.0.0.1", 0)).expect("bind viewer socket");
+        viewer_socket
+            .set_read_timeout(Some(Duration::from_millis(20)))
+            .unwrap();
+        let viewer_port = viewer_socket.local_addr().unwrap().port();
+
+        let (commands, command_source) = mpsc::channel::<Command>();
+        let viewer_thread = std::thread::spawn(move || {
+            let mut packet = [0u8; 65_535];
+            let mut host: Option<SocketAddr> = None;
+            let mut seen = Seen::default();
+            let mut partial: HashMap<u16, HashMap<u16, Vec<u8>>> = HashMap::new();
+            // Every fragment index ever seen, so a retransmit of an already
+            // complete access unit still counts as a duplicate.
+            let mut received: std::collections::HashSet<(u16, u16)> = Default::default();
+            let mut last_heartbeat = Instant::now();
+            loop {
+                while let Ok(command) = command_source.try_recv() {
+                    match command {
+                        Command::Snapshot(reply) => {
+                            let _ = reply.send(seen.clone());
+                        }
+                        Command::Bye => {
+                            if let Some(host) = host {
+                                if let Ok(sealed) = viewer_sealer.seal(b"BYE") {
+                                    let _ = viewer_socket.send_to(&sealed, host);
+                                }
+                            }
+                            return;
+                        }
+                        command => {
+                            if let Some(host) = host {
+                                let body = match command {
+                                    Command::Nack(au_id, indexes) => {
+                                        let mut body = b"NAK".to_vec();
+                                        body.extend_from_slice(&au_id.to_le_bytes());
+                                        body.push(indexes.len() as u8);
+                                        for index in indexes {
+                                            body.extend_from_slice(&index.to_le_bytes());
+                                        }
+                                        body
+                                    }
+                                    Command::Idr => b"IDR".to_vec(),
+                                    Command::Feedback(body) => body,
+                                    Command::Snapshot(_) | Command::Bye => unreachable!(),
+                                };
+                                if let Ok(sealed) = viewer_sealer.seal(&body) {
+                                    let _ = viewer_socket.send_to(&sealed, host);
+                                }
+                            }
+                        }
+                    }
+                }
+                if last_heartbeat.elapsed() >= Duration::from_millis(250) {
+                    if let Some(host) = host {
+                        let _ = viewer_socket
+                            .send_to(&viewer_sealer.seal(b"LCK1").expect("seal heartbeat"), host);
+                    }
+                    last_heartbeat = Instant::now();
+                }
+                let Ok((size, source)) = viewer_socket.recv_from(&mut packet) else {
+                    continue;
+                };
+                let Some(plaintext) = viewer_opener.open(&packet[..size]).ok() else {
+                    continue;
+                };
+                host = Some(source);
+                if plaintext.starts_with(b"LCH1") {
+                    let _ = viewer_socket
+                        .send_to(&viewer_sealer.seal(&plaintext).expect("seal proof"), source);
+                } else if plaintext.starts_with(b"CFG") {
+                    seen.codec = 1;
+                    seen.config_packets += 1;
+                } else if plaintext.starts_with(b"CF2") {
+                    seen.codec = plaintext[3];
+                    seen.config_packets += 1;
+                } else if plaintext.starts_with(b"LSI1") {
+                    seen.session_info = plaintext.clone();
+                } else if plaintext.first() == Some(&b'G') && plaintext.len() > 17 {
+                    let index = u16::from_be_bytes([plaintext[1], plaintext[2]]);
+                    let count = u16::from_be_bytes([plaintext[3], plaintext[4]]);
+                    let au_id = u16::from_le_bytes([plaintext[5], plaintext[6]]);
+                    let payload = plaintext[17..].to_vec();
+                    if !received.insert((au_id, index)) {
+                        seen.duplicates += 1;
+                        continue;
+                    }
+                    let fragments = partial.entry(au_id).or_default();
+                    let _ = fragments.insert(index, payload);
+                    if fragments.len() == usize::from(count) {
+                        let mut au = Vec::new();
+                        for index in 0..count {
+                            au.extend_from_slice(&fragments.remove(&index).unwrap());
+                        }
+                        partial.remove(&au_id);
+                        seen.aus.push((au_id, au));
+                    }
+                }
+            }
+        });
+
+        let backend = LinuxBackend::new().expect("backend construction");
+        let access = CaptureAccess {
+            revision: 1,
+            source_id: format!("linux:output:{}", target.name),
+            owner: "recovery-smoke".into(),
+            lease: Arc::new(SourceLease::default()),
+        };
+        let udp_stability = AppliedUdpStability {
+            requested: control_contract::udp_stability::UdpStabilityProfile::Auto,
+            applied: control_contract::udp_stability::UdpStabilityProfile::Auto,
+            burst_datagrams: 0,
+            fec_parity_shards: 0,
+            adaptive_pacing: false,
+            fallback_reason: None,
+        };
+        let handle = backend
+            .start(
+                0,
+                "127.0.0.1",
+                viewer_port,
+                width,
+                height,
+                fps,
+                CAPTURE_BACKEND_ID,
+                "udp",
+                "interactive",
+                EncoderExperiment::Auto,
+                &udp_stability,
+                &media_key,
+                Some(&access),
+            )
+            .expect("backend start");
+
+        let wait_frames = |minimum: i64, millis: u64| {
+            let deadline = Instant::now() + Duration::from_millis(millis);
+            loop {
+                let stats = backend.stats(handle).expect("stats");
+                if stats.frames >= minimum || Instant::now() > deadline {
+                    return stats;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        };
+        let snapshot = || {
+            let (reply, receive) = mpsc::channel();
+            commands
+                .send(Command::Snapshot(reply))
+                .expect("viewer alive");
+            receive
+                .recv_timeout(Duration::from_secs(2))
+                .expect("snapshot")
+        };
+
+        let started = wait_frames(30, 10_000);
+        assert!(started.frames >= 30, "stream did not start: {started:?}");
+        assert_eq!(
+            started.encoder_hardware_accelerated,
+            Some(true),
+            "NVENC expected on this machine"
+        );
+        let initial_bitrate = started.current_bitrate;
+        let seen = snapshot();
+        let hevc = hevc(&seen);
+        assert!(
+            hevc == (started.encoder_id == "nvenc-hevc"),
+            "config packet codec {} vs encoder id {}",
+            seen.codec,
+            started.encoder_id
+        );
+        assert!(seen.config_packets >= 1, "no configuration packet");
+        assert!(
+            is_random_access(&seen.aus[0].1, hevc),
+            "the first access unit must be random access"
+        );
+        // The session-info packet rides with the configuration packet exactly
+        // when the host opted into intra refresh (LEFTCAR_LINUX_INTRA_REFRESH).
+        let intra_refresh =
+            std::env::var("LEFTCAR_LINUX_INTRA_REFRESH").is_ok_and(|value| value == "1");
+        assert_eq!(
+            seen.session_info,
+            if intra_refresh {
+                wire::session_info_datagram(wire::SESSION_INFO_INTRA_REFRESH)
+            } else {
+                Vec::new()
+            },
+            "session capabilities must mirror the encoder's intra-refresh mode"
+        );
+        println!("recovery smoke: intra_refresh={intra_refresh}");
+        println!(
+            "recovery smoke: encoder={} profile={} codec={} initial_bitrate={initial_bitrate} first_au_bytes={}",
+            started.encoder_id,
+            started.encoder_profile,
+            seen.codec,
+            seen.aus[0].1.len()
+        );
+
+        // 1. A retransmit request for an older access unit is answered with
+        //    the same plaintext (the viewer counts the duplicate).
+        let (old_id, _) = *seen.aus.iter().rev().nth(5).expect("older AU");
+        commands
+            .send(Command::Nack(old_id, vec![0]))
+            .expect("viewer alive");
+        let before_idr = wait_frames(started.frames + 10, 3_000);
+        let seen = snapshot();
+        println!(
+            "recovery smoke: nack for AU {old_id} -> retransmits={} misses={} duplicates_on_viewer={}",
+            before_idr.udp_send_retries, before_idr.recovery_requests_suppressed, seen.duplicates
+        );
+        assert!(
+            before_idr.udp_send_retries >= 1,
+            "the NAK was not answered: {before_idr:?}"
+        );
+        assert!(
+            seen.duplicates >= 1,
+            "the viewer did not receive the retransmitted fragment"
+        );
+
+        // 2. An explicit keyframe request must produce a real IDR.
+        let aus_before = seen.aus.len();
+        commands.send(Command::Idr).expect("viewer alive");
+        let after_idr = wait_frames(before_idr.frames + 12, 4_000);
+        assert!(
+            after_idr.frames > before_idr.frames,
+            "stream stalled after the IDR request: {before_idr:?} -> {after_idr:?}"
+        );
+        assert!(
+            after_idr.recovery_keyframes >= 1,
+            "IDR request was not counted: {after_idr:?}"
+        );
+        let seen = snapshot();
+        let idr_aus = seen.aus[aus_before..]
+            .iter()
+            .filter(|(_, au)| is_random_access(au, hevc))
+            .count();
+        assert!(
+            idr_aus >= 1,
+            "no random-access access unit after the IDR request (types {:?})",
+            seen.aus[aus_before..]
+                .iter()
+                .map(|(_, au)| au[4] >> 1)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            seen.config_packets >= 2,
+            "a recovery keyframe must re-send the configuration packet: {}",
+            seen.config_packets
+        );
+
+        // 3. Sustained loss reports cut the rate (two lossy windows, -20%
+        //    each). FEC parity is asserted by the unit tests; on a static
+        //    desktop most access units are single-fragment and carry none.
+        for step in 1..=9u32 {
+            let _ = commands.send(Command::Feedback(feedback(step)));
+            std::thread::sleep(Duration::from_millis(400));
+        }
+        let adapted = wait_frames(after_idr.frames + 5, 4_000);
+        println!(
+            "recovery smoke: bitrate {initial_bitrate} -> {} retransmits={} misses={}",
+            adapted.current_bitrate, adapted.udp_send_retries, adapted.recovery_requests_suppressed
+        );
+        assert!(
+            adapted.current_bitrate <= initial_bitrate * 80 / 100,
+            "sustained loss must cut the bitrate: {initial_bitrate} -> {}",
+            adapted.current_bitrate
+        );
+        assert_eq!(
+            adapted.encoder_id, started.encoder_id,
+            "the codec never changes mid-stream"
+        );
+
+        // BYE from the viewer's own socket retires the session.
+        commands.send(Command::Bye).expect("viewer alive");
+        let deadline = Instant::now() + Duration::from_secs(6);
+        loop {
+            let stats = backend.stats(handle).expect("stats after bye");
+            if stats.state == "stopped" {
+                assert!(stats.error.is_none(), "session errored: {stats:?}");
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "session did not stop after BYE: {stats:?}"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        viewer_thread.join().expect("viewer thread");
     }
 }

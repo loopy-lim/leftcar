@@ -78,7 +78,7 @@ impl VideoCodec {
     pub const fn csd_names(self) -> &'static [&'static str] {
         match self {
             Self::H264 => &["csd-0", "csd-1"],
-            Self::Hevc => &["csd-0", "csd-1", "csd-2"],
+            Self::Hevc => &["csd-0"],
         }
     }
 
@@ -144,7 +144,7 @@ impl CodecConfig {
     }
 }
 
-fn strip_annexb_start_code(nal: &[u8]) -> &[u8] {
+pub(crate) fn strip_annexb_start_code(nal: &[u8]) -> &[u8] {
     if nal.len() >= 4 && nal[..4] == [0, 0, 0, 1] {
         &nal[4..]
     } else if nal.len() >= 3 && nal[..3] == [0, 0, 1] {

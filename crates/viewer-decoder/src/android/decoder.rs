@@ -280,7 +280,7 @@ impl AndroidDecoder {
     }
 
     /// Create a decoder for either H.264 or HEVC. HEVC requires VPS, SPS,
-    /// and PPS in that order for Android's `csd-0`, `csd-1`, and `csd-2`.
+    /// and PPS in that order in Android's `csd-0` buffer.
     /// A failed/invalid named lookup falls back to normal MIME-type selection.
     ///
     /// # Safety
@@ -300,19 +300,8 @@ impl AndroidDecoder {
             allow_mime_fallback,
             ..
         } = config;
-        // strip optional Annex-B start codes so both conventions work
-        fn strip_sc(b: &[u8]) -> &[u8] {
-            if b.len() >= 4 && b[..4] == [0, 0, 0, 1] {
-                &b[4..]
-            } else if b.len() >= 3 && b[..3] == [0, 0, 1] {
-                &b[3..]
-            } else {
-                b
-            }
-        }
-        let sps_nal = strip_sc(sps);
         let (sw, sh) = if codec == VideoCodec::H264 {
-            parse_sps_dimensions(sps_nal).unwrap_or((width, height))
+            parse_sps_dimensions(strip_annexb_start_code(sps)).unwrap_or((width, height))
         } else {
             (width, height)
         };
@@ -320,11 +309,19 @@ impl AndroidDecoder {
             VideoCodec::H264 => c"video/avc".as_ptr(),
             VideoCodec::Hevc => c"video/hevc".as_ptr(),
         };
-        if codec == VideoCodec::Hevc && vps.is_none() {
-            return Err(DecoderError::CreateFailed {
+        let hevc_csd = if codec == VideoCodec::Hevc {
+            let vps = vps.ok_or_else(|| DecoderError::CreateFailed {
                 mime: codec.mime().into(),
-            });
-        }
+            })?;
+            let mut annex_b = Vec::with_capacity(vps.len() + sps.len() + pps.len() + 12);
+            for nal in [vps, sps, pps] {
+                annex_b.extend_from_slice(&[0, 0, 0, 1]);
+                annex_b.extend_from_slice(strip_annexb_start_code(nal));
+            }
+            annex_b
+        } else {
+            Vec::new()
+        };
         let candidates = decoder_configuration_plan(codec, codec_name, allow_mime_fallback);
 
         let mut last_error = None;
@@ -362,24 +359,11 @@ impl AndroidDecoder {
                         );
                     }
                     VideoCodec::Hevc => {
-                        let vps = vps.expect("HEVC VPS checked above");
                         AMediaFormat_setBuffer(
                             format,
                             c"csd-0".as_ptr(),
-                            vps.as_ptr().cast(),
-                            vps.len(),
-                        );
-                        AMediaFormat_setBuffer(
-                            format,
-                            c"csd-1".as_ptr(),
-                            sps.as_ptr().cast(),
-                            sps.len(),
-                        );
-                        AMediaFormat_setBuffer(
-                            format,
-                            c"csd-2".as_ptr(),
-                            pps.as_ptr().cast(),
-                            pps.len(),
+                            hevc_csd.as_ptr().cast(),
+                            hevc_csd.len(),
                         );
                     }
                 }

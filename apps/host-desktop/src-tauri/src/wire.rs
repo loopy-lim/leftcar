@@ -341,6 +341,113 @@ pub fn config_datagram(parameter_sets: &[Vec<u8>]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Codec of one media session. The id is the `CF2` tag the viewer decodes;
+/// the legacy `CFG` packet is always H.264.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VideoCodec {
+    H264,
+    Hevc,
+}
+
+impl VideoCodec {
+    pub const fn id(self) -> u8 {
+        match self {
+            Self::H264 => 1,
+            Self::Hevc => 2,
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::H264 => "h264",
+            Self::Hevc => "hevc",
+        }
+    }
+
+    /// Parameter sets in codec order (SPS/PPS, or VPS/SPS/PPS), without
+    /// start codes, exactly as the configuration datagram carries them.
+    pub fn parameter_sets(self, annex_b: &[u8]) -> Vec<Vec<u8>> {
+        annex_b_nals(annex_b)
+            .filter(|nal| self.is_parameter_set(nal))
+            .map(<[u8]>::to_vec)
+            .collect()
+    }
+
+    fn is_parameter_set(self, nal: &[u8]) -> bool {
+        match self {
+            Self::H264 => nal
+                .first()
+                .is_some_and(|byte| byte & 0x1f == 7 || byte & 0x1f == 8),
+            Self::Hevc => hevc_nal_type(nal).is_some_and(|kind| matches!(kind, 32..=34)),
+        }
+    }
+
+    /// True when the access unit decodes without any earlier reference
+    /// (H.264 IDR, HEVC IRAP). An all-intra P/I picture is not random access:
+    /// the viewer gates recovery on this same test.
+    pub fn random_access(self, annex_b: &[u8]) -> bool {
+        annex_b_nals(annex_b).any(|nal| match self {
+            Self::H264 => nal.first().is_some_and(|byte| byte & 0x1f == 5),
+            Self::Hevc => hevc_nal_type(nal).is_some_and(|kind| matches!(kind, 19..=21)),
+        })
+    }
+}
+
+/// HEVC NAL type: bits 1..6 of the two-byte NAL header.
+fn hevc_nal_type(nal: &[u8]) -> Option<u8> {
+    nal.first().map(|byte| (byte >> 1) & 0x3f)
+}
+
+/// Legacy H.264 `CFG` for H.264 (older viewers and the Windows path), the
+/// codec-tagged `CF2 | id` packet for anything else.
+pub fn codec_config_datagram(codec: VideoCodec, parameter_sets: &[Vec<u8>]) -> Option<Vec<u8>> {
+    match codec {
+        VideoCodec::H264 => config_datagram(parameter_sets),
+        VideoCodec::Hevc => {
+            if parameter_sets.is_empty() {
+                return None;
+            }
+            let mut out = config_datagram(parameter_sets)?;
+            out.splice(..3, [b'C', b'F', b'2', codec.id()]);
+            Some(out)
+        }
+    }
+}
+
+/// `LSI1 | flags`: host → viewer session capabilities sent after the codec
+/// configuration. Viewers that predate it ignore the unknown prefix.
+pub const SESSION_INFO_INTRA_REFRESH: u8 = 1;
+
+pub fn session_info_datagram(flags: u8) -> Vec<u8> {
+    vec![b'L', b'S', b'I', b'1', flags]
+}
+
+/// `NAK | au_id LE | count | count × fragment_index LE` — the viewer's
+/// selective-retransmit request. Malformed or oversized bodies are `None`
+/// and must be skipped silently.
+pub const MAX_NACK_FRAGMENTS: usize = 20;
+
+pub fn parse_nack_request(body: &[u8]) -> Option<(u16, Vec<u16>)> {
+    if body.len() < 6 || &body[..3] != b"NAK" {
+        return None;
+    }
+    let au_id = u16::from_le_bytes(body[3..5].try_into().ok()?);
+    let count = usize::from(body[5]);
+    if count == 0 || count > MAX_NACK_FRAGMENTS || body.len() < 6 + 2 * count {
+        return None;
+    }
+    let indexes = (0..count)
+        .map(|index| u16::from_le_bytes(body[6 + 2 * index..8 + 2 * index].try_into().unwrap()))
+        .collect();
+    Some((au_id, indexes))
+}
+
+/// Annex-B access unit from any encoder: H.264 (possibly AVCC from the
+/// Windows transform) or HEVC (already Annex-B).
+pub fn normalize_annexb(sample: &[u8]) -> Option<Vec<u8>> {
+    normalize_h264(sample)
+}
+
 /// Accept either Annex-B or four-byte AVCC length-prefixed H.264 from a Media
 /// Foundation transform and normalize it for the Android MediaCodec path.
 pub fn normalize_h264(sample: &[u8]) -> Option<Vec<u8>> {
@@ -366,10 +473,7 @@ pub fn normalize_h264(sample: &[u8]) -> Option<Vec<u8>> {
 }
 
 pub fn h264_parameter_sets(annex_b: &[u8]) -> Vec<Vec<u8>> {
-    annex_b_nals(annex_b)
-        .filter(|nal| matches!(nal.first().map(|byte| byte & 0x1f), Some(7 | 8)))
-        .map(<[u8]>::to_vec)
-        .collect()
+    VideoCodec::H264.parameter_sets(annex_b)
 }
 
 pub fn avcc_parameter_sets(bytes: &[u8]) -> Option<Vec<Vec<u8>>> {
@@ -741,5 +845,73 @@ mod tests {
             avcc_parameter_sets(&avcc),
             Some(vec![vec![0x67, 1], vec![0x68, 2]])
         );
+    }
+
+    fn hevc_au() -> Vec<u8> {
+        let mut au = vec![0, 0, 0, 1, 0x40, 0x01, 0x0c]; // VPS (32)
+        au.extend_from_slice(&[0, 0, 0, 1, 0x42, 0x01, 0x01, 0x60]); // SPS (33)
+        au.extend_from_slice(&[0, 0, 0, 1, 0x44, 0x01, 0xc1]); // PPS (34)
+        au.extend_from_slice(&[0, 0, 0, 1, 0x26, 0x01, 0xaf, 0x06, 0x00, 0x40, 0x00]); // IDR_W_RADL (19)
+        au
+    }
+
+    #[test]
+    fn hevc_configuration_carries_vps_sps_pps_under_the_cf2_tag() {
+        let au = hevc_au();
+        let sets = VideoCodec::Hevc.parameter_sets(&au);
+        assert_eq!(
+            sets.iter().map(|set| set[0] >> 1).collect::<Vec<_>>(),
+            vec![32, 33, 34]
+        );
+        assert!(VideoCodec::Hevc.random_access(&au));
+        assert!(!VideoCodec::H264.random_access(&au));
+        let packet = codec_config_datagram(VideoCodec::Hevc, &sets).unwrap();
+        assert_eq!(&packet[..4], b"CF2\x02");
+        // Same length-prefixed start-code NAL layout as the legacy CFG body.
+        assert_eq!(packet[4..], config_datagram(&sets).unwrap()[3..]);
+    }
+
+    #[test]
+    fn h264_stays_on_the_legacy_cfg_packet_and_random_access_means_idr() {
+        let au = vec![
+            0, 0, 0, 1, 0x67, 0x42, 0, 0, 0, 1, 0x68, 0xce, 0, 0, 0, 1, 0x65, 0x88,
+        ];
+        let sets = VideoCodec::H264.parameter_sets(&au);
+        assert_eq!(sets, vec![vec![0x67, 0x42], vec![0x68, 0xce]]);
+        assert_eq!(
+            codec_config_datagram(VideoCodec::H264, &sets),
+            config_datagram(&sets)
+        );
+        assert!(VideoCodec::H264.random_access(&au));
+        // A non-IDR all-intra picture (nal type 1) is not random access.
+        assert!(!VideoCodec::H264.random_access(&[0, 0, 0, 1, 0x41, 0x9a, 0x22]));
+        assert_eq!(codec_config_datagram(VideoCodec::Hevc, &[]), None);
+    }
+
+    #[test]
+    fn session_info_and_nack_bodies_match_the_viewer_wire_format() {
+        assert_eq!(
+            session_info_datagram(SESSION_INFO_INTRA_REFRESH),
+            b"LSI1\x01"
+        );
+        let mut body = b"NAK".to_vec();
+        body.extend_from_slice(&0x0302u16.to_le_bytes());
+        body.push(2);
+        body.extend_from_slice(&7u16.to_le_bytes());
+        body.extend_from_slice(&9u16.to_le_bytes());
+        assert_eq!(parse_nack_request(&body), Some((0x0302, vec![7, 9])));
+        // Trailing bytes are tolerated, as on the viewer's own parser.
+        let mut padded = body.clone();
+        padded.push(0);
+        assert_eq!(parse_nack_request(&padded), Some((0x0302, vec![7, 9])));
+        assert_eq!(parse_nack_request(&body[..body.len() - 1]), None);
+        assert_eq!(parse_nack_request(b"IDR"), None);
+        let mut too_many = b"NAK".to_vec();
+        too_many.extend_from_slice(&[0, 0, (MAX_NACK_FRAGMENTS + 1) as u8]);
+        assert_eq!(parse_nack_request(&too_many), None);
+        let mut zero = b"NAK\0\0\0".to_vec();
+        assert_eq!(parse_nack_request(&zero), None);
+        zero.truncate(5);
+        assert_eq!(parse_nack_request(&zero), None);
     }
 }

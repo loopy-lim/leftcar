@@ -192,7 +192,7 @@ mod tests {
         assert_eq!(VideoCodec::H264.parameter_set_count(), 2);
         assert_eq!(VideoCodec::Hevc.parameter_set_count(), 3);
         assert_eq!(VideoCodec::H264.csd_names(), &["csd-0", "csd-1"]);
-        assert_eq!(VideoCodec::Hevc.csd_names(), &["csd-0", "csd-1", "csd-2"]);
+        assert_eq!(VideoCodec::Hevc.csd_names(), &["csd-0"]);
         assert_eq!(hevc_nal_type(&[0x40, 0x01]), Some(32));
     }
 

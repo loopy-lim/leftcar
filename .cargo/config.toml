@@ -1,3 +1,7 @@
 [target.aarch64-linux-android]
 linker = "aarch64-linux-android35-clang"
 rustflags = ["-C", "link-arg=-lmediandk", "-C", "link-arg=-llog", "-C", "link-arg=-landroid"]
+
+[target.x86_64-linux-android]
+linker = "x86_64-linux-android35-clang"
+rustflags = ["-C", "link-arg=-lmediandk", "-C", "link-arg=-llog", "-C", "link-arg=-landroid"]

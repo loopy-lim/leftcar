@@ -83,6 +83,7 @@ pub(crate) fn spawn_live_stream_renderer(
         frame_gaps: AtomicU64::new(0),
         last_feed_us: AtomicU64::new(0),
         network_rtt_ms: AtomicU64::new(LATENCY_UNKNOWN),
+        intra_refresh: AtomicBool::new(false),
         capture_to_decoder_ms: AtomicU64::new(LATENCY_UNKNOWN),
         encode_to_decoder_ms: AtomicU64::new(LATENCY_UNKNOWN),
         wire_to_decoder_ms: AtomicU64::new(LATENCY_UNKNOWN),

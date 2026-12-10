@@ -890,6 +890,8 @@ fn run(launch: SingleRendererLaunch) {
                 // Audio chunks from the replaced session must never play
                 // into the new one.
                 control_clone.audio.lock().unwrap().clear();
+                // Capabilities belong to the host session that announces them.
+                control_clone.intra_refresh.store(false, Ordering::Relaxed);
                 // Drop any cursor state from a previous session so a
                 // rebind cannot keep showing stale coordinates forever.
                 control_clone.cursor_active.store(-1, Ordering::SeqCst);

@@ -38,6 +38,17 @@ pub const COMMAND_BYE: &[u8] = b"BYE";
 /// prefix and drops the body, so the sender's grace simply expires into the
 /// existing loss path — no compatibility shim needed in either direction.
 pub const COMMAND_NAK: &[u8] = b"NAK";
+/// Host → viewer session capabilities, `LSI1 | flags`, sent with every
+/// configuration packet. Bit 0: the host runs cyclic intra refresh, so a
+/// lost delta heals within one refresh period and the viewer keeps feeding
+/// instead of freezing for an IDR.
+pub const SESSION_INFO_PREFIX: &[u8] = b"LSI1";
+pub const SESSION_INFO_INTRA_REFRESH: u8 = 1;
+
+/// The capability flags of one session-info packet; `None` for anything else.
+pub fn parse_session_info(packet: &[u8]) -> Option<u8> {
+    (packet.len() == 5 && &packet[..4] == SESSION_INFO_PREFIX).then(|| packet[4])
+}
 /// Hard cap on fragments per NACK datagram. Larger requests are split across
 /// several datagrams by the sender (see [`MAX_NACK_REQUEST_TOTAL`] for when
 /// requesting is abandoned entirely).
@@ -138,12 +149,20 @@ pub fn classify_frame_gap(
 /// Any missing delta AU breaks the low-latency reference chain. Keep the last
 /// good Surface image visible while the receiver requests a fresh keyframe
 /// instead of feeding visibly corrupted dependent frames to MediaCodec.
-pub fn should_feed_frame(reason: FrameGapReason, keyframe: bool) -> bool {
+///
+/// The exception is a host that runs cyclic intra refresh: every picture
+/// re-codes a band of the frame as intra macroblocks, so the damage of one
+/// lost delta fades within a refresh period while deltas keep feeding. The
+/// transient artifacts cost less than a freeze plus an IDR burst. A skip that
+/// happens while already frozen (after a decoder reset) still needs the
+/// keyframe: nothing is being referenced.
+pub fn should_feed_frame(reason: FrameGapReason, keyframe: bool, intra_refresh: bool) -> bool {
     match reason {
         FrameGapReason::None => true,
-        FrameGapReason::NetworkLoss { .. }
-        | FrameGapReason::LiveEdgeDiscard { .. }
-        | FrameGapReason::RecoverySkip { .. } => keyframe,
+        FrameGapReason::NetworkLoss { .. } | FrameGapReason::LiveEdgeDiscard { .. } => {
+            keyframe || intra_refresh
+        }
+        FrameGapReason::RecoverySkip { .. } => keyframe,
     }
 }
 
@@ -151,9 +170,10 @@ pub fn should_feed_frame(reason: FrameGapReason, keyframe: bool) -> bool {
 /// renderer's no-flush behavior. A missing delta AU freezes the last good
 /// Surface image and requests one IDR through the recovery gate — MediaCodec
 /// is NOT flushed, and feeding resumes at the next independently decodable
-/// keyframe (`should_feed_frame` + `classify_frame_gap` RecoverySkip).
-pub fn should_freeze_after_network_loss(missing: u16, keyframe: bool) -> bool {
-    !keyframe && missing > 0
+/// keyframe (`should_feed_frame` + `classify_frame_gap` RecoverySkip). With
+/// cyclic intra refresh the stream feeds through instead.
+pub fn should_freeze_after_network_loss(missing: u16, keyframe: bool, intra_refresh: bool) -> bool {
+    !keyframe && missing > 0 && !intra_refresh
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -2166,11 +2186,13 @@ mod tests {
     fn live_edge_delta_is_not_fed_after_reference_chain_collapse() {
         assert!(!should_feed_frame(
             FrameGapReason::LiveEdgeDiscard { missing: 9 },
+            false,
             false
         ));
         assert!(should_feed_frame(
             FrameGapReason::LiveEdgeDiscard { missing: 9 },
-            true
+            true,
+            false
         ));
     }
 
@@ -2178,15 +2200,17 @@ mod tests {
     fn one_real_missing_delta_freezes_and_requests_recovery() {
         assert!(!should_feed_frame(
             FrameGapReason::NetworkLoss { missing: 1 },
+            false,
             false
         ));
         assert!(!should_feed_frame(
             FrameGapReason::NetworkLoss { missing: 2 },
+            false,
             false
         ));
-        assert!(should_freeze_after_network_loss(1, false));
-        assert!(should_freeze_after_network_loss(2, false));
-        assert!(!should_freeze_after_network_loss(99, true));
+        assert!(should_freeze_after_network_loss(1, false, false));
+        assert!(should_freeze_after_network_loss(2, false, false));
+        assert!(!should_freeze_after_network_loss(99, true, false));
     }
 
     /// Q8: the single-session gap policy is the split renderer's no-flush
@@ -2196,9 +2220,10 @@ mod tests {
     #[test]
     fn gap_freezes_without_flush_and_resumes_on_keyframe() {
         // The gap itself: freeze and request IDR (never feed the damaged delta).
-        assert!(should_freeze_after_network_loss(1, false));
+        assert!(should_freeze_after_network_loss(1, false, false));
         assert!(!should_feed_frame(
             FrameGapReason::NetworkLoss { missing: 1 },
+            false,
             false
         ));
         // While frozen, subsequent deltas are recovery skips, not new losses.
@@ -2208,14 +2233,62 @@ mod tests {
         );
         assert!(!should_feed_frame(
             FrameGapReason::RecoverySkip { missing: 1 },
+            false,
             false
         ));
         // The recovery keyframe is always fed and clears the freeze.
         assert!(should_feed_frame(
             FrameGapReason::RecoverySkip { missing: 9 },
+            true,
+            false
+        ));
+        assert!(!should_freeze_after_network_loss(9, true, false));
+    }
+
+    /// Cyclic intra refresh (host `LSI1` bit 0): a lost delta leaves a damaged
+    /// region that the following pictures re-code, so the stream feeds
+    /// through the gap instead of freezing for an IDR. Only a skip while
+    /// already frozen — after a decoder reset, when nothing is referenced —
+    /// still waits for the keyframe.
+    #[test]
+    fn intra_refresh_feeds_through_a_gap_except_while_frozen() {
+        assert!(!should_freeze_after_network_loss(1, false, true));
+        assert!(should_feed_frame(
+            FrameGapReason::NetworkLoss { missing: 1 },
+            false,
             true
         ));
-        assert!(!should_freeze_after_network_loss(9, true));
+        assert!(should_feed_frame(
+            FrameGapReason::LiveEdgeDiscard { missing: 3 },
+            false,
+            true
+        ));
+        assert!(!should_feed_frame(
+            FrameGapReason::RecoverySkip { missing: 1 },
+            false,
+            true
+        ));
+        assert!(should_feed_frame(
+            FrameGapReason::RecoverySkip { missing: 1 },
+            true,
+            true
+        ));
+        // A keyframe never freezes regardless of the capability.
+        assert!(!should_freeze_after_network_loss(1, true, false));
+    }
+
+    #[test]
+    fn session_info_packet_exposes_the_intra_refresh_capability() {
+        let packet = &[
+            SESSION_INFO_PREFIX[..].to_vec(),
+            vec![SESSION_INFO_INTRA_REFRESH],
+        ]
+        .concat();
+        assert_eq!(parse_session_info(&packet[..]), Some(1));
+        assert_eq!(parse_session_info(b"LSI1\0"), Some(0));
+        assert_eq!(parse_session_info(b"LSI1"), None);
+        assert_eq!(parse_session_info(b"LSI1\x01\x00"), None);
+        assert_eq!(parse_session_info(b"CFG\0\0\0\x01x"), None);
     }
 
     #[test]
