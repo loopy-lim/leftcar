@@ -6,7 +6,7 @@ function App() {
   return (
     <>
       <Hero />
-      <main className="setup-area">
+      <main className="setup-area section-container">
         <section className="first-connection" id="start" aria-labelledby="start-title" tabIndex={-1}>
           <h2 id="start-title">처음 연결하기</h2>
           <ol>

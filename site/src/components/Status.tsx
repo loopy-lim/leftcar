@@ -2,13 +2,21 @@ import { SITE_CONTENT } from '../content/site';
 import './Status.css';
 
 export function Status() {
-  const { items, supportLink } = SITE_CONTENT.status;
+  const { title, lead, items, signingNotice, releaseLink, supportLink } = SITE_CONTENT.status;
   return (
     <details id="status" className="install-files">
-      <summary>내 기기에 맞는 설치 파일</summary>
-      <dl>{items.map(({ title, status }) => (
-        <div key={title}><dt>{title}</dt><dd>{status}</dd></div>
+      <summary>{title}</summary>
+      <p>{lead}</p>
+      <dl>{items.map(({ id, platform, target, packageLabel, statusNote }) => (
+        <div key={id}>
+          <dt>{platform}</dt>
+          <dd>{target} · {packageLabel} · {statusNote}</dd>
+        </div>
       ))}</dl>
+      <p className="install-files__notice">
+        <strong>{signingNotice.title}.</strong> {signingNotice.description}
+      </p>
+      <a href={releaseLink.url}>{releaseLink.label}</a>
       <a href={supportLink.url}>{supportLink.label}</a>
     </details>
   );
