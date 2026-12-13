@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "leftcar-host-native",
+      "version": "0.1.16",
+      "path": "ext/leftcar-host-native",
+      "module": "leftcar-host-native"
+    }
+  ]
+}

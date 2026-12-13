@@ -1,0 +1,188 @@
+import { open, test } from "nsh/test";
+
+function createMockHostModules(overrides?: {
+  sessions?: unknown[];
+  pendingPairings?: unknown[];
+  pairedDevices?: unknown[];
+  hostSources?: unknown[];
+  computers?: Array<{ name: string; host: string; port: number }>;
+}) {
+  let sessions = [...(overrides?.sessions ?? [])];
+  let pending = [...(overrides?.pendingPairings ?? [])];
+  let devices = [...(overrides?.pairedDevices ?? [])];
+  const sources = overrides?.hostSources ?? [
+    { id: "display-1", index: 0, name: "Built-in Display", width: 2560, height: 1600 },
+  ];
+  let computers = [...(overrides?.computers ?? [])];
+  let clipboard = false;
+  let fileShare = false;
+
+  return {
+    "leftcar-host-native": {
+      "HostBridge.runtimeInfo": () => ({
+        platform: "linux",
+        tokenFile: "/tmp/panel-token",
+        portFile: "/tmp/panel-port",
+      }),
+      "HostBridge.call": async (command: string, argsJson: string | null) => {
+        const args = argsJson ? JSON.parse(argsJson) : {};
+        switch (command) {
+          case "get_status":
+            return JSON.stringify({ sessions });
+          case "list_input_requests":
+            return JSON.stringify([]);
+          case "get_host_platform":
+            return JSON.stringify("linux");
+          case "get_control_port":
+            return JSON.stringify(7777);
+          case "get_lan_ip":
+            return JSON.stringify("192.168.1.42");
+          case "get_input_permission":
+          case "get_screen_permission":
+            return JSON.stringify(true);
+          case "list_pending_pairings":
+            return JSON.stringify(pending);
+          case "list_paired_devices":
+            return JSON.stringify(devices);
+          case "list_host_sources":
+            return JSON.stringify(sources);
+          case "begin_pairing":
+            return JSON.stringify({
+              id: "offer-test-1",
+              code: "482913",
+              qrPayload: "leftcar://pair?host=192.168.1.42&port=7777&id=offer-test-1",
+              expiresInSecs: 120,
+            });
+          case "cancel_pairing":
+          case "set_language":
+            return JSON.stringify(null);
+          case "approve_pending_pairing":
+            pending = pending.filter((p) => (p as { id: string }).id !== args.id);
+            devices = [
+              ...devices,
+              { deviceId: "dev-1", deviceName: "Galaxy Tab S9", pairedAtMs: Date.now() },
+            ];
+            return JSON.stringify(null);
+          case "force_stop_session":
+            sessions = sessions.filter((s) => (s as { session: number }).session !== args.session);
+            return JSON.stringify(null);
+          case "get_clipboard_share":
+            return JSON.stringify(clipboard);
+          case "set_clipboard_share":
+            clipboard = Boolean(args.enabled);
+            return JSON.stringify(null);
+          case "get_file_share":
+            return JSON.stringify(fileShare);
+          case "set_file_share":
+            fileShare = Boolean(args.enabled);
+            return JSON.stringify(null);
+          case "get_privacy_settings":
+          case "get_wan_access":
+            return JSON.stringify(false);
+          case "get_streaming_badge":
+            return JSON.stringify(true);
+          case "get_km_consent":
+            return JSON.stringify({ macToAndroid: false, androidToMac: false });
+          case "virtual_display_status":
+            return JSON.stringify({ supported: false, active: false });
+          case "list_share_queue":
+            return JSON.stringify([]);
+          default:
+            return JSON.stringify(null);
+        }
+      },
+      "ViewerBridge.listComputers": async () => computers,
+      "ViewerBridge.saveComputer": async (name: string, host: string, port: number) => {
+        computers = [{ name, host, port }, ...computers];
+        return computers;
+      },
+      "ViewerBridge.removeComputer": async (host: string, port: number) => {
+        computers = computers.filter((c) => !(c.host === host && c.port === port));
+        return computers;
+      },
+      "ViewerBridge.fetchCatalog": async () =>
+        JSON.stringify({
+          displays: [{ sourceId: "disp-0", index: 0, name: "Studio Display", width: 2560, height: 1440 }],
+        }),
+    },
+  };
+}
+
+test("idle host dashboard opens pairing dialog with 6-digit code", async () => {
+  const app = await open("./App.tsx", {
+    modules: createMockHostModules(),
+  });
+  await app.waitFor("192.168.1.42:7777");
+  await app.press("id:primary-pair-btn");
+  await app.waitFor("482 913");
+  await app.press("id:pairing-close");
+});
+
+test("pending pairing approval grants device access", async () => {
+  const app = await open("./App.tsx", {
+    modules: createMockHostModules({
+      pendingPairings: [
+        {
+          id: "req-1",
+          deviceName: "Galaxy Tab S9",
+          remoteAddr: "192.168.1.99",
+          expiresInSecs: 90,
+        },
+      ],
+    }),
+  });
+  await app.waitFor("Galaxy Tab S9");
+  await app.press("id:approve-req-1");
+  await app.waitFor("id:primary-pair-btn");
+});
+
+test("active stream shows live metrics and stops on confirmation", async () => {
+  const app = await open("./App.tsx", {
+    modules: createMockHostModules({
+      sessions: [
+        {
+          session: 7,
+          deviceName: "Galaxy Tab S9",
+          sourceIndex: 0,
+          sourceName: "Built-in Display",
+          viewerAddr: "192.168.1.99:5001",
+          state: "streaming",
+          fps: 60,
+          kbps: 14500,
+          inputEnabled: true,
+          inputRateHz: 120,
+          receiverRttMs: 4.2,
+          mediaTransport: "UDP",
+        },
+      ],
+    }),
+  });
+  await app.waitFor("Galaxy Tab S9");
+  await app.press("id:toggle-inspector");
+  await app.waitFor("4.2 ms");
+
+  app.onDialog(() => "화면 공유 종료");
+  await app.press("id:stop-session-7");
+  await app.waitFor("id:idle-panel");
+});
+
+test("settings dialog toggles clipboard sharing and built-in viewer adds computer", async () => {
+  const app = await open("./App.tsx", {
+    modules: createMockHostModules(),
+  });
+  await app.waitFor("192.168.1.42:7777");
+
+  await app.press("id:open-settings");
+  await app.waitFor("id:settings-dialog");
+  await app.press("id:setting-clipboard");
+  await app.press("id:settings-done");
+
+  await app.press("id:mode-viewer");
+  await app.waitFor("id:viewer-empty");
+  await app.press("id:viewer-empty-add");
+  await app.waitFor("id:add-computer-dialog");
+  await app.type("id:computer-name-input", "MacBook Pro");
+  await app.type("id:computer-address-input", "192.168.1.50:7777");
+  await app.press("id:save-computer-btn");
+  await app.waitFor("MacBook Pro");
+});
