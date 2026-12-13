@@ -1,0 +1,30 @@
+{
+  "name": "Leftcar Viewer",
+  "id": "dev.leftcar.viewer",
+  "version": "0.1.16",
+  "build": 1,
+  "theme": "theme.json",
+  "capabilities": {
+    "windows": true,
+    "clipboard": true,
+    "statusBar": true,
+    "picker": true,
+    "openUrl": {
+      "schemes": ["https", "http"]
+    },
+    "host": [
+      "stream.*",
+      "nsd.*",
+      "usb.*",
+      "km.*",
+      "diagnostics.*",
+      "camera.*",
+      "settings.*"
+    ]
+  },
+  "dependencies": {
+    "leftcar-viewer-native": {
+      "path": "ext/leftcar-viewer-native"
+    }
+  }
+}
