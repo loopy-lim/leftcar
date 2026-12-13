@@ -19,6 +19,8 @@
     "tools/**/*.ts"
   ],
   "exclude": [
-    "apps/relay-cloudflare"
+    "apps/relay-cloudflare",
+    "apps/host-nsh",
+    "apps/viewer-nsh"
   ]
 }

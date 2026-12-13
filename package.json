@@ -27,7 +27,13 @@
     "setup:browser": "bunx playwright-core install chromium",
     "release:manifest": "bun tools/release-manifest.mjs",
     "release:preflight": "bun tools/release-preflight.mjs",
-    "test:gradle-policy": "bun tools/build.gradle-policy.mjs"
+    "test:gradle-policy": "bun tools/build.gradle-policy.mjs",
+    "nsh:host:check": "sh -c 'cd apps/host-nsh && nsh check'",
+    "nsh:host:build": "sh -c 'cd apps/host-nsh && nsh build'",
+    "nsh:host:test": "sh -c 'cd apps/host-nsh && nsh test'",
+    "nsh:viewer:check": "sh -c 'cd apps/viewer-nsh && nsh check'",
+    "nsh:viewer:build": "sh -c 'cd apps/viewer-nsh && nsh build'",
+    "nsh:viewer:test": "sh -c 'cd apps/viewer-nsh && nsh test'"
   },
   "devDependencies": {
     "@tailwindcss/node": "4.3.3",
