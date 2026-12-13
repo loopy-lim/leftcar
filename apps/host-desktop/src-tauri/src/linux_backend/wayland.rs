@@ -881,6 +881,7 @@ struct InputState {
     keyboard_manager: Option<ZwpVirtualKeyboardManagerV1>,
     pointer: Option<ZwlrVirtualPointerV1>,
     keyboard: Option<ZwpVirtualKeyboardV1>,
+    keymap_uploaded: bool,
     start: Option<Instant>,
 }
 
@@ -1042,6 +1043,19 @@ impl VirtualInput {
     /// Upload a fresh xkb keymap (xkb_v1 text). Needed before any key event
     /// and whenever dynamically assigned unicode keycodes change.
     pub(crate) fn set_keymap(&mut self, keymap: &str) -> Result<(), String> {
+        if self.state.keymap_uploaded {
+            if let Some(old) = self.state.keyboard.take() {
+                old.destroy();
+            }
+            let seat = self.state.seat.as_ref().ok_or("wl_seat gone")?;
+            let manager = self
+                .state
+                .keyboard_manager
+                .as_ref()
+                .ok_or("virtual keyboard manager gone")?;
+            let qh = self.queue.handle();
+            self.state.keyboard = Some(manager.create_virtual_keyboard(seat, &qh, ()));
+        }
         let keyboard = self
             .state
             .keyboard
@@ -1071,8 +1085,11 @@ impl VirtualInput {
             fd.as_fd(),
             bytes.len() as u32,
         );
-        self.flush()?;
-        self.drain()
+        self.state.keymap_uploaded = true;
+        self.queue
+            .roundtrip(&mut self.state)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
     }
 
     /// Notify the compositor of explicit depressed/latched/locked XKB modifier state.
