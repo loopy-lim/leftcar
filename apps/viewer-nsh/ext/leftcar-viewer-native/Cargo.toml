@@ -1,0 +1,20 @@
+[package]
+name = "leftcar-viewer-native"
+version = "0.1.16"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+nsh-core = "0.7.0"
+nsh-base = "0.7.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+getrandom = "0.2"
+viewer-app-core = { path = "../../../../crates/viewer-app-core" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+nsh = { package = "nsh-platform-android", version = "0.7.0", default-features = false }
+leftcar_viewer = { package = "android-viewer", path = "../../../../native/android-viewer" }

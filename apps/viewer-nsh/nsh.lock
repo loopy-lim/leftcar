@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "leftcar-viewer-native",
+      "version": "0.1.16",
+      "path": "ext/leftcar-viewer-native",
+      "module": "leftcar-viewer-native"
+    }
+  ]
+}
