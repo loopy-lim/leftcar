@@ -10,6 +10,8 @@ export default defineConfig({
       "**/.{idea,git,cache,output,temp}/**",
       "**/{karma,rollup,webpack,vite,vitest,jest,ava,babel,nyc,cypress,tsup,build,eslint,prettier}.config.*",
       "**/.worktrees/**",
+      "apps/host-nsh/**",
+      "apps/viewer-nsh/**",
     ],
   },
 });
