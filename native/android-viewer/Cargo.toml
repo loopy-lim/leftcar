@@ -17,3 +17,4 @@ usb-mux = { path = "../../crates/usb-mux" }
 secure-channel = { path = "../../crates/secure-channel" }
 zeroize = { workspace = true }
 libc = "0.2"
+memchr = "2"

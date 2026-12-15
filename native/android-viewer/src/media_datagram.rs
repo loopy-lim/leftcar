@@ -826,15 +826,17 @@ impl CompletedFrameSequencer {
 /// One random-access access unit (H264 IDR / HEVC IRAP). Canonical
 /// keyframe test shared by host reassembly and both renderers.
 pub fn is_keyframe(au: &[u8], codec: viewer_decoder::VideoCodec) -> bool {
-    viewer_decoder::split_annexb(au)
-        .iter()
-        .any(|nal| match codec {
+    memchr::memmem::find_iter(au, &[0, 0, 1]).any(|start| {
+        let nal = &au[start + 3..];
+        match codec {
             viewer_decoder::VideoCodec::H264 => {
-                viewer_decoder::nal_type(nal.bytes) == Some(viewer_decoder::NAL_IDR)
+                viewer_decoder::nal_type(nal) == Some(viewer_decoder::NAL_IDR)
             }
-            viewer_decoder::VideoCodec::Hevc => viewer_decoder::hevc_nal_type(nal.bytes)
-                .is_some_and(|nal_type| matches!(nal_type, 19..=21)),
-        })
+            viewer_decoder::VideoCodec::Hevc => {
+                viewer_decoder::hevc_nal_type(nal).is_some_and(|kind| matches!(kind, 19..=21))
+            }
+        }
+    })
 }
 
 enum PartialPayload {
@@ -2134,6 +2136,40 @@ mod tests {
             [u16::MAX - 1, u16::MAX, 0]
         );
         assert!(sequencer.pending.is_empty());
+    }
+
+    #[test]
+    fn keyframe_scan_matches_annex_b_splitter_across_boundaries() {
+        use viewer_decoder::VideoCodec::{Hevc, H264};
+        for prefix in [&[0, 0, 1][..], &[0, 0, 0, 1]] {
+            for header in 0..=u8::MAX {
+                let mut au = vec![0, 0, 1, 0x41, 0, 0, 3, 1, 0x65];
+                au.extend_from_slice(prefix);
+                au.extend_from_slice(&[header, 0, 0, 1]);
+                let nals = viewer_decoder::split_annexb(&au);
+                assert_eq!(
+                    is_keyframe(&au, H264),
+                    nals.iter()
+                        .any(|nal| viewer_decoder::nal_type(nal.bytes) == Some(5))
+                );
+                assert_eq!(
+                    is_keyframe(&au, Hevc),
+                    nals.iter().any(|nal| matches!(
+                        viewer_decoder::hevc_nal_type(nal.bytes),
+                        Some(19..=21)
+                    ))
+                );
+            }
+        }
+        for au in [
+            &[][..],
+            &[0, 0, 1],
+            &[0, 0, 1, 0, 0, 0, 1],
+            &[0, 0, 3, 1, 0x65],
+        ] {
+            assert!(!is_keyframe(au, H264));
+            assert!(!is_keyframe(au, Hevc));
+        }
     }
 
     #[test]

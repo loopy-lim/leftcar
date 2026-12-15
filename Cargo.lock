@@ -19,6 +19,7 @@ dependencies = [
  "domain",
  "fec-core",
  "libc",
+ "memchr",
  "secure-channel",
  "usb-mux",
  "viewer-core",
