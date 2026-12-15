@@ -372,7 +372,8 @@ pub struct FecGroup {
     k: usize,
     base: u16,
     total: u16,
-    data: Vec<Option<Vec<u8>>>,
+    data: [Option<(u16, u16)>; 8],
+    payloads: Vec<u8>,
     parity: Vec<Option<Vec<u8>>>,
     capture_wall_ms: Option<u64>,
     encode_wall_ms: Option<u64>,
@@ -392,13 +393,25 @@ impl FecGroup {
             k,
             base,
             total,
-            data: vec![None; k],
+            data: [None; 8],
+            payloads: Vec::with_capacity(k * MAX_FRAGMENT_PAYLOAD),
             parity: vec![None; parity],
             capture_wall_ms: None,
             encode_wall_ms: None,
             send_wall_ms: 0,
             width: None,
         })
+    }
+
+    fn store(&mut self, index: usize, payload: &[u8]) {
+        const { assert!(2 * 8 * MAX_DATAGRAM_BYTES <= u16::MAX as usize) };
+        let start = self.payloads.len();
+        self.payloads.extend_from_slice(payload);
+        self.data[index] = Some((start as u16, self.payloads.len() as u16));
+    }
+
+    fn payload(&self, (start, end): (u16, u16)) -> &[u8] {
+        &self.payloads[usize::from(start)..usize::from(end)]
     }
 
     pub fn push_data(&mut self, fragment: FrameFragment<'_>) {
@@ -413,7 +426,7 @@ impl FecGroup {
         }
         let index = usize::from(fragment.index - self.base);
         if self.data[index].is_none() {
-            self.data[index] = Some(fragment.payload.to_vec());
+            self.store(index, fragment.payload);
             self.capture_wall_ms = fragment.capture_wall_ms;
             self.encode_wall_ms = fragment.encode_wall_ms;
             self.send_wall_ms = fragment.send_wall_ms;
@@ -473,10 +486,9 @@ impl FecGroup {
         // datagram before returning None.
         // Count unique usable slots before pack_shard/clone. Retries with
         // fewer than k valid shards do no heap work (including bad widths).
-        let packable = |payload: &Vec<u8>| {
-            width >= 2 && payload.len() <= width - 2 && payload.len() <= usize::from(u16::MAX)
-        };
-        let available_data = self.data.iter().flatten().filter(|p| packable(p)).count();
+        let packable = |(start, end): (u16, u16)| usize::from(end - start) <= width - 2;
+        let data = &self.data[..self.k];
+        let available_data = data.iter().flatten().filter(|p| packable(**p)).count();
         if available_data == self.k {
             return Ok(None);
         }
@@ -489,13 +501,10 @@ impl FecGroup {
         if available_data + available_parity < self.k {
             return Ok(None);
         }
-        let received = self
-            .data
+        let received = data
             .iter()
-            .map(|payload| {
-                payload
-                    .as_deref()
-                    .and_then(|payload| fec_core::pack_shard(payload, width).ok())
+            .map(|slot| {
+                slot.and_then(|range| fec_core::pack_shard(self.payload(range), width).ok())
             })
             .chain(self.parity.iter().cloned())
             .collect::<Vec<_>>();
@@ -506,8 +515,8 @@ impl FecGroup {
             fec_core::decode_group_with_max_parity(received, self.k, width, self.parity.len())?;
         let mut output = Vec::new();
         for (index, payload) in restored.into_iter().enumerate() {
-            if !self.data[index].as_ref().is_some_and(packable) {
-                self.data[index] = Some(payload.clone());
+            if !self.data[index].is_some_and(packable) {
+                self.store(index, &payload);
                 output.push(RestoredFragment {
                     index: self.base + index as u16,
                     count: self.total,
@@ -523,11 +532,11 @@ impl FecGroup {
     }
 
     pub fn is_complete(&self) -> bool {
-        self.data.iter().all(Option::is_some)
+        self.data[..self.k].iter().all(Option::is_some)
     }
 
     pub fn missing_data_fragments(&self) -> usize {
-        self.data
+        self.data[..self.k]
             .iter()
             .filter(|fragment| fragment.is_none())
             .count()
@@ -1448,6 +1457,36 @@ mod tests {
     }
 
     #[test]
+    fn fec_shares_one_buffer_across_reordered_and_duplicate_fragments() {
+        let mut group = FecGroup::new(42, 8, 0, 8).unwrap();
+        let capacity = group.payloads.capacity();
+        for index in (0..8).rev() {
+            let payload = [index as u8; MAX_FRAGMENT_PAYLOAD];
+            let fragment = FrameFragment {
+                id: 42,
+                index,
+                count: 8,
+                capture_wall_ms: None,
+                encode_wall_ms: None,
+                send_wall_ms: 1,
+                payload: &payload,
+            };
+            group.push_data(fragment);
+            group.push_data(fragment);
+            assert_eq!(group.missing_data_fragments(), usize::from(index));
+        }
+        assert!(group.is_complete());
+        assert_eq!(group.payloads.capacity(), capacity);
+        assert_eq!(group.payloads.len(), 8 * MAX_FRAGMENT_PAYLOAD);
+        for (index, slot) in group.data.iter().enumerate() {
+            assert_eq!(
+                group.payload(slot.unwrap()),
+                &[index as u8; MAX_FRAGMENT_PAYLOAD]
+            );
+        }
+    }
+
+    #[test]
     fn fec_rejects_oversized_data_before_copying() {
         let packet = datagram(0, 2, 42, 1, 2, 3, b"a");
         let mut fragment = parse_fragment(&packet).unwrap();
@@ -1607,6 +1646,17 @@ mod tests {
             send_wall_ms: 0,
             payload: &[0; 4],
         });
+        assert!(group.try_restore_result().unwrap().is_none());
+        group.push_data(FrameFragment {
+            index: 1,
+            payload: &[7, 8],
+            ..fragment
+        });
+        let restored = group.try_restore_result().unwrap().unwrap();
+        assert_eq!(restored.len(), 1);
+        assert_eq!(restored[0].index, 0);
+        assert_eq!(restored[0].payload, [7, 8]);
+        assert_eq!(group.payload(group.data[0].unwrap()), &[7, 8]);
         assert!(group.try_restore_result().unwrap().is_none());
     }
 
