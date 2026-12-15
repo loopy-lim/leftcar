@@ -144,7 +144,7 @@
 }
 
 .editor-code .fn {
-  color: #7ee2cb;
+  color: var(--accent-soft);
 }
 
 .pane-logs {
@@ -345,7 +345,7 @@
 
 .dock-btn.is-active {
   border-color: var(--accent);
-  background: #132524;
+  background: #242541;
   color: var(--text);
 }
 

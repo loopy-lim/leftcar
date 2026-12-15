@@ -7,15 +7,15 @@
 }
 
 :root {
-  --bg: #0b0e14;
-  --surface: #11151f;
-  --surface-raised: #161c29;
-  --border: #1f2733;
-  --border-strong: #2d3849;
-  --text: #e6ebf4;
-  --text-dim: #97a3b6;
-  --accent: #4cc2a8;
-  --accent-soft: #bce0d4;
+  --bg: #101012;
+  --surface: #19191c;
+  --surface-raised: #222225;
+  --border: #2c2c30;
+  --border-strong: #414147;
+  --text: #f4f4f5;
+  --text-dim: #a1a1aa;
+  --accent: #a8abff;
+  --accent-soft: #d5d6ff;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --font-display: "Wanted Sans", var(--font-sans);
