@@ -1,5 +1,6 @@
 import { Scroll, Text, View, windowSize } from "nsh";
 import { AlertDialog, NavPage } from "nsh/base";
+import { androidHostBridge } from "../hostBridge";
 import { language, t, toggleLanguage } from "../i18n";
 import {
   clearAllSavedHosts,
@@ -15,9 +16,11 @@ import {
 } from "../store";
 import type { RecentHost } from "../types";
 import { Badge, Button, Card } from "../ui/primitives";
+import { DisplaySketch, FrameMark } from "../ui/Frames";
 import { Icon, type IconName } from "../ui/icons";
 
 export function HomeScreen() {
+  const embedded = androidHostBridge.isEmbedded();
   const wide = () => windowSize().width >= 720;
 
   const themeIcon = (): IconName => {
@@ -57,9 +60,10 @@ export function HomeScreen() {
 
   const header = (
     <View class="flex-row items-center justify-between gap-2 border-b border-line bg-background px-4 pb-2.5 pt-[env(safe-area-inset-top)]">
-      <Text role="header" class="text-base font-semibold text-foreground">
-        {t().viewer.computersTitle}
-      </Text>
+      <View class="flex-row items-center gap-2">
+        <FrameMark />
+        <Text role="header" class="text-base font-semibold text-foreground">Leftcar</Text>
+      </View>
       <View class="flex-row items-center gap-1">
         <Button
           testID="viewer-toggle-lang"
@@ -92,13 +96,13 @@ export function HomeScreen() {
   return (
     <NavPage
       title={t().viewer.computersTitle}
-      headerClass="bg-background text-foreground tint-foreground"
-      header={header}
+      headerVisible={false}
     >
+      {header}
       <Scroll class="flex-1 bg-background">
         <View
           class={`mx-auto w-full gap-4 p-4 pb-[env(safe-area-inset-bottom)] ${
-            wide() ? "max-w-[820px]" : "max-w-[560px]"
+            wide() ? "max-w-[760px]" : "max-w-[500px]"
           }`}
         >
           <If when={usbState().attached}>
@@ -145,27 +149,25 @@ export function HomeScreen() {
               else={
                 <View
                   testID="home-first-run"
-                  class={`gap-6 py-4 ${wide() ? "flex-row items-center" : ""}`}
+                  class={`gap-5 rounded-(--radius-card) border border-border bg-card ${wide() ? "flex-row items-center p-7" : "p-5"}`}
                 >
-                  <View class={`flex-row items-center justify-center gap-4 rounded-(--radius) bg-subtle ${wide() ? "h-44 w-64" : "h-32"}`}>
-                    <Icon name="laptop" size={52} />
-                    <Icon name="arrow-right" size={22} tone="muted" />
-                    <Icon name="monitor" size={60} />
+                  <View class="items-center justify-center">
+                    <DisplaySketch />
                   </View>
                   <View class={`gap-4 ${wide() ? "min-w-0 flex-1" : ""}`}>
                     <View class="gap-1.5">
                       <Text class="text-xl font-semibold text-foreground">
                         {t().viewer.emptyComputersTitle}
                       </Text>
-                      <Text class="text-sm text-muted-foreground">
-                        {t().viewer.qrScanIdleHint}
+                      <Text class="text-sm leading-5 text-muted-foreground">
+                        {t().viewer.emptyComputersDescription}
                       </Text>
                     </View>
                     <View class={`gap-2 ${wide() ? "flex-row flex-wrap" : ""}`}>
                       <Button
                         testID="home-primary-add"
                         variant={usbState().attached ? "secondary" : "primary"}
-                        icon="qr-code"
+                        icon={embedded ? "qr-code" : "plus"}
                         label={t().viewer.addComputer}
                         onPress={() => nav.push({ name: "pairing" })}
                       />
@@ -182,14 +184,14 @@ export function HomeScreen() {
               }
             >
               <View class="gap-2.5">
-                <View class="flex-row items-center justify-between gap-2">
-                  <Text class="text-xs font-semibold text-muted-foreground">
+                <View class="flex-row flex-wrap items-center justify-between gap-2">
+                  <Text class="text-lg font-semibold text-foreground">
                     {t().viewer.recentHostsTitle}
                   </Text>
                   <View class="flex-row items-center gap-1.5">
                     <Button
                       testID="home-add-computer"
-                      variant="primary"
+                      variant="secondary"
                       size="compact"
                       icon="plus"
                       label={t().viewer.addComputer}
@@ -210,7 +212,9 @@ export function HomeScreen() {
                     {(h) => (
                       <View class="flex-row items-center justify-between gap-3 border-b border-line py-3">
                         <View class="min-w-0 flex-1 flex-row items-center gap-3">
-                          <Icon name="laptop" size={20} tone="muted" />
+                          <View class="h-11 w-11 items-center justify-center rounded-(--radius) bg-subtle">
+                            <Icon name="laptop" size={23} tone="live" />
+                          </View>
                           <View class="min-w-0 flex-1 gap-0.5">
                             <Text class="text-sm font-semibold text-foreground">
                               {h().name}
@@ -223,7 +227,7 @@ export function HomeScreen() {
                         <View class="flex-row items-center gap-1">
                           <Button
                             testID={`open-host-${h().host}`}
-                            variant="secondary"
+                            variant="primary"
                             size="compact"
                             icon="arrow-right"
                             label={t().common.connect}

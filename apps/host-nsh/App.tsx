@@ -1,4 +1,4 @@
-import { cleanup, computed, effect, ErrorBoundary, mount, platform, Scroll, Text, View } from "nsh";
+import { cleanup, computed, effect, ErrorBoundary, mount, platform, Scroll, signal, untracked, View } from "nsh";
 import { currentWindow, isAvailable as desktopAvailable, Tray, Window } from "nsh/desktop";
 import { HostHeader } from "./src/components/HostHeader";
 import { IdlePanel } from "./src/components/IdlePanel";
@@ -26,10 +26,11 @@ import { Button, Notice } from "./src/ui/primitives";
 const POLL_MS = 2000;
 
 function HostDashboard() {
-  const win = currentWindow();
+  const win = desktopAvailable ? currentWindow() : null;
   const isMac = platform.os === "macos";
+  const wide = signal(false);
 
-  if (desktopAvailable) {
+  if (win) {
     win.set({
       title: "Leftcar",
       titleBar: isMac ? { style: "hidden", height: 46 } : { style: "default" },
@@ -40,14 +41,14 @@ function HostDashboard() {
   effect(() => {
     void initLanguage();
     void initTheme();
-    void ensureHostConnected(false);
+    void untracked(() => ensureHostConnected(false));
     const timer = setInterval(() => {
       void refreshHostStatus();
     }, POLL_MS);
     cleanup(() => clearInterval(timer));
   });
 
-  const shown = computed(() => win.state()?.visible ?? true);
+  const shown = computed(() => win?.state()?.visible ?? true);
   const trayTooltip = computed(() =>
     isStreaming()
       ? interpolate(t().host.activeSectionTitle, { count: activeSessions().length })
@@ -55,7 +56,7 @@ function HostDashboard() {
   );
 
   effect(() => {
-    if (!desktopAvailable) return;
+    if (!win) return;
     Tray.set({
       icon: trayIconDataUrl(),
       tooltip: trayTooltip(),
@@ -102,29 +103,21 @@ function HostDashboard() {
         </View>
       )}
     >
-      <View class="flex-1 bg-background">
-        <HostHeader />
-
+      <View class={wide() ? "flex-1 flex-row bg-card" : "flex-1 bg-background"} onLayout={({ bounds }) => wide.set(bounds.size.width >= 800)}>
+        <HostHeader wide={wide()} />
         <Scroll class="flex-1">
-          <View class="mx-auto w-full max-w-[780px] gap-4 p-4">
-            <If
-              when={workspaceMode() === "host"}
-              else={<ViewerHubPanel />}
-            >
-              <PendingApprovals />
-              <If when={isStreaming()} else={<IdlePanel />}>
-                <StreamsPanel />
-              </If>
+          <View class={wide() ? "mx-auto w-full max-w-[960px] gap-5 p-6" : "w-full gap-3 p-4"}>
+            <PendingApprovals />
+            <If when={isStreaming()}>
+              <StreamsPanel />
+            </If>
+            <If when={workspaceMode() === "viewer"} else={
+              <If when={!isStreaming()}><IdlePanel wide={wide()} /></If>
+            }>
+              <ViewerHubPanel wide={wide()} />
             </If>
           </View>
         </Scroll>
-
-        <View class="flex-row items-center justify-between border-t border-line bg-background px-4 py-2">
-          <Text class="text-xs tabular-nums text-muted-foreground">
-            {hostAddressLabel()}
-          </Text>
-          <Text class="text-xs text-muted-foreground">Leftcar NSH · v0.1.16</Text>
-        </View>
 
         <PairingDialog />
         <SettingsDialog />
@@ -138,7 +131,7 @@ mount(() => (
   <Window
     id="main"
     title="Leftcar"
-    defaultSize={{ width: 860, height: 640 }}
+    defaultSize={{ width: 960, height: 680 }}
     minSize={{ width: 560, height: 480 }}
   >
     {HostDashboard}

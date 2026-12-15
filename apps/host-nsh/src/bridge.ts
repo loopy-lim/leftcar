@@ -35,7 +35,7 @@ export const hostApi = {
   requestInputPermission: () => invokePanel<boolean>("request_input_permission"),
   getScreenPermission: () => invokePanel<boolean>("get_screen_permission"),
   openSystemSettings: (pane: "screen" | "accessibility") =>
-    invokePanel<void>("open_system_settings", { pane }),
+    invokePanel<void>("open_system_settings", { pane: pane === "screen" ? "screen_capture" : pane }),
 
   setSessionInput: (session: number, enabled: boolean) =>
     invokePanel<void>("set_session_input", { session, enabled }),

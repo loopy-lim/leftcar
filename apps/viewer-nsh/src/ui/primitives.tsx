@@ -40,7 +40,8 @@ function buttonTextClass(variant: ButtonVariant, size: ButtonSize): string {
 }
 
 function buttonIconTone(variant: ButtonVariant): IconTone {
-  return variant === "primary" || variant === "danger" ? "onPrimary" : "default";
+  if (variant === "danger") return "destructive-foreground";
+  return variant === "primary" ? "onPrimary" : "default";
 }
 
 export function Button(props: {
@@ -248,6 +249,7 @@ export function Field(props: {
         testID={props.testID}
         value={props.value}
         placeholder={props.placeholder}
+        style={{ placeholderColor: token("muted-foreground") }}
         disabled={props.disabled}
         accessibilityLabel={props.label}
         accessibilityState={{ invalid: Boolean(props.error) }}

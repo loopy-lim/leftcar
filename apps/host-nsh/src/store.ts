@@ -50,7 +50,8 @@ export const pairingError = signal<string | null>(null);
 
 export const settingsOpen = signal(false);
 export const devicesOpen = signal(false);
-export const copiedFeedback = signal(false);
+type CopyTarget = "address" | "code" | "link";
+export const copiedFeedback = signal<CopyTarget | null>(null);
 
 export const clipboardShare = signal(false);
 export const fileShare = signal(false);
@@ -101,12 +102,12 @@ export function cycleThemeMode(): void {
 }
 
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
-export async function copyToClipboard(text: string): Promise<boolean> {
+export async function copyToClipboard(target: CopyTarget, text: string): Promise<boolean> {
   try {
     await Clipboard.writeText(text);
-    copiedFeedback.set(true);
+    copiedFeedback.set(target);
     if (copiedTimer) clearTimeout(copiedTimer);
-    copiedTimer = setTimeout(() => copiedFeedback.set(false), 1800);
+    copiedTimer = setTimeout(() => copiedFeedback.set(null), 1800);
     return true;
   } catch {
     return false;

@@ -3,6 +3,7 @@ import { currentWindow, Window } from "nsh/desktop";
 import { RemotePicture, ViewerBridge, type StreamState } from "leftcar-host-native";
 import { t } from "../i18n";
 import type { DesktopComputer, RemoteDisplay } from "../types";
+import { FrameMark } from "../ui/icons";
 import { Button } from "../ui/primitives";
 
 export function openRemoteScreen(computer: DesktopComputer, display: RemoteDisplay) {
@@ -131,11 +132,11 @@ export function RemoteScreen(props: { computer: DesktopComputer; display: Remote
 
   return (
     <View class="flex-1 bg-background" testID="remote-screen">
-      <View class="flex-row flex-wrap items-center justify-between gap-2 px-2 py-1">
+      <View class="flex-row flex-wrap items-center justify-between gap-2 border-b border-line bg-card px-3 py-2">
         <If when={state()?.width}>
           <Button
             testID="remote-control"
-            variant="primary"
+            variant={state()?.enabled ? "danger" : "primary"}
             size="compact"
             icon={state()?.enabled ? "stop" : "keyboard"}
             disabled={state()?.pending}
@@ -155,8 +156,9 @@ export function RemoteScreen(props: { computer: DesktopComputer; display: Remote
         <Text testID="remote-metrics" class="px-3 pb-2 text-xs tabular-nums text-muted-foreground">{diagnostics()}</Text>
       </If>
       <If when={!!state()?.width} else={
-        <View class="flex-1 items-center justify-center gap-3 p-6">
-          <Text class="text-lg font-semibold text-foreground">{failure() ? t().desktopViewer.failed : t().desktopViewer.waiting}</Text>
+        <View class="flex-1 items-center justify-center gap-3 bg-background p-5">
+          <FrameMark width={40} />
+          <Text class="text-base font-semibold text-foreground">{failure() ? t().desktopViewer.failed : t().desktopViewer.waiting}</Text>
           <If when={failure()}>
             <Text class="text-sm text-muted-foreground">{failure()}</Text>
             <Button testID="remote-retry" variant="primary" icon="refresh" label={t().common.retry} onPress={start} />

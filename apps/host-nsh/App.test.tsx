@@ -108,6 +108,21 @@ function createMockHostModules(overrides?: {
   };
 }
 
+test("initial status settles without starting another poll on connection state changes", async () => {
+  const modules = createMockHostModules();
+  const bridge = modules["leftcar-host-native"];
+  const call = bridge["HostBridge.call"];
+  let reads = 0;
+  bridge["HostBridge.call"] = (command, args) => {
+    if (command === "get_status") reads++;
+    return call(command, args);
+  };
+  const app = await open("./App.tsx", { modules });
+  await app.waitFor("id:primary-pair-btn");
+  await app.wait(150);
+  if (reads !== 1) throw new Error(`Expected one initial status request, got ${reads}`);
+});
+
 test("idle host dashboard opens pairing dialog with 6-digit code", async () => {
   const app = await open("./App.tsx", {
     modules: createMockHostModules(),
@@ -115,7 +130,41 @@ test("idle host dashboard opens pairing dialog with 6-digit code", async () => {
   await app.waitFor("192.168.1.42:7777");
   await app.press("id:primary-pair-btn");
   await app.waitFor("482 913");
+  await app.waitFor("id:copy-pairing-code");
+  await app.waitFor("id:copy-pairing-link");
   await app.press("id:pairing-close");
+});
+
+test("Leftcar lists local displays and keeps the viewer reachable without an address", async () => {
+  const app = await open("./App.tsx", { modules: createMockHostModules() });
+  await app.setViewport(1050, 690);
+  await app.waitFor("Leftcar");
+  await app.waitFor("Built-in Display");
+  await app.waitFor("2560 × 1600");
+  if (app.texts().some((text) => text.includes("NSH · v"))) throw new Error("Version in workspace");
+  await app.press("id:open-viewer-mode");
+  await app.waitFor("id:viewer-search");
+  await app.setViewport(570, 610);
+  await app.waitFor("id:open-settings");
+  if (app.count("id:toggle-theme") !== 1) throw new Error("Expected one toolbar after resize");
+  await app.press("id:mode-host");
+  await app.waitFor("id:primary-pair-btn");
+});
+
+test("an empty discovery result keeps manual connection available", async () => {
+  const mocks = createMockHostModules();
+  const app = await open("./App.tsx", {
+    platform: "linux",
+    modules: { "leftcar-host-native": {
+      ...mocks["leftcar-host-native"],
+      "ViewerBridge.nearby": async () => [],
+    } },
+  });
+  await app.press("id:mode-viewer");
+  await app.press("id:viewer-search");
+  await app.waitFor("id:viewer-scan-notice");
+  await app.press("id:viewer-empty-add");
+  await app.waitFor("id:computer-address-input");
 });
 
 test("pending pairing approval grants device access", async () => {
@@ -134,6 +183,28 @@ test("pending pairing approval grants device access", async () => {
   await app.waitFor("Galaxy Tab S9");
   await app.press("id:approve-req-1");
   await app.waitFor("id:primary-pair-btn");
+});
+
+test("opening macOS Accessibility does not approve pending input or hide Stop", async () => {
+  const modules = createMockHostModules({
+    sessions: [{ session: 8, sourceName: "Display", deviceName: "Tablet", state: "streaming", inputEnabled: false }],
+  });
+  const bridge = modules["leftcar-host-native"];
+  const call = bridge["HostBridge.call"];
+  const changes: string[] = [];
+  bridge["HostBridge.call"] = async (command, args) => {
+    if (command === "get_host_platform") return JSON.stringify("macos");
+    if (command === "get_input_permission") return "false";
+    if (command === "list_input_requests") return JSON.stringify([{ session: 8, device: "Tablet", ageMs: 1 }]);
+    if (command === "open_system_settings") changes.push(JSON.parse(args ?? "{}").pane);
+    if (command === "set_session_input") changes.push("input");
+    return call(command, args);
+  };
+  const app = await open("./App.tsx", { modules });
+  await app.waitFor("id:open-accessibility-8");
+  await app.press("id:open-accessibility-8");
+  await app.waitFor("id:stop-session-8");
+  if (changes.join() !== "accessibility") throw new Error(`Unexpected changes: ${changes}`);
 });
 
 test("active stream shows live metrics and stops on confirmation", async () => {
@@ -158,6 +229,10 @@ test("active stream shows live metrics and stops on confirmation", async () => {
     }),
   });
   await app.waitFor("Galaxy Tab S9");
+  await app.press("id:mode-viewer");
+  await app.waitFor("id:viewer-hub-panel");
+  await app.waitFor("id:stop-session-7");
+  await app.press("id:mode-host");
   await app.press("id:toggle-inspector");
   await app.waitFor("4.2 ms");
 
@@ -178,7 +253,8 @@ test("nearby computer offers pairing without entering an address", async () => {
   });
   await app.press("id:mode-viewer");
   await app.press("id:viewer-search");
-  await app.press("Studio · 192.168.1.9");
+  await app.waitFor("Studio");
+  await app.press("id:nearby-192.168.1.9");
   await app.press("id:viewer-open-pair");
   await app.waitFor("id:viewer-otp-input");
 });

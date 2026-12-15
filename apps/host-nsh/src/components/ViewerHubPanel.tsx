@@ -4,10 +4,10 @@ import { desktopViewerApi } from "../bridge";
 import { t } from "../i18n";
 import type { DesktopComputer, RemoteDisplay } from "../types";
 import { openRemoteScreen } from "./RemoteScreen";
-import { AppDialog, Button, Card, DisplayMiniature, Field, Notice } from "../ui/primitives";
+import { AppDialog, Button, Card, DisplayMiniature, Field, Notice, Stage } from "../ui/primitives";
 import { Icon } from "../ui/icons";
 
-export function ViewerHubPanel() {
+export function ViewerHubPanel(props: { wide: boolean }) {
   const computers = signal<DesktopComputer[]>([]);
   const loading = signal(true);
   const scanning = signal(false);
@@ -37,6 +37,11 @@ export function ViewerHubPanel() {
   const addAddress = signal("");
   const addError = signal<string | null>(null);
 
+  const firstRun = () => !loading() && !computers().length && !nearby()?.length;
+  const showAdd = () => {
+    addError.set(null);
+    addOpen.set(true);
+  };
   const pairOpen = signal(false);
   const pairCode = signal("");
   const pairBusy = signal(false);
@@ -148,9 +153,8 @@ export function ViewerHubPanel() {
 
   return (
     <View testID="viewer-hub-panel" class="gap-4">
-      <View class="flex-row items-center justify-between gap-2">
-        <View class="flex-row items-center gap-2">
-          <If when={selected()}>
+      <If when={selected()}>
+        <View class="items-start gap-3">
             <Button
               testID="viewer-back"
               variant="ghost"
@@ -163,39 +167,56 @@ export function ViewerHubPanel() {
                 catalogError.set(null);
               }}
             />
-          </If>
-          <Text role="header" class="text-base font-semibold text-foreground">
-            {selected() ? selected()!.name : t().viewer.computersTitle}
-          </Text>
+          <Text role="header" class="text-2xl font-bold text-foreground">{selected()?.name}</Text>
         </View>
-        <If when={!selected()}>
-          <Button
-            testID="viewer-add-computer"
-            variant="secondary"
-            size="compact"
-            icon="plus"
-            label={t().viewer.addComputer}
-            onPress={() => {
-              addError.set(null);
-              addOpen.set(true);
-            }}
-          />
+      </If>
+      <If when={!selected() && !loading()}>
+        <If when={firstRun()} else={
+          <View class="flex-row flex-wrap items-center justify-between gap-3">
+            <Text role="header" class="text-2xl font-bold text-foreground">{t().viewer.computersTitle}</Text>
+            <View class="flex-row items-center gap-2">
+              <Button testID="viewer-search" icon="wifi" size="compact" disabled={scanning()}
+                label={scanning() ? t().viewer.searching : t().viewer.findComputers}
+                onPress={() => void search()} />
+              <Button testID="viewer-add-computer" size="compact" icon="plus"
+                label={t().viewer.addComputer} onPress={showAdd} />
+            </View>
+          </View>
+        }>
+          <View testID="viewer-empty" class="gap-3">
+            <Stage wide={props.wide} title={t().host.desktopConnect} description={t().viewer.emptyComputersDescription}>
+              <Button testID="viewer-search" icon="wifi" variant="primary" disabled={scanning()}
+                label={scanning() ? t().viewer.searching : t().viewer.findComputers}
+                onPress={() => void search()} />
+            </Stage>
+            <View class="flex-row flex-wrap items-center justify-between gap-2">
+              <Text class="text-sm text-muted-foreground">{t().desktopViewer.byAddress}</Text>
+              <Button testID="viewer-empty-add" icon="plus" label={t().viewer.addComputer} onPress={showAdd} />
+            </View>
+          </View>
         </If>
-      </View>
-
-      <If when={!selected()}>
-        <View class="gap-2">
-          <Button testID="viewer-search" icon="wifi" disabled={scanning()}
-            variant={computers().length || nearby()?.length ? "secondary" : "primary"}
-            label={scanning() ? t().viewer.searching : t().viewer.findComputers}
-            onPress={() => void search()} />
-          <If when={scanFailed() || nearby()?.length === 0}>
-            <Text class="text-sm text-muted-foreground">{scanFailed() ? t().desktopViewer.byAddress : t().desktopViewer.noneNearby}</Text>
-          </If>
-          <Each of={nearby() ?? []} key={(c) => `${c.host}:${c.port}`}>
-            {(c) => <Button icon="monitor" label={`${c().name} · ${c().host}`} onPress={() => void openComputer(c())} />}
-          </Each>
-        </View>
+        <If when={scanFailed() || nearby()?.length === 0}>
+          <Notice testID="viewer-scan-notice" title={scanFailed() ? t().desktopViewer.pairFailed : t().desktopViewer.noneNearby}
+            body={t().viewer.connectHintBody} />
+        </If>
+        <If when={nearby()?.length}>
+          <Card class="gap-3">
+            <Text class="text-sm font-semibold text-foreground">{t().desktopViewer.nearby}</Text>
+            <Each of={nearby() ?? []} key={(c) => `${c.host}:${c.port}`}>
+              {(c) => (
+                <View class="flex-row items-center gap-3 border-t border-line pt-3">
+                  <Icon name="monitor" size={20} />
+                  <View class="min-w-0 flex-1 gap-1">
+                    <Text class="text-sm font-semibold text-foreground">{c().name}</Text>
+                    <Text class="text-xs tabular-nums text-muted-foreground">{c().host}</Text>
+                  </View>
+                  <Button testID={`nearby-${c().host}`} icon="monitor-play" label={t().common.connect}
+                    variant={nearby()?.length === 1 ? "primary" : "secondary"} onPress={() => void openComputer(c())} />
+                </View>
+              )}
+            </Each>
+          </Card>
+        </If>
       </If>
       <If
         when={selected()}
@@ -210,36 +231,14 @@ export function ViewerHubPanel() {
               </Card>
             }
           >
-            <If
-              when={computers().length > 0}
-              else={
-                <Card testID="viewer-empty" class="items-center gap-3 py-8">
-                  <View class="h-12 w-12 items-center justify-center rounded-full bg-subtle">
-                    <Icon name="monitor" size={24} />
-                  </View>
-                  <Text class="text-base font-semibold text-foreground">
-                    {t().viewer.emptyComputersTitle}
-                  </Text>
-                  <Text class="text-center text-xs text-muted-foreground">
-                    {t().viewer.emptyComputersDescription}
-                  </Text>
-                  <Button
-                    testID="viewer-empty-add"
-                    variant="secondary"
-                    icon="plus"
-                    label={t().viewer.addComputer}
-                    onPress={() => addOpen.set(true)}
-                  />
-                </Card>
-              }
-            >
+            <If when={computers().length > 0}>
               <Card class="py-1">
                 <Each of={computers()} key={(c) => `${c.host}:${c.port}`}>
                   {(c) => (
                     <View class="flex-row items-center justify-between gap-3 border-b border-line py-3">
-                      <View class="flex-row items-center gap-3">
-                        <Icon name="monitor" size={18} tone="muted" />
-                        <View class="gap-0.5">
+                      <View class="min-w-0 flex-1 flex-row items-center gap-3">
+                        <Icon name="monitor" size={20} tone="muted" />
+                        <View class="min-w-0 flex-1 gap-1">
                           <Text class="text-sm font-medium text-foreground">
                             {c().name}
                           </Text>
@@ -278,9 +277,9 @@ export function ViewerHubPanel() {
             <If when={catalogError()}>
               {(msg) => (
                 <Notice
-                  tone="error"
-                  title={t().desktopViewer.failed}
-                  body={msg()}
+                  tone={needsPairing() ? "info" : "error"}
+                  title={needsPairing() ? t().desktopViewer.unauthorized : t().desktopViewer.failed}
+                  body={needsPairing() ? t().desktopViewer.code : msg()}
                   action={
                     <>
                       <If when={needsPairing()}>
@@ -322,13 +321,14 @@ export function ViewerHubPanel() {
                 action={<Button icon="refresh" label={t().common.refresh} onPress={() => void openComputer(computer())} />} />
             </If>
             <If when={!catalogLoading() && displays().length > 0}>
+              <Text class="text-sm font-semibold text-muted-foreground">{t().viewer.displaysSectionTitle}</Text>
               <Card class="py-1">
                 <Each of={displays()} key={(d) => d.sourceId ?? String(d.index)}>
                   {(d) => (
                     <View class="flex-row items-center justify-between gap-3 border-b border-line py-3">
-                      <View class="flex-row items-center gap-3">
+                      <View class="min-w-0 flex-1 flex-row items-center gap-3">
                         <DisplayMiniature width={d().width} height={d().height} />
-                        <View class="gap-0.5">
+                        <View class="min-w-0 flex-1 gap-1">
                           <Text class="text-sm font-medium text-foreground">
                             {d().name}
                           </Text>
@@ -371,7 +371,8 @@ export function ViewerHubPanel() {
             <Button
               testID="save-computer-btn"
               variant="primary"
-              label={t().common.connect}
+              icon="plus"
+              label={t().viewer.addComputer}
               onPress={() => void submitAddComputer()}
             />
           </>

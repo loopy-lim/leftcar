@@ -8,7 +8,7 @@ import {
 } from "nsh/base";
 import { Icon, type IconName, type IconTone } from "./icons";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "selected" | "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "default" | "compact" | "icon";
 
 function buttonContainerClass(variant: ButtonVariant, size: ButtonSize): string {
@@ -18,9 +18,11 @@ function buttonContainerClass(variant: ButtonVariant, size: ButtonSize): string 
     size === "icon"
       ? "h-8 w-8 p-0"
       : size === "compact"
-        ? "h-8 px-2.5"
+        ? "h-8 px-3"
         : "h-9 px-3.5";
   switch (variant) {
+    case "selected":
+      return `${base} ${sizing} bg-accent active:bg-active`;
     case "primary":
       return `${base} ${sizing} bg-primary hover:opacity-90 active:opacity-80`;
     case "danger":
@@ -33,7 +35,7 @@ function buttonContainerClass(variant: ButtonVariant, size: ButtonSize): string 
 }
 
 function buttonTextClass(variant: ButtonVariant, size: ButtonSize): string {
-  const font = size === "compact" ? "text-xs font-medium" : "text-sm font-medium";
+  const font = size === "compact" ? "text-xs font-semibold" : "text-sm font-semibold";
   switch (variant) {
     case "primary":
       return `${font} text-primary-foreground`;
@@ -45,7 +47,8 @@ function buttonTextClass(variant: ButtonVariant, size: ButtonSize): string {
 }
 
 function buttonIconTone(variant: ButtonVariant): IconTone {
-  if (variant === "primary" || variant === "danger") return "onPrimary";
+  if (variant === "danger") return "onDanger";
+  if (variant === "primary") return "onPrimary";
   return "default";
 }
 
@@ -87,6 +90,23 @@ export function Button(props: {
       </If>
       {props.children}
     </BaseButton>
+  );
+}
+
+export function Stage(props: {
+  wide: boolean;
+  title: string;
+  description: string;
+  children: JSX.Element;
+}) {
+  return (
+    <View class={props.wide ? "flex-row items-center gap-6 py-3" : "items-start gap-4 py-2"}>
+      <View class={props.wide ? "min-w-0 flex-1 gap-1.5" : "w-full gap-1.5"}>
+        <Text role="header" class="text-xl font-semibold text-foreground">{props.title}</Text>
+        <Text class="text-sm leading-5 text-muted-foreground">{props.description}</Text>
+      </View>
+      {props.children}
+    </View>
   );
 }
 
@@ -262,6 +282,7 @@ export function Field(props: {
         testID={props.testID}
         value={props.value}
         placeholder={props.placeholder}
+        style={{ placeholderColor: token("muted-foreground") }}
         disabled={props.disabled}
         accessibilityLabel={props.label}
         accessibilityState={{ invalid: Boolean(props.error) }}
@@ -270,7 +291,7 @@ export function Field(props: {
         returnKeyType={props.returnKeyType}
         onChange={({ value }) => props.onChange(value)}
         onSubmit={() => props.onSubmit?.()}
-        class={`h-9 rounded-(--radius) border bg-card px-3 text-sm text-foreground ${
+        class={`h-11 rounded-(--radius) border bg-subtle px-3 text-sm text-foreground ${
           props.error ? "border-destructive" : "border-input focus-visible:border-ring"
         }`}
       />
@@ -308,17 +329,17 @@ export function AppDialog(props: {
       backdropClass={platform.desktop ? "bg-transparent" : "bg-black/45"}
       class={`m-auto max-h-[88%] max-w-[92%] overflow-hidden rounded-(--radius-card) border border-border bg-card shadow-lg ${props.widthClass ?? "w-[480px]"}`}
     >
-      <View class="flex-row items-center justify-between gap-3 border-b border-line px-4 py-3">
-        <View class="min-w-0 flex-1 gap-0.5">
-          <Text role="header" class="text-base font-semibold text-foreground">
+      <View class="flex-row items-center justify-between gap-3 border-b border-line bg-card px-5 py-4">
+        <View class="min-w-0 flex-1 gap-1">
+          <Text role="header" class="text-lg font-semibold text-foreground">
             {props.title}
           </Text>
           <If when={props.description}>
-            <Text class="text-xs text-muted-foreground">{props.description}</Text>
+            <Text class="text-xs leading-5 text-muted-foreground">{props.description}</Text>
           </If>
         </View>
         <Button
-          variant="ghost"
+          variant="secondary"
           size="icon"
           icon="x"
           accessibilityLabel={props.closeLabel}
@@ -327,7 +348,7 @@ export function AppDialog(props: {
       </View>
       <View class="min-h-0 flex-1 gap-3 p-4">{props.children}</View>
       <If when={props.footer}>
-        <View class="flex-row justify-end gap-2 border-t border-line px-4 py-3">
+        <View class="flex-row flex-wrap justify-end gap-2 border-t border-line bg-subtle px-4 py-3">
           {props.footer}
         </View>
       </If>

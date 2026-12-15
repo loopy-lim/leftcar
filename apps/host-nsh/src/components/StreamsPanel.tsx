@@ -1,9 +1,11 @@
 import { Text, View } from "nsh";
 import { AlertDialog } from "nsh/base";
+import { hostApi } from "../bridge";
 import { interpolate, t } from "../i18n";
 import {
   activeSessions,
   busySessionId,
+  hostPlatform,
   inputPermission,
   inputRequests,
   sessionErrors,
@@ -13,7 +15,7 @@ import {
   toggleSessionInput,
 } from "../store";
 import type { SessionRow } from "../types";
-import { Badge, Button, Card, DisplayMiniature, Notice, Toggle } from "../ui/primitives";
+import { Button, Card, Notice, Toggle } from "../ui/primitives";
 
 const QUALITY_OPTIONS: ReadonlyArray<{ value: number | null; labelKey: "auto" | "smooth" | "balanced" | "clarity" }> = [
   { value: null, labelKey: "auto" },
@@ -59,7 +61,7 @@ export function StreamsPanel() {
   return (
     <View testID="streams-panel" class="gap-3">
       <View class="flex-row items-center justify-between gap-2">
-        <Text role="header" class="text-base font-semibold text-foreground">
+        <Text role="header" class="text-lg font-semibold text-foreground">
           {t().host.activeSectionHeading}
         </Text>
         <Button
@@ -79,32 +81,45 @@ export function StreamsPanel() {
             const err = () => sessionErrors()[row().session];
             return (
               <Card testID={`session-${row().session}`} class="gap-3">
-                <View class="flex-row items-center justify-between gap-3">
-                  <View class="flex-row items-center gap-3">
-                    <DisplayMiniature width={1920} height={1080} active />
-                    <View class="gap-0.5">
-                      <View class="flex-row items-center gap-2">
-                        <Text class="text-sm font-semibold text-foreground">
-                          {row().deviceName || row().sourceName}
-                        </Text>
-                        <Badge label={row().sourceName} tone="live" dot />
-                      </View>
-                      <Text class="text-xs tabular-nums text-muted-foreground">
-                        {`${row().viewerAddr} · ${Math.round(row().fps)} fps · ${(row().kbps / 1000).toFixed(1)} Mbps`}
-                      </Text>
+                <View class="flex-row items-center justify-between gap-4 pb-1">
+                  <View class="min-w-0 flex-1 gap-1">
+                    <View class="flex-row items-center gap-2">
+                      <View class="h-2 w-2 rounded-full bg-live" />
+                      <Text class="text-xs font-semibold text-live">{t().host.liveBadge}</Text>
                     </View>
+                    <Text class="text-lg font-semibold text-foreground">{row().sourceName}</Text>
+                    <Text class="text-sm text-muted-foreground">{row().deviceName || row().viewerAddr}</Text>
                   </View>
 
                   <Button
                     testID={`stop-session-${row().session}`}
                     variant="danger"
-                    size="compact"
                     icon="stop"
                     label={t().host.stopShare}
                     busy={busy()}
                     onPress={() => void confirmStop(row())}
                   />
                 </View>
+
+                <If when={!inputPermission() && hostPlatform() === "macos"}>
+                  <Notice
+                    tone="warning"
+                    title={t().host.inputPermBannerTitle}
+                    body={t().host.inputPermBannerDesc}
+                    action={
+                      <Button
+                        testID={`open-accessibility-${row().session}`}
+                        variant="secondary"
+                        size="compact"
+                        icon="settings"
+                        label={t().host.btnOpenSettings}
+                        onPress={() => void hostApi.openSystemSettings("accessibility").catch(() => {
+                          sessionErrors.update((errors) => ({ ...errors, [row().session]: t().host.permissionErrorGuide }));
+                        })}
+                      />
+                    }
+                  />
+                </If>
 
                 <If when={hasInputRequest(row().session) && !row().inputEnabled}>
                   <Notice
@@ -117,6 +132,7 @@ export function StreamsPanel() {
                         size="compact"
                         icon="keyboard"
                         label={t().host.pairApprovalAllow}
+                        disabled={!inputPermission()}
                         busy={busy()}
                         onPress={() => void toggleSessionInput(row())}
                       />
@@ -129,7 +145,7 @@ export function StreamsPanel() {
                     <Toggle
                       testID={`input-toggle-${row().session}`}
                       checked={row().inputEnabled}
-                      disabled={busy() || !inputPermission()}
+                      disabled={busy() || (!inputPermission() && !row().inputEnabled)}
                       accessibilityLabel={t().host.remoteControlLabel}
                       onChange={() => void toggleSessionInput(row())}
                     />
@@ -145,7 +161,7 @@ export function StreamsPanel() {
                     </View>
                   </View>
 
-                  <View class="flex-row items-center gap-1">
+                  <View class="flex-row flex-wrap items-center gap-1">
                     <Each of={QUALITY_OPTIONS} key={(opt) => opt.labelKey}>
                       {(opt) => {
                         const selected = () =>
@@ -170,13 +186,11 @@ export function StreamsPanel() {
                     class="flex-row flex-wrap gap-4 border-t border-line pt-2.5"
                   >
                     <View class="gap-0.5">
-                      <Text class="text-xs text-muted-foreground">FPS</Text>
-                      <Text class="text-sm font-semibold tabular-nums text-foreground">
-                        {`${row().fps.toFixed(1)}`}
-                      </Text>
+                      <Text class="text-xs text-muted-foreground">{row().viewerAddr}</Text>
+                      <Text class="text-sm font-semibold tabular-nums text-foreground">{`${row().fps.toFixed(1)} fps`}</Text>
                     </View>
                     <View class="gap-0.5">
-                      <Text class="text-xs text-muted-foreground">Bitrate</Text>
+                      <Text class="text-xs text-muted-foreground">{t().host.bitrate}</Text>
                       <Text class="text-sm font-semibold tabular-nums text-foreground">
                         {`${Math.round(row().kbps)} kbps`}
                       </Text>
@@ -190,7 +204,7 @@ export function StreamsPanel() {
                       </Text>
                     </View>
                     <View class="gap-0.5">
-                      <Text class="text-xs text-muted-foreground">Dropped</Text>
+                      <Text class="text-xs text-muted-foreground">{t().desktopViewer.drops}</Text>
                       <Text class="text-sm font-semibold tabular-nums text-foreground">
                         {`${(row().dropped ?? 0) + (row().networkDropped ?? 0)}`}
                       </Text>

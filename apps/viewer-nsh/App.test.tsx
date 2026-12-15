@@ -19,6 +19,7 @@ function createMockViewerModules(options?: {
 
   return {
     "leftcar-viewer-native": {
+      "ViewerCore.nearby": async () => [{ name: "Studio Mac", host: "192.168.1.42", port: 7777 }],
       "ViewerCore.listRecentHosts": async () => recent,
       "ViewerCore.saveRecentHost": async (
         name: string,
@@ -114,7 +115,10 @@ test("first-run home opens pairing screen and pairs with 6-digit code", async ()
   });
   await app.waitFor("id:home-first-run");
   await app.press("id:home-primary-add");
+  await app.waitFor("id:pairing-code-card");
+  await app.press("id:pairing-tab-qr");
   await app.waitFor("id:pairing-qr-card");
+  if (app.count("id:pairing-scan-camera")) throw new Error("No scanner without an embedded host");
 
   await app.press("id:pairing-tab-code");
   await app.waitFor("id:pairing-code-card");
@@ -126,11 +130,26 @@ test("first-run home opens pairing screen and pairs with 6-digit code", async ()
 test("nearby search opens the host picker on a wide first run", async () => {
   const app = await open("./App.tsx", { modules: createMockViewerModules() });
   await app.setViewport(900, 510);
+  await app.waitFor("Leftcar");
   await app.waitFor("id:home-first-run");
   await app.press("id:home-find-host");
+  await app.waitFor("id:nearby-192.168.1.42");
   await app.waitFor("id:manual-host-input");
   await app.press("id:host-back");
   await app.waitFor("id:home-primary-add");
+});
+
+test("a nearby computer can be paired without typing its address", async () => {
+  const app = await open("./App.tsx", { modules: createMockViewerModules({ unauthorized: true }) });
+  await app.waitFor("id:home-find-host");
+  await app.press("id:home-find-host");
+  await app.waitFor("id:nearby-192.168.1.42");
+  await app.press("id:nearby-192.168.1.42");
+  await app.waitFor("id:catalog-repair-btn");
+  await app.press("id:catalog-repair-btn");
+  await app.waitFor("id:pairing-otp");
+  await app.type("id:pairing-otp", "123456");
+  await app.waitFor("Built-in Retina");
 });
 
 test("saved computer opens display catalog, launches stream, and adjusts settings", async () => {
@@ -208,6 +227,9 @@ test("unauthorized catalog offers direct pairing recovery next to the error", as
   await app.waitFor("Studio Mac");
   await app.press("id:open-host-192.168.1.42");
   await app.waitFor("id:catalog-error");
+  if (app.count("id:display-list") || app.texts().some((text) => text.includes("401"))) {
+    throw new Error("Pairing recovery must replace the display list and protocol error");
+  }
   await app.press("id:catalog-repair-btn");
   await app.waitFor("id:pairing-code-card");
 });

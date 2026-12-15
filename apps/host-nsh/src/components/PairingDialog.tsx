@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import {
   closePairingDialog,
   copiedFeedback,
+  hostAddressLabel,
   copyToClipboard,
   pairingError,
   pairingLoading,
@@ -30,9 +31,9 @@ export function PairingDialog() {
         if (!open) void closePairingDialog();
       }}
       title={t().host.pairingModalTitle}
-      description={t().host.pairingPanelGuide}
+      description={t().host.pairingQrScanHint}
       closeLabel={t().common.close}
-      widthClass="w-[420px]"
+      widthClass="w-[540px]"
       footer={
         <>
           <Button
@@ -79,12 +80,11 @@ export function PairingDialog() {
 
       <If when={pairingOffer()}>
         {(offer) => (
-          <View class="items-center gap-4">
+          <View class="flex-row items-center gap-4">
             <If when={pairingQr()}>
-              {(qr) => <QrCodeView size={qr().size} modules={qr().modules} pixelSize={188} />}
+              {(qr) => <QrCodeView size={qr().size} modules={qr().modules} pixelSize={164} />}
             </If>
-
-            <View class="items-center gap-1 rounded-(--radius) bg-subtle px-5 py-3">
+            <View class="min-w-0 flex-1 items-center gap-3 rounded-(--radius) bg-subtle p-4">
               <Text class="text-xs font-medium text-muted-foreground">
                 {t().host.pairingCodeLabel}
               </Text>
@@ -94,16 +94,24 @@ export function PairingDialog() {
               >
                 {formatPin(offer().code)}
               </Text>
+              <Text class="text-sm tabular-nums text-foreground">{hostAddressLabel()}</Text>
+              <Button
+                testID="copy-pairing-code"
+                variant="secondary"
+                size="compact"
+                icon={copiedFeedback() === "code" ? "check" : "copy"}
+                label={copiedFeedback() === "code" ? t().host.codeCopied : t().host.copyCode}
+                onPress={() => void copyToClipboard("code", offer().code)}
+              />
+              <Button
+                testID="copy-pairing-link"
+                variant="secondary"
+                size="compact"
+                icon={copiedFeedback() === "link" ? "check" : "copy"}
+                label={copiedFeedback() === "link" ? t().host.codeCopied : t().host.copyLink}
+                onPress={() => void copyToClipboard("link", offer().qrPayload)}
+              />
             </View>
-
-            <Button
-              testID="copy-pairing-link"
-              variant="secondary"
-              size="compact"
-              icon={copiedFeedback() ? "check" : "copy"}
-              label={copiedFeedback() ? t().host.codeCopied : t().host.copyCode}
-              onPress={() => void copyToClipboard(offer().qrPayload)}
-            />
           </View>
         )}
       </If>

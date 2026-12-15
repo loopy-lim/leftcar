@@ -31,7 +31,7 @@ export type IconName =
   | "wifi"
   | "x";
 
-export type IconTone = "default" | "muted" | "onPrimary" | "danger" | "live" | "warning";
+export type IconTone = "default" | "muted" | "onPrimary" | "onDanger" | "danger" | "live" | "warning";
 
 const ICON_PATHS: Record<IconName, readonly string[]> = {
   activity: ["M22 12h-4l-3 9L9 3l-3 9H2"],
@@ -71,6 +71,8 @@ function resolveToneColor(tone: IconTone): string {
       return token("muted-foreground");
     case "onPrimary":
       return token("primary-foreground");
+    case "onDanger":
+      return token("destructive-foreground");
     case "danger":
       return token("destructive");
     case "live":
@@ -105,8 +107,28 @@ export function Icon(props: { name: IconName; size?: number; tone?: IconTone }) 
   );
 }
 
+export function FrameMark(props: { width: number }) {
+  return (
+    <Canvas
+      style={{ width: props.width, height: props.width * 0.7, pointerEvents: "none" }}
+      draw={(cx, { width }) => {
+        cx.scale(width / 100, width / 100);
+        cx.lineWidth = 7;
+        cx.strokeStyle = token("mark-line");
+        cx.beginPath();
+        cx.roundRect(6, 5, 58, 42, 7);
+        cx.stroke();
+        cx.fillStyle = token("mark-ink");
+        cx.beginPath();
+        cx.roundRect(38, 27, 56, 42, 7);
+        cx.fill();
+      }}
+    />
+  );
+}
+
 export function trayIconDataUrl(): string {
   const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>';
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8H2v13h14v-4"/><rect x="8" y="3" width="14" height="12" rx="2"/><rect x="11" y="6" width="8" height="6" fill="currentColor" stroke="none"/><path d="M12 16v4"/></svg>';
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }

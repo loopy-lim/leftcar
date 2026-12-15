@@ -8,7 +8,8 @@ import { Button, Card, Field, Notice } from "../ui/primitives";
 import { Icon } from "../ui/icons";
 
 export function PairingScreen(props: { endpoint?: string }) {
-  const mode = signal<"qr" | "code">(props.endpoint ? "code" : "qr");
+  const canScan = androidHostBridge.isEmbedded();
+  const mode = signal<"qr" | "code">(props.endpoint || !canScan ? "code" : "qr");
   const endpointInput = signal(props.endpoint ?? "");
   const qrPayload = signal("");
   const code = signal("");
@@ -110,10 +111,10 @@ export function PairingScreen(props: { endpoint?: string }) {
           <View class="flex-row rounded-(--radius) border border-line bg-subtle p-1">
             <Button
               testID="pairing-tab-qr"
-              variant={mode() === "qr" ? "primary" : "ghost"}
+              variant={mode() === "qr" ? "secondary" : "ghost"}
               size="compact"
-              icon="qr-code"
-              label={t().viewer.tabQr}
+              icon={canScan ? "qr-code" : "clipboard"}
+              label={canScan ? t().viewer.tabQr : t().desktopViewer.byLink}
               class="flex-1"
               onPress={() => {
                 mode.set("qr");
@@ -122,12 +123,13 @@ export function PairingScreen(props: { endpoint?: string }) {
             />
             <Button
               testID="pairing-tab-code"
-              variant={mode() === "code" ? "primary" : "ghost"}
+              variant={mode() === "code" ? "secondary" : "ghost"}
               size="compact"
               icon="keyboard"
               label={t().viewer.tabPin}
               class="flex-1"
               onPress={() => {
+                if (mode() !== "code") qrPayload.set("");
                 mode.set("code");
                 error.set(null);
               }}
@@ -149,11 +151,11 @@ export function PairingScreen(props: { endpoint?: string }) {
             when={mode() === "qr"}
             else={
               <Card testID="pairing-code-card" class="gap-4">
-                <View class="gap-1">
+                <View class="gap-1.5 border-b border-line pb-4">
                   <Text class="text-base font-semibold text-foreground">
                     {t().viewer.pinTitle}
                   </Text>
-                  <Text class="text-xs text-muted-foreground">
+                  <Text class="text-sm text-muted-foreground">
                     {t().viewer.pinDesc}
                   </Text>
                 </View>
@@ -164,7 +166,10 @@ export function PairingScreen(props: { endpoint?: string }) {
                   value={endpointInput()}
                   placeholder={t().viewer.manualPlaceholder}
                   disabled={busy()}
-                  onChange={endpointInput.set}
+                  onChange={(value) => {
+                    qrPayload.set("");
+                    endpointInput.set(value);
+                  }}
                 />
 
                 <View class="items-center gap-3 py-1">
@@ -174,7 +179,7 @@ export function PairingScreen(props: { endpoint?: string }) {
                     value={code()}
                     disabled={busy()}
                     accessibilityLabel={t().viewer.pinTitle}
-                    cellClass="h-12 w-11 rounded-(--radius) border border-input bg-card text-center text-lg font-bold tabular-nums text-foreground focus-visible:border-ring"
+                    cellClass="h-12 w-9 rounded-(--radius) border border-input bg-card text-center text-lg font-bold tabular-nums text-foreground focus-visible:border-ring"
                     groupClass="flex-row gap-2"
                     onChange={({ value }) => {
                       code.set(value);
@@ -203,36 +208,38 @@ export function PairingScreen(props: { endpoint?: string }) {
               </Card>
             }
           >
-            <Card testID="pairing-qr-card" class="items-center gap-4 py-6">
-              <View class="h-14 w-14 items-center justify-center rounded-full bg-subtle">
-                <Icon name="camera" size={26} />
-              </View>
-              <View class="items-center gap-1">
+            <Card testID="pairing-qr-card" class="gap-4">
+              <View class="w-full items-center gap-2 py-3">
+                <View class="h-11 w-11 items-center justify-center rounded-(--radius) bg-subtle">
+                  <Icon name={canScan ? "qr-code" : "clipboard"} size={23} tone="muted" />
+                </View>
                 <Text class="text-base font-semibold text-foreground">
-                  {t().viewer.btnQrConnect}
+                  {canScan ? t().viewer.btnQrConnect : t().desktopViewer.byLink}
                 </Text>
-                <Text class="text-center text-xs text-muted-foreground">
-                  {t().viewer.qrScanHint}
+                <Text class="text-center text-sm text-muted-foreground">
+                  {canScan ? t().viewer.qrScanHint : t().desktopViewer.link}
                 </Text>
               </View>
-              <Button
-                testID="pairing-scan-camera"
-                variant="primary"
-                icon="camera"
-                label={t().viewer.tabQr}
-                onPress={() => void handleScanQr()}
-              />
+              <If when={canScan}>
+                <Button
+                  testID="pairing-scan-camera"
+                  variant="primary"
+                  icon="camera"
+                  label={t().viewer.tabQr}
+                  onPress={() => void handleScanQr()}
+                />
+              </If>
               <View class="w-full gap-2 border-t border-line pt-4">
                 <Field
                   testID="pairing-qr-paste-input"
                   label={t().desktopViewer.byLink}
                   value={qrPayload()}
-                  placeholder="leftcar://pair?..."
+                  placeholder={t().desktopViewer.link}
                   onChange={qrPayload.set}
                 />
                 <Button
                   testID="pairing-use-link"
-                  variant="secondary"
+                  variant={canScan ? "secondary" : "primary"}
                   label={t().viewer.tabPin}
                   disabled={!qrPayload().trim()}
                   onPress={() => {

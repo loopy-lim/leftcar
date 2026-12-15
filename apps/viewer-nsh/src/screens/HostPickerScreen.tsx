@@ -1,4 +1,4 @@
-import { cleanup, effect, Scroll, signal, Text, View } from "nsh";
+import { cleanup, Scroll, signal, Text, View } from "nsh";
 import { NavPage } from "nsh/base";
 import { ViewerCore } from "leftcar-viewer-native";
 import { androidHostBridge } from "../hostBridge";
@@ -8,16 +8,38 @@ import { Button, Card, Field, Notice } from "../ui/primitives";
 import { Icon } from "../ui/icons";
 
 export function HostPickerScreen() {
+  const embedded = androidHostBridge.isEmbedded();
   const address = signal("");
   const displayName = signal("");
   const error = signal<string | null>(null);
   const connecting = signal(false);
 
-  effect(() => {
-    void androidHostBridge.startDiscovery().catch(() => undefined);
-    cleanup(() => {
-      void androidHostBridge.stopDiscovery().catch(() => undefined);
-    });
+  const searching = signal(false);
+  const searchFailed = signal(false);
+  let disposed = false;
+
+  async function search() {
+    if (searching()) return;
+    searching.set(true);
+    searchFailed.set(false);
+    try {
+      if (embedded) {
+        await androidHostBridge.startDiscovery();
+      } else {
+        const results = await ViewerCore.nearby();
+        if (!disposed) discoveredHosts.set(results);
+      }
+    } catch {
+      if (!disposed) searchFailed.set(true);
+    } finally {
+      if (!disposed) searching.set(false);
+    }
+  }
+
+  void search();
+  cleanup(() => {
+    disposed = true;
+    if (embedded) void androidHostBridge.stopDiscovery().catch(() => undefined);
   });
 
   const submitManual = async () => {
@@ -61,8 +83,8 @@ export function HostPickerScreen() {
         testID="host-open-qr"
         variant="ghost"
         size="compact"
-        icon="qr-code"
-        label={t().viewer.tabQr}
+        icon={embedded ? "qr-code" : "plus"}
+        label={embedded ? t().viewer.tabQr : t().viewer.addComputer}
         onPress={() => nav.push({ name: "pairing" })}
       />
     </View>
@@ -76,6 +98,77 @@ export function HostPickerScreen() {
     >
       <Scroll class="flex-1 bg-background">
         <View class="mx-auto w-full max-w-[560px] gap-4 p-4 pb-[env(safe-area-inset-bottom)]">
+          <View class="gap-2">
+            <View class="flex-row items-center justify-between">
+              <Text class="text-lg font-bold text-foreground">
+                {t().viewer.searchTitle}
+              </Text>
+              <Button
+                variant="ghost"
+                size="compact"
+                icon="refresh"
+                label={t().common.refresh}
+                busy={searching()}
+                onPress={() => void search()}
+              />
+            </View>
+
+            <If
+              when={discoveredHosts().length > 0}
+              else={
+                <Notice
+                  tone="info"
+                  title={searching() ? t().viewer.searching : searchFailed() ? t().viewer.discoveryFailed : t().viewer.discoveryEmpty}
+                  body={t().viewer.troubleshootWifiDesc}
+                  action={
+                    <Button
+                      testID="host-fallback-pair"
+                      variant="secondary"
+                      size="compact"
+                      icon={embedded ? "qr-code" : "keyboard"}
+                      label={embedded ? t().viewer.btnQrConnect : t().viewer.tabPin}
+                      onPress={() => nav.push({ name: "pairing" })}
+                    />
+                  }
+                />
+              }
+            >
+              <Card class="py-1">
+                <Each of={discoveredHosts()} key={(d) => `${d.host}:${d.port}`}>
+                  {(d) => (
+                    <View class="flex-row items-center justify-between gap-3 border-b border-line py-3">
+                      <View class="min-w-0 flex-1 flex-row items-center gap-3">
+                        <Icon name="laptop" size={18} tone="muted" />
+                        <View class="min-w-0 flex-1 gap-0.5">
+                          <Text class="text-sm font-medium text-foreground">
+                            {d().name}
+                          </Text>
+                          <Text class="text-xs tabular-nums text-muted-foreground">
+                            {`${d().host}:${d().port}`}
+                          </Text>
+                        </View>
+                      </View>
+                      <Button
+                        testID={`nearby-${d().host}`}
+                        variant="secondary"
+                        size="compact"
+                        icon="arrow-right"
+                        label={t().common.connect}
+                        onPress={() =>
+                          void connectAndOpenCatalog({
+                            host: d().host,
+                            port: d().port,
+                            name: d().name,
+                          })
+                        }
+                      />
+                    </View>
+                  )}
+                </Each>
+              </Card>
+            </If>
+          </View>
+
           <Card class="gap-3">
             <View class="gap-0.5">
               <Text class="text-sm font-semibold text-foreground">
@@ -114,74 +207,6 @@ export function HostPickerScreen() {
               onPress={() => void submitManual()}
             />
           </Card>
-
-          <View class="gap-2">
-            <View class="flex-row items-center justify-between">
-              <Text class="text-xs font-semibold text-muted-foreground">
-                {t().viewer.searchTitle}
-              </Text>
-              <Button
-                variant="ghost"
-                size="compact"
-                icon="refresh"
-                label={t().common.refresh}
-                onPress={() => void androidHostBridge.startDiscovery().catch(() => undefined)}
-              />
-            </View>
-
-            <If
-              when={discoveredHosts().length > 0}
-              else={
-                <Notice
-                  tone="info"
-                  title={t().viewer.discoveryEmpty}
-                  body={t().viewer.troubleshootWifiDesc}
-                  action={
-                    <Button
-                      testID="host-fallback-pair"
-                      variant="secondary"
-                      size="compact"
-                      icon="qr-code"
-                      label={t().viewer.btnQrConnect}
-                      onPress={() => nav.push({ name: "pairing" })}
-                    />
-                  }
-                />
-              }
-            >
-              <Card class="py-1">
-                <Each of={discoveredHosts()} key={(d) => `${d.host}:${d.port}`}>
-                  {(d) => (
-                    <View class="flex-row items-center justify-between gap-3 border-b border-line py-3">
-                      <View class="flex-row items-center gap-3">
-                        <Icon name="laptop" size={18} tone="muted" />
-                        <View class="gap-0.5">
-                          <Text class="text-sm font-medium text-foreground">
-                            {d().name}
-                          </Text>
-                          <Text class="text-xs tabular-nums text-muted-foreground">
-                            {`${d().host}:${d().port}`}
-                          </Text>
-                        </View>
-                      </View>
-                      <Button
-                        variant="secondary"
-                        size="compact"
-                        label={t().common.connect}
-                        onPress={() =>
-                          void connectAndOpenCatalog({
-                            host: d().host,
-                            port: d().port,
-                            name: d().name,
-                          })
-                        }
-                      />
-                    </View>
-                  )}
-                </Each>
-              </Card>
-            </If>
-          </View>
         </View>
       </Scroll>
     </NavPage>

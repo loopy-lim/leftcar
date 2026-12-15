@@ -27,7 +27,7 @@ export type IconName =
   | "wifi"
   | "x";
 
-export type IconTone = "default" | "muted" | "onPrimary" | "danger" | "live" | "warning";
+export type IconTone = "destructive-foreground" | "default" | "muted" | "onPrimary" | "danger" | "live" | "warning";
 
 const ICON_PATHS: Record<IconName, readonly string[]> = {
   alert: [
@@ -100,6 +100,8 @@ const ICON_PATHS: Record<IconName, readonly string[]> = {
 
 function resolveTone(tone: IconTone): string {
   switch (tone) {
+    case "destructive-foreground":
+      return token(tone);
     case "muted":
       return token("muted-foreground");
     case "onPrimary":

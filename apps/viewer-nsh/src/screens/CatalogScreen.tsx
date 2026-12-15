@@ -154,7 +154,11 @@ export function CatalogScreen(props: { host: string; port: number; hostName: str
                     ? t().viewer.pairingRequiredTitle
                     : t().viewer.errConnectFailed
                 }
-                body={msg()}
+                body={catalogUnauthorized()
+                  ? t().viewer.pairingRequiredDesc
+                  : msg().startsWith("control connection error:")
+                    ? t().viewer.troubleshootWifiDesc
+                    : msg()}
                 action={
                   <>
                     <If when={catalogUnauthorized()}>
@@ -163,7 +167,7 @@ export function CatalogScreen(props: { host: string; port: number; hostName: str
                         variant="primary"
                         size="compact"
                         icon="qr-code"
-                        label={t().viewer.btnNewPair}
+                        label={t().viewer.tabPin}
                         onPress={() =>
                           nav.push({
                             name: "pairing",
@@ -244,77 +248,79 @@ export function CatalogScreen(props: { host: string; port: number; hostName: str
             </View>
           </If>
 
-          <View class="gap-2">
-            <Text class="text-xs font-semibold text-muted-foreground">
-              {t().viewer.displaysSectionTitle}
-            </Text>
+          <If when={!catalogError()}>
+            <View testID="display-list" class="gap-3">
+              <Text class="text-xl font-bold text-foreground">
+                {t().viewer.displaysSectionTitle}
+              </Text>
 
-            <If
-              when={!catalogLoading()}
-              else={
-                <Card class="items-center py-8">
-                  <Text class="text-sm text-muted-foreground">
-                    {t().viewer.searchingDisplays}
-                  </Text>
-                </Card>
-              }
-            >
               <If
-                when={(catalog()?.displays?.length ?? 0) > 0}
+                when={!catalogLoading()}
                 else={
-                  <Card class="items-center gap-2 py-8">
-                    <Icon name="monitor" size={24} tone="muted" />
+                  <Card class="items-center py-8">
                     <Text class="text-sm text-muted-foreground">
-                      {t().viewer.emptyDisplays}
+                      {t().viewer.searchingDisplays}
                     </Text>
                   </Card>
                 }
               >
-                <Card class="py-1">
-                  <Each
-                    of={catalog()?.displays ?? []}
-                    key={(d) => d.sourceId ?? String(d.index)}
-                  >
-                    {(d) => {
-                      const isLive = () =>
-                        activeStreams().some(
-                          (s) =>
-                            s.sourceKey === (d().sourceId ?? `display-${d().index}`),
-                        );
-                      return (
-                        <View class="flex-row items-center justify-between gap-3 border-b border-line py-3">
-                          <View class="min-w-0 flex-1 flex-row items-center gap-3">
-                            <DisplayMiniature
-                              width={d().width}
-                              height={d().height}
-                              active={isLive()}
-                            />
-                            <View class="min-w-0 flex-1 gap-0.5">
-                              <Text class="text-sm font-semibold text-foreground">
-                                {d().name}
-                              </Text>
-                              <Text class="text-xs tabular-nums text-muted-foreground">
-                                {`${d().width} × ${d().height}`}
-                              </Text>
+                <If
+                  when={(catalog()?.displays?.length ?? 0) > 0}
+                  else={
+                    <Card class="items-center gap-2 py-8">
+                      <Icon name="monitor" size={24} tone="muted" />
+                      <Text class="text-sm text-muted-foreground">
+                        {t().viewer.emptyDisplays}
+                      </Text>
+                    </Card>
+                  }
+                >
+                  <View class="gap-3">
+                    <Each
+                      of={catalog()?.displays ?? []}
+                      key={(d) => d.sourceId ?? String(d.index)}
+                    >
+                      {(d) => {
+                        const isLive = () =>
+                          activeStreams().some(
+                            (s) =>
+                              s.sourceKey === (d().sourceId ?? `display-${d().index}`),
+                          );
+                        return (
+                          <Card class="flex-row flex-wrap items-center justify-between gap-3">
+                            <View class="min-w-0 flex-1 flex-row items-center gap-3">
+                              <DisplayMiniature
+                                width={d().width}
+                                height={d().height}
+                                active={isLive()}
+                              />
+                              <View class="min-w-0 flex-1 gap-0.5">
+                                <Text class="text-sm font-semibold text-foreground">
+                                  {d().name}
+                                </Text>
+                                <Text class="text-xs tabular-nums text-muted-foreground">
+                                  {`${d().width} × ${d().height}`}
+                                </Text>
+                              </View>
                             </View>
-                          </View>
-                          <Button
-                            testID={`open-display-${d().index}`}
-                            variant={isLive() ? "secondary" : "primary"}
-                            size="compact"
-                            icon="monitor-play"
-                            label={t().common.open}
-                            busy={openingIndex() === d().index}
-                            onPress={() => void handleOpenDisplay(d())}
-                          />
-                        </View>
-                      );
-                    }}
-                  </Each>
-                </Card>
+                            <Button
+                              testID={`open-display-${d().index}`}
+                              variant={isLive() || d().index !== catalog()?.displays?.[0]?.index ? "secondary" : "primary"}
+                              size="compact"
+                              icon="monitor-play"
+                              label={t().common.open}
+                              busy={openingIndex() === d().index}
+                              onPress={() => void handleOpenDisplay(d())}
+                            />
+                          </Card>
+                        );
+                      }}
+                    </Each>
+                  </View>
+                </If>
               </If>
-            </If>
-          </View>
+            </View>
+          </If>
         </View>
       </Scroll>
 
