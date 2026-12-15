@@ -3,9 +3,10 @@ import { readFile, writeFile, mkdir, mkdtemp, readdir, cp, realpath, stat, copyF
 import { join, resolve, basename, relative, isAbsolute, sep, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { diagnose, root } from './doctor.mjs';
-import { checkDebViewer, checkAppImageViewer, cargoTargetDirectory, hostBuildPlan } from './build.host-plan.mjs';
+import { cargoTargetDirectory, hostBuildPlan } from './build.host-plan.mjs';
+import { buildHost, linuxPackages, sealMacHost } from './build.host-nsh.mjs';
 import { benchmarkProfile } from './benchmark-profile.mjs';
-import { sourceSnapshot, createManifest, hashPath, sha256, debInstalledFile, debMainBinary, debControl } from './release-manifest.mjs';
+import { sourceSnapshot, createManifest, hashPath, sha256, debMainBinary, debControl } from './release-manifest.mjs';
 import {collectReleaseInputs,classifyAndroidSigning} from './release-inputs.mjs';
 import {signShim,verifyBundleSignatures} from './release-signing.mjs';
 const args=process.argv.slice(2).filter(a=>a!=='--');
@@ -42,22 +43,22 @@ const receipts=await mkdtemp(join(receiptRoot,`leftcar-${scope}-`));
 let artifacts, signing;
 let artifactMetadata;
 let buildTarget=null,targetClaim=null;
+const hostCrate=join(root,'apps/host-desktop/core');
+const hostConfig=releaseInputs.components.host;
+if(host)delete buildEnv.CARGO_BUILD_TARGET;
 if(hostMacos){
  if(process.platform!=='darwin')throw new Error('host-macos-internal requires macOS');
- const hostCrate=join(root,'apps/host-desktop/src-tauri');
- const hostPlan=hostBuildPlan(cargoTargetDirectory(hostCrate,buildEnv),execFileSync('rustc',['-vV'],{env:buildEnv,encoding:'utf8'}),profile?.hostProductName||'Leftcar Host');
+ const name=profile?.hostProductName||'Leftcar Host';
+ const hostPlan=hostBuildPlan(cargoTargetDirectory(hostCrate,buildEnv),execFileSync('rustc',['-vV'],{env:buildEnv,encoding:'utf8'}),name);
  buildEnv.CARGO_TARGET_DIR=hostPlan.targetDirectory;
  buildTarget=hostPlan.targetTriple;
  const signingIdentity=process.env.LEFTCAR_HOST_SIGNING_IDENTITY || '-';
  const shim=join(root,'native/macos-capture-shim/libleftcar_capture.dylib');
  run('zsh',['tools/build-macos-capture-shim.zsh','library',shim]);
- // Tauri copies the shim as an opaque resource and never signs it. Sign it here,
- // before bundling, so the bundle seals signed bytes that library validation accepts.
  signShim(shim,{identity:signingIdentity,run:signingRun});
- const config={...(profile?{identifier:profile.hostIdentifier,productName:profile.hostProductName}:{}),bundle:{macOS:{signingIdentity}}};
- const configFile=join(receipts,'host-profile-config.json');await writeFile(configFile,JSON.stringify(config,null,2));
- run('bun',['run','tauri','build','--config','src-tauri/tauri.macos.conf.json','--config',configFile,'--bundles','app','--ci',...hostPlan.targetArguments,'--','--locked'],join(root,'apps/host-desktop'));
+ await buildHost({root,plan:hostPlan,out:hostPlan.bundleDirectory,name,identifier:profile?.hostIdentifier??hostConfig.identifier,run});
  const app=hostPlan.bundlePath;
+ await sealMacHost({app,shim,identity:signingIdentity,run});
  run('/usr/bin/codesign',['--verify','--deep','--strict',app]);
  const plistValue=key=>execFileSync('/usr/bin/plutil',['-extract',key,'raw','-o','-',join(app,'Contents/Info.plist')],{encoding:'utf8'}).trim();
  artifactMetadata={identifier:plistValue('CFBundleIdentifier'),version:plistValue('CFBundleShortVersionString')};
@@ -73,37 +74,23 @@ if(hostMacos){
  targetClaim={platform:'darwin',architecture:buildTarget.startsWith('aarch64')?'arm64':'x64',triple:buildTarget};
 }else if(hostLinux){
  if(process.platform!=='linux')throw new Error('host-linux-internal requires Linux');
- const hostCrate=join(root,'apps/host-desktop/src-tauri');
- const hostPlan=hostBuildPlan(cargoTargetDirectory(hostCrate,buildEnv),execFileSync('rustc',['-vV'],{env:buildEnv,encoding:'utf8'}),profile?.hostProductName||'Leftcar Host','linux');
+ const hostPlan=hostBuildPlan(cargoTargetDirectory(hostCrate,buildEnv),execFileSync('rustc',['-vV'],{env:buildEnv,encoding:'utf8'}),'Leftcar','linux');
  buildEnv.CARGO_TARGET_DIR=hostPlan.targetDirectory;
  buildTarget=hostPlan.targetTriple;
- const tauri=JSON.parse(await readFile(join(hostCrate,'tauri.conf.json'),'utf8'));
- const config=profile?{identifier:profile.hostIdentifier,productName:profile.hostProductName}:{};
- const configFile=join(receipts,'host-profile-config.json');await writeFile(configFile,JSON.stringify(config,null,2));
- // linuxdeploy ships as a type-2 AppImage; without this it needs libfuse2 just to run the bundler.
- buildEnv.APPIMAGE_EXTRACT_AND_RUN='1';
- // Its bundled strip predates SHT_RELR (`.relr.dyn`) and fails on libraries linked by
- // current binutils/lld; distribution libraries are already stripped, so skipping is free.
- buildEnv.NO_STRIP='1';
- run('bun',['run','tauri','build','--config','src-tauri/tauri.linux.conf.json','--config',configFile,'--bundles','deb,appimage','--ci',...hostPlan.targetArguments,'--','--locked'],join(root,'apps/host-desktop'));
- const bundleDir=kind=>join(hostPlan.bundleDirectory,kind);
- const only=async(kind,ext)=>{const found=(await readdir(bundleDir(kind))).filter(name=>name.endsWith(ext));if(found.length!==1)throw new Error(`Expected exactly one ${ext} bundle, found ${found.length}`);return join(bundleDir(kind),found[0])};
- const deb=await only('deb','.deb');
- const appimage=await only('appimage','.AppImage');
- checkDebViewer(deb);
- await checkAppImageViewer(appimage,receipts,tauri.mainBinaryName);
- const packaged=sha256(debMainBinary(deb,tauri.mainBinaryName));
- const launcher=`${config.productName??tauri.productName}.desktop`;
- const installedLauncher=debInstalledFile(deb,`usr/share/applications/${launcher}`).toString('utf8');
- if(!installedLauncher.includes('\nName=Leftcar\n') || !installedLauncher.includes(`\nExec=${tauri.mainBinaryName}\n`))throw new Error('Debian package has an unexpected Leftcar launcher');
- const control=debControl(deb);
+ const identifier=profile?.hostIdentifier??hostConfig.identifier;
+ const version=hostConfig.nshVersion;
  const architecture=hostPlan.architecture==='x64'?'amd64':'arm64';
- if(control.Version!==tauri.version||control.Architecture!==architecture)throw new Error(`Debian package metadata does not match the build: ${JSON.stringify(control)}`);
- artifactMetadata={identifier:config.identifier??tauri.identifier,version:tauri.version,package:{name:control.Package,version:control.Version,architecture:control.Architecture,depends:control.Depends??null}};
- if(artifactMetadata.identifier!==(profile?.hostIdentifier??'leftcar.ll3.kr'))throw new Error('Host bundle identifier does not match requested profile');
+ buildEnv.APPIMAGE_EXTRACT_AND_RUN='1';
+ buildEnv.ARCH=architecture==='amd64'?'x86_64':'aarch64';
+ const directory=await buildHost({root,plan:hostPlan,out:hostPlan.bundleDirectory,name:'Leftcar',identifier,run});
+ const {deb,appimage}=await linuxPackages({directory,identifier,version,architecture,receipts,run});
+ const packaged=sha256(debMainBinary(deb,'leftcar'));
+ const control=debControl(deb);
+ if(control.Version!==version||control.Architecture!==architecture)throw new Error(`Debian package metadata does not match the build: ${JSON.stringify(control)}`);
+ artifactMetadata={identifier,version,package:{name:control.Package,version:control.Version,architecture:control.Architecture,depends:control.Depends??null}};
  artifacts=[{role:'host-deb',path:deb},{role:'host-appimage',path:appimage}];
  signing={classification:'internal-unsigned',notarized:false,details:['deb and AppImage are unsigned; openh264 (software fallback) and NVENC are loaded from the system at runtime',`packaged main binary sha256 ${packaged}`]};
- targetClaim={platform:'linux',architecture:hostPlan.architecture,triple:buildTarget,mainBinaryName:tauri.mainBinaryName};
+ targetClaim={platform:'linux',architecture:hostPlan.architecture,triple:buildTarget,mainBinaryName:'leftcar'};
 }else{
  buildTarget='aarch64-linux-android';
  const release=scope!=='android-debug';
@@ -134,7 +121,7 @@ if(hostMacos){
 }
 const gradle=await readFile(join(root,'apps/viewer-expo/android/app/build.gradle'),'utf8');
 const expo=await import(join(root,'apps/viewer-expo/app.config.ts'));
-const versions={bun:Bun.version,android:{versionName:gradle.match(/versionName "([^"]+)"/)[1],versionCode:Number(gradle.match(/versionCode (\d+)/)[1])},expoConfig:expo.default.version,host:JSON.parse(await readFile(join(root,'apps/host-desktop/src-tauri/tauri.conf.json'),'utf8')).version};
+const versions={bun:Bun.version,android:{versionName:gradle.match(/versionName "([^"]+)"/)[1],versionCode:Number(gradle.match(/versionCode (\d+)/)[1])},expoConfig:expo.default.version,host:hostConfig.nshVersion};
 versions.node=execFileSync('node',['--version'],{encoding:'utf8'}).trim();
 versions.rust=execFileSync('rustc',['--version'],{encoding:'utf8'}).trim();
 versions.androidNdk='27.1.12297006';

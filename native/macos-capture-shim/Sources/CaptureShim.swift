@@ -58,7 +58,7 @@ import OSLog
     // "loading". Permission must be granted explicitly in System Settings;
     // catalog/start then fail immediately with a useful error until it is.
     // CGPreflightScreenCaptureAccess is a non-UI query; keeping it on the
-    // control caller avoids synchronously waiting for Tauri's AppKit thread.
+    // control caller avoids synchronously waiting for the AppKit thread.
     CGPreflightScreenCaptureAccess()
 }
 

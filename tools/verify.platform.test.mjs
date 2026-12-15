@@ -12,7 +12,10 @@ vi.mock('node:child_process', async importOriginal => ({
     if (command === 'node') return 'v22.21.1';
     if (command === 'rustc') return `rustc ${readFileSync(join(root, 'rust-toolchain.toml'), 'utf8').match(/channel = "([^"]+)"/)[1]} fixture`;
     if (command === 'rustup') return 'x86_64-pc-windows-msvc';
-    if (command === 'pkg-config') return '2.54.1';
+    if (command === 'nsh') return 'nsh 0.9.0';
+    if (command === 'pkg-config') return '4.14.0';
+    if (command === 'dpkg-deb') return 'Debian package archive backend';
+    if (command === 'sh' && args[1] === 'command -v appimagetool') return '/usr/bin/appimagetool';
     if (command === '/usr/bin/xcrun') throw new Error('Swift absent in platform fixture');
     throw new Error(`Unexpected command ${command}`);
   },
@@ -37,7 +40,7 @@ for (const platform of ['linux', 'win32']) {
     expect(scopes).toEqual(['rust']);
     expect(commands.length).toBeGreaterThan(0);
     expect(commands.every(([command]) => command === 'cargo')).toBe(true);
-    expect(commands).toContainEqual(['cargo', ['test', '--manifest-path', 'apps/host-desktop/src-tauri/Cargo.toml', '--locked']]);
+    expect(commands).toContainEqual(['cargo', ['test', '--manifest-path', 'apps/host-desktop/core/Cargo.toml', '--locked']]);
   });
 }
 test('macOS Rust verification still checks Swift and preserves pure RTX execution', () => {
@@ -45,7 +48,7 @@ test('macOS Rust verification still checks Swift and preserves pure RTX executio
   verify('rust', { platform: 'darwin', diagnose: scope => { scopes.push(scope); return true; }, run: (command, args) => { commands.push([command, args]); return ''; } });
   expect(scopes).toEqual(['host-macos']);
   const libraryBuild = commands.findIndex(([command, args]) => command === 'zsh' && args[1] === 'library');
-  const hostTests = commands.findIndex(([command, args]) => command === 'cargo' && args[0] === 'test' && args.includes('apps/host-desktop/src-tauri/Cargo.toml'));
+  const hostTests = commands.findIndex(([command, args]) => command === 'cargo' && args[0] === 'test' && args.includes('apps/host-desktop/core/Cargo.toml'));
   expect(libraryBuild).toBeGreaterThanOrEqual(0);
   expect(commands[libraryBuild][1][2]).toBe(join(root, 'native/macos-capture-shim/libleftcar_capture.dylib'));
   expect(libraryBuild).toBeLessThan(hostTests);
@@ -93,12 +96,11 @@ test('doctor follows Bun releases compatible with the packageManager baseline', 
   } finally { state.bun = null; }
 });
 
-test('Linux Host scope checks the Tauri Linux libraries only on Linux', () => {
+test('Linux Host scope checks NSH and GTK 4 only on Linux', () => {
   calls.length = 0;
   expect(diagnose('host-linux', { platform: 'linux' })).toBe(true);
   expect(calls.filter(([command]) => command === 'pkg-config').map(([, args]) => args)).toEqual([
-    ['--modversion', 'webkit2gtk-4.1'], ['--modversion', 'gtk+-3.0'], ['--modversion', 'ayatana-appindicator3-0.1'], ['--modversion', 'librsvg-2.0'],
-    ['--modversion', 'webkit2gtk-4.1'],
+    ['--modversion', 'gtk4 >= 4.14'],
   ]);
   expect(calls.map(([command]) => command)).not.toContain('/usr/bin/xcrun');
   calls.length = 0;

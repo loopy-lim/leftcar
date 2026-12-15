@@ -4,7 +4,7 @@ import {join,dirname} from 'node:path';
 import ts from 'typescript';
 import {sha256} from './release-source.mjs';
 import {collectGradleInventory} from './release-gradle.mjs';
-export const lockfiles=['bun.lock','Cargo.lock','apps/host-desktop/src-tauri/Cargo.lock'];
+export const lockfiles=['bun.lock','Cargo.lock','apps/host-desktop/core/Cargo.lock','apps/host-nsh/ext/leftcar-host-native/Cargo.lock'];
 export const runReadOnly=(command,args,cwd)=>spawnSync(command,args,{cwd,encoding:'utf8',timeout:30000,maxBuffer:32*1024*1024});
 const sorted=records=>records.sort((a,b)=>JSON.stringify([a.name,a.version,a.source??'',a.scope]).localeCompare(JSON.stringify([b.name,b.version,b.source??'',b.scope]),'en'));
 const outcome=result=>result?.error?.code==='ENOENT'?'unavailable':'error';

@@ -3,12 +3,29 @@ import { AlertDialog, OtpInput } from "nsh/base";
 import { desktopViewerApi } from "../bridge";
 import { t } from "../i18n";
 import type { DesktopComputer, RemoteDisplay } from "../types";
-import { AppDialog, Badge, Button, Card, DisplayMiniature, Field, Notice } from "../ui/primitives";
+import { openRemoteScreen } from "./RemoteScreen";
+import { AppDialog, Button, Card, DisplayMiniature, Field, Notice } from "../ui/primitives";
 import { Icon } from "../ui/icons";
 
 export function ViewerHubPanel() {
   const computers = signal<DesktopComputer[]>([]);
   const loading = signal(true);
+  const scanning = signal(false);
+  const nearby = signal<DesktopComputer[] | null>(null);
+  const scanFailed = signal(false);
+
+  async function search() {
+    scanning.set(true);
+    scanFailed.set(false);
+    nearby.set(null);
+    try {
+      nearby.set(await desktopViewerApi.nearby());
+    } catch {
+      scanFailed.set(true);
+    } finally {
+      scanning.set(false);
+    }
+  }
   const selected = signal<DesktopComputer | null>(null);
   const displays = signal<RemoteDisplay[]>([]);
   const catalogLoading = signal(false);
@@ -43,22 +60,25 @@ export function ViewerHubPanel() {
 
   const openComputer = async (computer: DesktopComputer) => {
     selected.set(computer);
+    displays.set([]);
     catalogLoading.set(true);
     catalogError.set(null);
     needsPairing.set(false);
     try {
       const raw = await desktopViewerApi.fetchCatalog(computer.host, computer.port);
+      if (selected() !== computer) return;
       const parsed = JSON.parse(raw) as { displays?: RemoteDisplay[] };
       displays.set(parsed.displays ?? []);
     } catch (cause) {
+      if (selected() !== computer) return;
       const message = cause instanceof Error ? cause.message : String(cause);
       displays.set([]);
       catalogError.set(message);
-      if (message.toLowerCase().includes("unauthorized") || message.includes("401")) {
+      if (/unauthorized|pairing required|401/i.test(message)) {
         needsPairing.set(true);
       }
     } finally {
-      catalogLoading.set(false);
+      if (selected() === computer) catalogLoading.set(false);
     }
   };
 
@@ -115,6 +135,7 @@ export function ViewerHubPanel() {
     pairError.set(null);
     try {
       await desktopViewerApi.pairByCode(target.host, target.port, code);
+      computers.set(await desktopViewerApi.saveComputer(target.name, target.host, target.port));
       pairOpen.set(false);
       pairCode.set("");
       await openComputer(target);
@@ -150,7 +171,7 @@ export function ViewerHubPanel() {
         <If when={!selected()}>
           <Button
             testID="viewer-add-computer"
-            variant={computers().length === 0 ? "primary" : "secondary"}
+            variant="secondary"
             size="compact"
             icon="plus"
             label={t().viewer.addComputer}
@@ -162,6 +183,20 @@ export function ViewerHubPanel() {
         </If>
       </View>
 
+      <If when={!selected()}>
+        <View class="gap-2">
+          <Button testID="viewer-search" icon="wifi" disabled={scanning()}
+            variant={computers().length || nearby()?.length ? "secondary" : "primary"}
+            label={scanning() ? t().viewer.searching : t().viewer.findComputers}
+            onPress={() => void search()} />
+          <If when={scanFailed() || nearby()?.length === 0}>
+            <Text class="text-sm text-muted-foreground">{scanFailed() ? t().desktopViewer.byAddress : t().desktopViewer.noneNearby}</Text>
+          </If>
+          <Each of={nearby() ?? []} key={(c) => `${c.host}:${c.port}`}>
+            {(c) => <Button icon="monitor" label={`${c().name} · ${c().host}`} onPress={() => void openComputer(c())} />}
+          </Each>
+        </View>
+      </If>
       <If
         when={selected()}
         else={
@@ -186,11 +221,11 @@ export function ViewerHubPanel() {
                     {t().viewer.emptyComputersTitle}
                   </Text>
                   <Text class="text-center text-xs text-muted-foreground">
-                    {t().desktopViewer.noneNearby}
+                    {t().viewer.emptyComputersDescription}
                   </Text>
                   <Button
                     testID="viewer-empty-add"
-                    variant="primary"
+                    variant="secondary"
                     icon="plus"
                     label={t().viewer.addComputer}
                     onPress={() => addOpen.set(true)}
@@ -282,6 +317,10 @@ export function ViewerHubPanel() {
               </Card>
             </If>
 
+            <If when={!catalogLoading() && !catalogError() && displays().length === 0}>
+              <Notice title={t().desktopViewer.noDisplays} body={t().guest.grantPendingDesc}
+                action={<Button icon="refresh" label={t().common.refresh} onPress={() => void openComputer(computer())} />} />
+            </If>
             <If when={!catalogLoading() && displays().length > 0}>
               <Card class="py-1">
                 <Each of={displays()} key={(d) => d.sourceId ?? String(d.index)}>
@@ -298,7 +337,14 @@ export function ViewerHubPanel() {
                           </Text>
                         </View>
                       </View>
-                      <Badge label={`#${d().index + 1}`} tone="neutral" />
+                      <Button
+                        testID={`viewer-open-${d().index}`}
+                        variant={displays().length === 1 ? "primary" : "secondary"}
+                        icon="monitor-play"
+                        label={t().common.open}
+                        accessibilityLabel={`${t().common.open}: ${d().name}`}
+                        onPress={() => openRemoteScreen(computer(), d())}
+                      />
                     </View>
                   )}
                 </Each>

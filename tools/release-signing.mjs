@@ -119,11 +119,6 @@ export function ciSigningMode(env) {
   return { mode: 'invalid', source: 'incomplete', missing: [...incomplete(keychainMissing, 'keychain').missing, ...incomplete(secretsMissing, 'secrets').missing] };
 }
 
-export function hostSigningConfig(identity) {
-  if (!identity || identity === '-') return { bundle: { macOS: { signingIdentity: '-' } } };
-  return { bundle: { macOS: { signingIdentity: identity } } };
-}
-
 if (import.meta.main) {
   const [command, ...rest] = process.argv.slice(2);
   const options = {};
@@ -135,15 +130,13 @@ if (import.meta.main) {
     options[token] = value !== undefined && !value.startsWith('--') ? rest[++index] : true;
   }
   const [target] = positionals;
-  const usage = 'Usage: release-signing.mjs <verify <app> [--identity <name>]|sign-shim <dylib> --identity <name>|resolve-identity [--installed-app <app>]|signing-config (--identity <name>|--adhoc)|ci-mode>';
+  const usage = 'Usage: release-signing.mjs <verify <app> [--identity <name>]|sign-shim <dylib> --identity <name>|resolve-identity [--installed-app <app>]|ci-mode>';
   if (command === 'verify' && target) {
     console.log(JSON.stringify(await verifyBundleSignatures(target, { identity: options['--identity'] ?? null }), null, 2));
   } else if (command === 'sign-shim' && target && options['--identity']) {
     signShim(target, { identity: options['--identity'] });
   } else if (command === 'resolve-identity' && !options['--adhoc']) {
     console.log(resolveSigningIdentity({ requested: options['--identity'] ?? process.env.LEFTCAR_HOST_SIGNING_IDENTITY, installedApp: options['--installed-app'] ?? null }));
-  } else if (command === 'signing-config' && (options['--identity'] || options['--adhoc'])) {
-    console.log(JSON.stringify(hostSigningConfig(options['--adhoc'] ? '-' : options['--identity'])));
   } else if (command === 'ci-mode') {
     const { mode, source, missing } = ciSigningMode(process.env);
     if (mode === 'invalid') {

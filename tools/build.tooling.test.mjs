@@ -90,6 +90,31 @@ test('source snapshot includes tracked build-named source folders and manifest r
   } finally {await rm(dir,{recursive:true,force:true});}
 });
 import { cargoTargetDirectory, checkAppImageViewer, checkDebViewer, hostBuildPlan, hostBuildArguments } from './build.host-plan.mjs';
+import { buildHost, sealMacHost } from './build.host-nsh.mjs';
+
+test('NSH places both helpers beside the app and signs nested code before sealing the bundle', async () => {
+  const dir = await mkdtemp(join(tmpdir(),'leftcar-host-nsh-'));
+  try {
+    const plan = hostBuildPlan(dir,'host: aarch64-apple-darwin','Leftcar Host');
+    const app = plan.bundlePath;
+    const macos = join(app,'Contents/MacOS');
+    const resources = join(app,'Contents/Resources/nsh');
+    await mkdir(macos,{recursive:true});
+    await mkdir(resources,{recursive:true});
+    for(const file of ['app.json','bundle.nshc']) await writeFile(join(resources,file),file);
+    for(const name of ['leftcar-hostd','leftcar-cli']) await writeFile(join(plan.releaseDirectory,name),name);
+    const calls=[];
+    const run=(command,args)=>calls.push([command,...args]);
+    await buildHost({root:dir,plan,out:plan.bundleDirectory,name:'Leftcar Host',identifier:'leftcar.ll3.kr',run});
+    expect(calls[1].slice(0,4)).toEqual(['nsh','package','--target','macos']);
+    for(const name of ['leftcar-hostd','leftcar-cli']) expect(await readFile(join(macos,name),'utf8')).toBe(name);
+    const shim=join(dir,'shim');
+    await writeFile(shim,'signed');
+    await sealMacHost({app,shim,identity:'Fixture',run});
+    expect(await readFile(join(app,'Contents/Resources/libleftcar_capture.dylib'),'utf8')).toBe('signed');
+    expect(calls.filter(([cmd])=>cmd==='/usr/bin/codesign').map(args=>args.at(-1))).toEqual([join(macos,'leftcar-hostd'),join(macos,'leftcar-cli'),app]);
+  } finally { await rm(dir,{recursive:true,force:true}); }
+});
 test('Host packaging resolves Cargo-config output and explicitly binds its native target subtree', async () => {
   const dir=await mkdtemp(join(tmpdir(),'leftcar-host-output-'));
   try {
@@ -153,9 +178,9 @@ test('Linux artifact inspection reads the packaged main binary and the AppImage 
   const dir = await mkdtemp(join(tmpdir(), 'leftcar-linux-artifacts-'));
   try {
     const pkg = join(dir, 'pkg');
-    await mkdir(join(pkg, 'usr/bin'), { recursive: true });
-    await writeFile(join(pkg, 'usr/bin/leftcar-host-desktop'), elf(62));
-    execFileSync('tar', ['-czf', join(dir, 'data.tar.gz'), './usr/bin/leftcar-host-desktop'], { cwd: pkg });
+    await mkdir(join(pkg, 'usr/lib/leftcar'), { recursive: true });
+    await writeFile(join(pkg, 'usr/lib/leftcar/leftcar-host-desktop'), elf(62));
+    execFileSync('tar', ['-czf', join(dir, 'data.tar.gz'), './usr/lib/leftcar/leftcar-host-desktop'], { cwd: pkg });
     const controlDir = join(dir, 'control');
     await mkdir(controlDir);
     await writeFile(join(controlDir, 'control'), 'Package: leftcar-host\nVersion: 0.1.14\nArchitecture: amd64\nDepends: libgtk-3-0\nDescription: fixture\n long description\n');
@@ -167,7 +192,7 @@ test('Linux artifact inspection reads the packaged main binary and the AppImage 
     await expect(inspectTargetArtifact({ role: 'host-deb', path: join(dir, 'host.deb') }, { ...target, architecture: 'arm64', triple: 'aarch64-unknown-linux-gnu' }))
       .rejects.toThrow('Artifact ELF does not match Linux target');
     await expect(inspectTargetArtifact({ role: 'host-deb', path: join(dir, 'host.deb') }, { ...target, mainBinaryName: 'other' }))
-      .rejects.toThrow('Debian package does not contain usr/bin/other');
+      .rejects.toThrow('Debian package does not contain usr/lib/leftcar/other');
 
     const appimage = join(dir, 'host.AppImage');
     await writeFile(appimage, elf(62, true));
@@ -182,17 +207,15 @@ test('Linux artifact inspection reads the packaged main binary and the AppImage 
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('Host plan arguments keep --bundles for macOS and select deb/AppImage for Linux', () => {
-  const plan = { targetArguments: ['--target', 'x86_64-apple-darwin'] };
-  expect(hostBuildArguments('darwin', plan)).toEqual(['--config', 'src-tauri/tauri.macos.conf.json', '--bundles', 'app', '--target', 'x86_64-apple-darwin', '--', '--locked']);
-  expect(hostBuildArguments('linux', { targetArguments: ['--target', 'aarch64-unknown-linux-gnu'] })).toEqual(['--config', 'src-tauri/tauri.linux.conf.json', '--bundles', 'deb,appimage', '--target', 'aarch64-unknown-linux-gnu', '--', '--locked']);
+test.each(['x86_64-apple-darwin','aarch64-unknown-linux-gnu','x86_64-pc-windows-msvc'])('Host builds both locked helpers for %s', target => {
+  expect(hostBuildArguments({targetArguments:['--target',target]})).toEqual(['build','--release','--locked','--target',target,'--bin','leftcar-hostd','--bin','leftcar-cli']);
 });
 
 test.skipIf(process.platform !== 'linux')('Host plan CLI prints the native Linux deb/AppImage plan', () => {
-  const parts = execFileSync('bun', ['tools/build.host-plan.mjs', 'apps/host-desktop/src-tauri', 'Leftcar Host', 'linux'], { cwd: root, encoding: 'utf8' }).split('\0');
-  expect(parts[0]).toBe(cargoTargetDirectory('apps/host-desktop/src-tauri'));
+  const parts = execFileSync('bun', ['tools/build.host-plan.mjs', 'apps/host-desktop/core', 'Leftcar Host', 'linux'], { cwd: root, encoding: 'utf8' }).split('\0');
+  expect(parts[0]).toBe(cargoTargetDirectory('apps/host-desktop/core'));
   expect(parts[1]).toBe(join(parts[0], 'x86_64-unknown-linux-gnu', 'release/bundle'));
-  expect(parts.slice(2)).toEqual(['--config', 'src-tauri/tauri.linux.conf.json', '--bundles', 'deb,appimage', '--target', 'x86_64-unknown-linux-gnu', '--', '--locked']);
+  expect(parts.slice(2)).toEqual(['build','--release','--locked','--target','x86_64-unknown-linux-gnu','--bin','leftcar-hostd','--bin','leftcar-cli']);
 });
 
 test('every GitHub Action is pinned to one full-length commit SHA per workflow set', async () => {

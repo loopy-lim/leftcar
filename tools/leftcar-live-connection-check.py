@@ -4,7 +4,7 @@
 Checks whether a live Leftcar host <-> viewer Wi-Fi session actually exists
 right now, using only observational evidence:
 
-  1. Host process   : leftcar-host-desktop running on this Mac
+  1. Host process   : leftcar-hostd running on this Mac
   2. Host transport : TCP control-plane port (default 7777) reachable
   3. ADB transport  : at least one authorized Android device attached
   4. Fresh session  : sessions.jsonl shows session_started newer than
@@ -54,7 +54,7 @@ def run_command(cmd: list[str], timeout: float = 8.0) -> str | None:
 
 
 def check_host_process() -> dict:
-    out = run_command(["pgrep", "-f", "leftcar-host-desktop"])
+    out = run_command(["pgrep", "-x", "leftcar-hostd"])
     pids = [line for line in (out or "").split() if line.strip().isdigit()]
     return {"check": "host_process", "ok": bool(pids), "pids": pids}
 

@@ -1,7 +1,7 @@
 fn main() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut failed = false;
-    for manifest in ["Cargo.toml", "apps/host-desktop/src-tauri/Cargo.toml"] {
+    for manifest in ["Cargo.toml", "apps/host-desktop/core/Cargo.toml"] {
         let output = std::process::Command::new("cargo")
             .current_dir(&root)
             .args([

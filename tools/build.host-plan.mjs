@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { join, isAbsolute } from 'node:path';
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 const HOST_TRIPLES = {
   darwin: { label: 'macOS', triples: ['aarch64-apple-darwin', 'x86_64-apple-darwin'], bundle: 'macos' },
   linux: { label: 'Linux', triples: ['x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu'], bundle: 'linux' },
@@ -22,12 +22,15 @@ export function checkDebViewer(deb) {
   const input = execFileSync('ar', ['p', deb, dataTar], {maxBuffer:1024**3});
   assertNoViewerBinary(execFileSync('tar', [...(flag?[flag]:[]), '-tf','-'], {input, encoding:'utf8', maxBuffer:16*1024**2}));
 }
-export async function checkAppImageViewer(appimage, staging, mainBinaryName) {
+export async function checkAppImageViewer(appimage, staging, mainBinaryName, expected = new Map()) {
   const dir = await mkdtemp(join(staging,'appimage-inspection-'));
   try {
     execFileSync(appimage, ['--appimage-extract'], {cwd:dir, stdio:['ignore','ignore','inherit']});
     const root = join(dir,'squashfs-root');
     await stat(join(root,'usr/bin',mainBinaryName));
+    for (const [path, bytes] of expected) {
+      if (!(await readFile(join(root,path))).equals(bytes)) throw new Error(`AppImage differs from build: ${path}`);
+    }
     assertNoViewerBinary((await readdir(root,{recursive:true})).join('\n'));
   } finally { await rm(dir,{recursive:true,force:true}); }
 }
@@ -43,9 +46,9 @@ export function hostBuildPlan(targetDirectory, compilerVersion, productName, pla
   if(platform==='linux')return {platform,targetDirectory,targetTriple,architecture,targetArguments,releaseDirectory:release,bundleDirectory:join(release,'bundle')};
   return {platform,targetDirectory,targetTriple,architecture,targetArguments,releaseDirectory:release,bundleDirectory:join(release,'bundle/macos'),bundlePath:join(release,'bundle/macos',`${productName}.app`)};
 }
-export function hostBuildArguments(platform, plan) {
-  const [config, bundles] = platform === 'darwin' ? ['src-tauri/tauri.macos.conf.json', 'app'] : [`src-tauri/tauri.${platform}.conf.json`, 'deb,appimage'];
-  return ['--config', config, '--bundles', bundles, ...plan.targetArguments, '--', '--locked'];
+export const hostHelpers = ['leftcar-hostd', 'leftcar-cli'];
+export function hostBuildArguments(plan) {
+  return ['build', '--release', '--locked', ...plan.targetArguments, ...hostHelpers.flatMap(name => ['--bin', name])];
 }
 // NUL-delimited shell plan: paths with spaces remain single arguments. Resolving
 // this plan reads metadata only; it never compiles, signs, installs or launches.
@@ -53,5 +56,5 @@ if(import.meta.main) {
   const [crate,product,platform='darwin']=process.argv.slice(2);
   if(!crate || !product)throw new Error('Usage: bun tools/build.host-plan.mjs <Host crate> <product name> [darwin|linux]');
   const plan=hostBuildPlan(cargoTargetDirectory(crate),execFileSync('rustc',['-vV'],{encoding:'utf8'}),product,platform);
-  process.stdout.write([plan.targetDirectory,plan.bundlePath??plan.bundleDirectory,...hostBuildArguments(platform,plan)].join('\0'));
+  process.stdout.write([plan.targetDirectory,plan.bundlePath??plan.bundleDirectory,...hostBuildArguments(plan)].join('\0'));
 }

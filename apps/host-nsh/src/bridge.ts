@@ -115,6 +115,7 @@ export const desktopViewerApi = {
   parseEndpoint: (input: string) => ViewerBridge.parseEndpoint(input),
   parseQr: (raw: string) => ViewerBridge.parseQr(raw),
   isTrustedHost: (host: string) => ViewerBridge.isTrustedHost(host),
+  nearby: (): Promise<DesktopComputer[]> => ViewerBridge.nearby(),
   listComputers: (): Promise<DesktopComputer[]> => ViewerBridge.listComputers(),
   saveComputer: (name: string, host: string, port: number): Promise<DesktopComputer[]> =>
     ViewerBridge.saveComputer(name, host, port),

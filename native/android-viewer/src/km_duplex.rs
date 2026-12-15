@@ -1,6 +1,6 @@
 //! Android→Host KM TCP duplex owned by Rust (`secure_channel` + length-prefix framing).
 //!
-//! Mirrors Host `apps/host-desktop/src-tauri/src/km.rs` read_frame/write_frame:
+//! Mirrors Host `apps/host-desktop/core/src/km.rs` read_frame/write_frame:
 //! big-endian u32 length + ChaCha20-Poly1305 stream frame. Kotlin must not open
 //! sockets or touch AEAD keys.
 

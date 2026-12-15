@@ -6,7 +6,7 @@
 set -uo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-cd "$repo_root/apps/host-desktop/src-tauri"
+cd "$repo_root/apps/host-desktop/core"
 
 export PATH="$HOME/.cargo/bin:$PATH"
 export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"

@@ -85,19 +85,21 @@ bun run test:ui                 # 브라우저 UI 회귀. 처음엔 `bun run set
 bun run unikit:generate         # Rust 계약에서 TS·C++·Kotlin 재생성
 bun run unikit:check
 cargo test --workspace --locked
-cargo test --manifest-path apps/host-desktop/src-tauri/Cargo.toml --locked
+cargo test --manifest-path apps/host-desktop/core/Cargo.toml --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-React·React Native·TSX를 고치면 `npx -y react-doctor@latest . --verbose`로 100점을 받은 뒤 타입 검사와 테스트를 다시 돌린다. 이 검사들은 실기기 영상 연결을 증명하지 않는다.
+NSH 앱은 `bun run nsh:host:check`, `bun run nsh:host:test`, `bun run nsh:viewer:check`, `bun run nsh:viewer:test`로 검사한다. React Doctor는 NSH 앱을 검사하지 않는다. React·React Native·TSX 변경 시에는 저장소 규칙에 따라 `npx -y react-doctor@latest . --verbose`도 실행한다. 이 검사들은 실기기 영상 연결을 증명하지 않는다.
 
 내부 빌드는 아래와 같다. 빌드는 저장소 밖에 manifest를 남기고, `bun run release:manifest -- verify <manifest>`로 산출물을 대조한다.
 
 ```text
+bun run nsh:host:build               # NSH 호스트와 leftcar-hostd·leftcar-cli
+bun run nsh:viewer:build             # NSH 뷰어 번들
 bun run build android-internal        # Android APK(내부 디버그 키)
 bun run build host-macos-internal     # macOS 앱(기본 ad-hoc 서명)
 bun run build host-linux-internal     # Linux deb와 AppImage. Host·내장 뷰어·leftcar-cli 포함
-bun run --cwd apps/host-desktop tauri build   # Windows NSIS 설치 파일(Windows에서)
+bun tools/build.host-nsh.mjs dist/payload    # Windows용 NSH 앱과 도우미 (NSIS는 release.yml 참고)
 bun run dev:host:macos                # 설치본을 제자리에서 교체하는 macOS 개발 빌드
 ```
 
@@ -107,7 +109,9 @@ bun run dev:host:macos                # 설치본을 제자리에서 교체하�
 
 | 경로 | 내용 |
 | --- | --- |
-| `apps/host-desktop` | Tauri 2 데스크톱 앱. Host, 내장 뷰어, `leftcar-cli`, `leftcar-hostd` |
+| `apps/host-nsh` | NSH 호스트와 데스크톱 뷰어. 로컬 관리는 `leftcar-hostd`, 원격 재생은 `viewer-desktop` 사용 |
+| `apps/viewer-nsh` | NSH Android 뷰어 |
+| `apps/host-desktop/core` | Rust 호스트 서비스 `leftcar-hostd`와 `leftcar-cli` |
 | `apps/viewer-expo` | Expo·React Native Android Viewer |
 | `apps/relay-cloudflare` | Cloudflare Workers 제어 평면 릴레이 |
 | `crates/` | Rust 워크스페이스(계약, 세션, FEC, 디코더, 데스크톱 뷰어 엔진) |

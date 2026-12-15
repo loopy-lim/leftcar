@@ -12,8 +12,8 @@ repo_root=${tool_dir:h}
 host_dir="$repo_root/apps/host-desktop"
 # Resolve the same locked Cargo output used by the actual invocation. Explicit
 # native --target prevents CARGO_BUILD_TARGET/config from selecting another tree.
-host_plan=("${(@0)$(bun "$repo_root/tools/build.host-plan.mjs" "$host_dir/src-tauri" "Leftcar Host")}")
-if (( ${#host_plan} != 10 )); then
+host_plan=("${(@0)$(bun "$repo_root/tools/build.host-plan.mjs" "$host_dir/core" "Leftcar Host")}")
+if (( ${#host_plan} != 11 )); then
   print -u2 "Could not resolve the Host build plan."
   exit 1
 fi
@@ -24,22 +24,18 @@ signing_tool="$repo_root/tools/release-signing.mjs"
 # The installed bundle's team picks the identity, so an in-place update keeps its
 # macOS permission grants. LEFTCAR_HOST_SIGNING_IDENTITY overrides the choice.
 signing_identity=$(bun "$signing_tool" resolve-identity --installed-app "$installed_app")
-signing_config=$(bun "$signing_tool" signing-config --adhoc)
-if [[ "$signing_identity" != "-" ]]; then
-  signing_config=$(bun "$signing_tool" signing-config --identity "$signing_identity")
-fi
-host_build_args=("${host_plan[@]:2}")
-# The signing override must precede the "--" that starts Cargo arguments.
-host_build_args[${host_build_args[(ie)--]},0]=("--config" "$signing_config")
 if [[ ${1:-} == --print-build-plan ]]; then
-  printf '%s\0' "$CARGO_TARGET_DIR" "$built_app" "${host_build_args[@]}"
+  printf '%s\0' "${host_plan[@]}" "$signing_identity"
   exit 0
 fi
 if (( $# != 0 )); then
   print -u2 "Usage: dev-host-macos.zsh [--print-build-plan]"
   exit 2
 fi
-process_name="leftcar-host-desktop"
+process_name="LeftcarHost"
+if [[ -f "$installed_app/Contents/Info.plist" ]]; then
+  process_name=$(/usr/bin/plutil -extract CFBundleExecutable raw -o - "$installed_app/Contents/Info.plist")
+fi
 shim_output="$repo_root/native/macos-capture-shim/libleftcar_capture.dylib"
 built_shim="$built_app/Contents/Resources/libleftcar_capture.dylib"
 installed_shim="$installed_app/Contents/Resources/libleftcar_capture.dylib"
@@ -64,16 +60,8 @@ verify_same_shim() {
   fi
 }
 
-# Tauri bundles the dylib as an opaque resource and never signs it. Rebuild it
-# explicitly so a successful desktop build cannot silently install stale
-# capture/encoder code, then sign those bytes so library validation accepts them.
-"$repo_root/tools/build-macos-capture-shim.zsh" library "$shim_output"
-if [[ "$signing_identity" != "-" ]]; then
-  bun "$signing_tool" sign-shim "$shim_output" --identity "$signing_identity"
-fi
-
-cd "$host_dir"
-bun run tauri build "${host_build_args[@]}"
+cd "$repo_root"
+LEFTCAR_HOST_SIGNING_IDENTITY="$signing_identity" bun tools/build.mjs host-macos-internal
 
 if [[ ! -d "$built_app" ]]; then
   print -u2 "Signed Host app was not produced at: $built_app"

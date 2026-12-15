@@ -227,7 +227,7 @@ export const SITE_CONTENT = {
   },
   stack: {
     title: '열린 구조, MIT 라이선스',
-    items: 'Rust workspace, Tauri 2, Expo / React Native, Rustra 계약, 네이티브 캡처·디코더',
+    items: 'Rust workspace, Native Shell, Expo / React Native, Rustra 계약, 네이티브 캡처·디코더',
     description:
       '명령·상태·오류의 경계는 Rustra가 관리하는 계약(Rust↔TypeScript)으로 정의하고, 제품 로직은 TypeScript와 Rust로 작성합니다.',
   },

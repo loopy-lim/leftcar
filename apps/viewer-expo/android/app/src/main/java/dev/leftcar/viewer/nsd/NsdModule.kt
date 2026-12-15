@@ -14,7 +14,7 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.WritableMap
 
 /**
- * NSD discovery for `_leftcar._tcp.` hosts advertised by the Tauri host app.
+ * NSD discovery for `_leftcar._tcp.` hosts advertised by leftcar-hostd.
  * Found hosts are emitted as `leftcar:host-found` events {name, host, port}.
  */
 class NsdModule(reactContext: ReactApplicationContext) :

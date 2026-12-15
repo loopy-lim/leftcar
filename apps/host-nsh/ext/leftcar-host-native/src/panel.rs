@@ -238,7 +238,7 @@ pub fn start_hostd_sidecar(binary_override: Option<&str>) -> Result<DiscoveredPa
         .map(PathBuf::from)
         .or_else(find_hostd_binary)
         .ok_or_else(|| {
-            "Could not find leftcar-hostd binary. Build it with `cargo build --manifest-path apps/host-desktop/src-tauri/Cargo.toml --bin leftcar-hostd`."
+            "Could not find leftcar-hostd binary. Build it with `cargo build --manifest-path apps/host-desktop/core/Cargo.toml --bin leftcar-hostd`."
                 .to_string()
         })?;
 
@@ -293,10 +293,10 @@ fn find_hostd_binary() -> Option<PathBuf> {
     }
     if let Ok(cwd) = std::env::current_dir() {
         for candidate in [
-            cwd.join("apps/host-desktop/src-tauri/target/release").join(bin_name),
-            cwd.join("apps/host-desktop/src-tauri/target/debug").join(bin_name),
-            cwd.join("../host-desktop/src-tauri/target/release").join(bin_name),
-            cwd.join("../host-desktop/src-tauri/target/debug").join(bin_name),
+            cwd.join("apps/host-desktop/core/target/release").join(bin_name),
+            cwd.join("apps/host-desktop/core/target/debug").join(bin_name),
+            cwd.join("../host-desktop/core/target/release").join(bin_name),
+            cwd.join("../host-desktop/core/target/debug").join(bin_name),
         ] {
             if candidate.is_file() {
                 return Some(candidate);

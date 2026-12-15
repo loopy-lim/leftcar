@@ -1,6 +1,6 @@
 /**
  * Leftcar Design System - Ultra-Simple Dark & White Theme Tokens
- * Single source of truth shared across Desktop (Tauri) and Mobile (React Native / Expo).
+ * Single source of truth shared across Desktop (NSH) and Mobile (React Native / Expo).
  */
 
 export const colors = {

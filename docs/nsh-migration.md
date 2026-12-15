@@ -1,12 +1,12 @@
 # Leftcar NSH Migration Guide
 
-Leftcar's UI apps are being migrated to **Native Shell (NSH)** using **TSX UI + Rust `nshm` extensions**, built side-by-side alongside the existing Tauri (`apps/host-desktop`) and Expo/React Native (`apps/viewer-expo`) apps so existing releases and tests remain untouched during transition.
+Leftcar desktop uses **Native Shell (NSH)** with TSX and a Rust extension. Android still has both NSH and Expo/React Native clients.
 
 ## Architecture
 
-| Existing App | Parallel NSH App | Rust Extension (`ext/`) | Native Runtime Boundary |
+| Service or alternative client | NSH App | Rust Extension (`ext/`) | Native Runtime Boundary |
 | --- | --- | --- | --- |
-| `apps/host-desktop` (Tauri 2 + React + Vite) | `apps/host-nsh` | `ext/leftcar-host-native` | Talks to `leftcar-hostd` over the authenticated loopback panel protocol (TCP `127.0.0.1` + 0600 token file) and reuses `crates/viewer-app-core` for the built-in desktop viewer. |
+| `apps/host-desktop/core` (Rust) | `apps/host-nsh` | `ext/leftcar-host-native` | Talks to `leftcar-hostd` over the authenticated loopback panel protocol (TCP `127.0.0.1` + 0600 token file) and reuses `crates/viewer-app-core` for the built-in desktop viewer. |
 | `apps/viewer-expo` (Expo + React Native + UniKit JSI) | `apps/viewer-nsh` | `ext/leftcar-viewer-native` | Directly links `crates/viewer-app-core` for ChaCha20-Poly1305 control, QR/6-digit pairing, and credentials, and links `native/android-viewer` (`AMediaCodec` hardware decoder + encrypted UDP + native `TextureView` pointer/keyboard/IME input) for standalone Android APKs (`nsh package --target android`) alongside optional `NshViewerBridge.kt` embedding. |
 
 ## Shared Design System & Localization
@@ -46,10 +46,10 @@ bun run nsh:viewer:test
 
 ## Cutover Checklist
 
-1. **Desktop (`apps/host-nsh` -> replaces Tauri webview in `apps/host-desktop`)**:
-   - Build `leftcar-hostd` (`cargo build --manifest-path apps/host-desktop/src-tauri/Cargo.toml --bin leftcar-hostd --release`) and place it beside the packaged `apps/host-nsh` binary (`nsh package --target linux|macos|windows`).
+1. **Desktop (`apps/host-nsh`, NSH 0.9.0)**:
+   - `tools/build.host-nsh.mjs` packages the NSH executable alongside `leftcar-hostd` and `leftcar-cli`.
    - Run live host acceptance checks: pairing QR + 6-digit approval, per-source grants, active stream controls, stop sharing confirmation, tray hide/restore, and built-in viewer catalog.
-   - Once accepted across macOS, Linux, and Windows, retire the Tauri/React frontend in `apps/host-desktop/src` while retaining `leftcar-hostd` and `leftcar-cli`.
+   - Test a saved display in a separate window, verify host authorization before input, and check that closing the viewer stops the session. The software decoder requires an OpenH264 library at runtime.
 2. **Android Viewer (`apps/viewer-nsh` -> replaces Expo/RN UI in `apps/viewer-expo`)**:
    - Build the NSH release bundle (`nsh build apps/viewer-nsh --release --out <android-app>/src/main/assets/nsh`) and add `nsh.aar` to the Android project.
    - Wire `NshViewerBridge.attach(activity, nshView, services)` from [NshViewerBridge.kt](../apps/viewer-nsh/android-bridge/NshViewerBridge.kt) to `StreamActivity`, `NsdModule`, `UsbAccessory`, `KmRuntime`, `DiagnosticsRuntime`, and CameraX QR scanning.

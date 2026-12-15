@@ -7,6 +7,7 @@ export type SupportedLanguage = "ko" | "en";
 export const translations = {
   ko: {
     desktopViewer: {
+      missingCodec: "OpenH264를 찾지 못했습니다. 운영체제용 OpenH264 라이브러리를 설치한 뒤 다시 시도하세요.",
       viewer: "뷰어", openControls: "도구 열기", collapse: "접기", dockTop: "바를 위로", dockBottom: "바를 아래로",
       request: "제어 요청", pending: "제어 승인 대기 중", approve: "컴퓨터에서 승인해 주세요", stop: "제어 끄기",
       fit: "맞춤", details: "진단", capture: "화면을 클릭해 키보드 제어", release: "Esc로 키보드 해제",
@@ -793,6 +794,7 @@ export const translations = {
   },
   en: {
     desktopViewer: {
+      missingCodec: "OpenH264 was not found. Install the OpenH264 runtime for this computer and retry.",
       viewer: "Viewer", openControls: "Open controls", collapse: "Collapse", dockTop: "Dock bar top", dockBottom: "Dock bar bottom",
       request: "Request control", pending: "Awaiting control approval", approve: "Approve it on the computer", stop: "Turn off control",
       fit: "Fit", details: "Details", capture: "Click picture for keyboard", release: "Esc releases keyboard",

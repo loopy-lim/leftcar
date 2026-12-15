@@ -8,7 +8,7 @@ const roots=[];
 afterEach(async()=>{for(const root of roots.splice(0))await rm(root,{recursive:true,force:true});});
 async function fixture() {
  const root=await mkdtemp(join(tmpdir(),'leftcar-preflight-'));roots.push(root);
- for(const path of ['package.json','bun.lock','Cargo.lock','apps/host-desktop/src-tauri/Cargo.toml','apps/host-desktop/src-tauri/Cargo.lock','apps/host-desktop/src-tauri/tauri.conf.json','apps/host-desktop/src-tauri/src/ffi.rs','apps/viewer-expo/package.json','apps/viewer-expo/app.config.ts','apps/viewer-expo/android/app/build.gradle','apps/viewer-expo/android/gradle.properties','apps/viewer-expo/android/gradle/wrapper/gradle-wrapper.properties','.cargo/config.toml','native/macos-capture-shim/Sources']) {
+ for(const path of ['package.json','bun.lock','Cargo.lock','apps/host-desktop/core/Cargo.toml','apps/host-desktop/core/Cargo.lock','apps/host-nsh/nsh.json','apps/host-nsh/nsh.lock','apps/host-nsh/ext/leftcar-host-native/Cargo.lock','apps/host-desktop/core/src/ffi.rs','apps/viewer-expo/package.json','apps/viewer-expo/app.config.ts','apps/viewer-expo/android/app/build.gradle','apps/viewer-expo/android/gradle.properties','apps/viewer-expo/android/gradle/wrapper/gradle-wrapper.properties','.cargo/config.toml','native/macos-capture-shim/Sources']) {
   await mkdir(join(root,path,'..'),{recursive:true});await cp(resolve(path),join(root,path),{recursive:true});
  }
  execFileSync('git',['init',root],{stdio:'ignore'});execFileSync('git',['-C',root,'add','.']);execFileSync('git',['-C',root,'-c','user.name=Fixture','-c','user.email=fixture@invalid','commit','-m','fixture'],{stdio:'ignore'});
@@ -16,7 +16,7 @@ async function fixture() {
 }
 async function fixtureVersionInputs(root) {
  const [cargo,gradle,expoConfig,expoPackage]=await Promise.all([
-  'apps/host-desktop/src-tauri/Cargo.toml',
+  'apps/host-desktop/core/Cargo.toml',
   'apps/viewer-expo/android/app/build.gradle',
   'apps/viewer-expo/app.config.ts',
   'apps/viewer-expo/package.json',
@@ -38,7 +38,7 @@ test('source binding accepts snapshot and wrapper but rejects missing, mixed and
 test('local preflight records distinct version roles, exact locks and unavailable checks without claiming distribution readiness',async()=>{
  const root=await fixture(),inputs=await collect(root);
  const {versions,expoPackageVersion}=await fixtureVersionInputs(root);
- expect(inputs.components.host.cargoVersion).toBe(inputs.components.host.tauriVersion);
+ expect(inputs.components.host.cargoVersion).toBe(inputs.components.host.nshVersion);
  expect(inputs.components.host.cargoVersion).toBe(versions.host);
  expect(inputs.components.shim.requiredStartAbi).toBe(9);
  expect(inputs.components.expo.packageVersion).toBe(expoPackageVersion);
@@ -52,11 +52,11 @@ test('local preflight records distinct version roles, exact locks and unavailabl
  expect(inputs.components.root.version).toBeNull();
 });
 test.each([
- ['apps/host-desktop/src-tauri/tauri.conf.json',null,null],
+ ['apps/host-nsh/nsh.json',null,null],
  ['apps/viewer-expo/android/gradle.properties','reactNativeArchitectures=arm64-v8a','reactNativeArchitectures=x86_64'],
  ['apps/viewer-expo/android/app/build.gradle','"--target", "aarch64-linux-android"','"--target", "x86_64-linux-android"'],
  ['apps/viewer-expo/android/gradle/wrapper/gradle-wrapper.properties','b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06','0'.repeat(64)],
- ['apps/host-desktop/src-tauri/src/ffi.rs','b"leftcar_capture_start_v9"','b"leftcar_capture_start_v99"'],
+ ['apps/host-desktop/core/src/ffi.rs','b"leftcar_capture_start_v9"','b"leftcar_capture_start_v99"'],
 ])('preflight rejects structural mismatch in %s',async(path,from,to)=>{
  const root=await fixture(),file=join(root,path),text=await readFile(file,'utf8');
  if(from===null){const config=JSON.parse(text);await writeFile(file,JSON.stringify({...config,version:mismatchedVersion(config.version)}));}

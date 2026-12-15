@@ -1,22 +1,21 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
-import { spawnSync } from "node:child_process";
 import { compileUiStyles } from "./styles.mjs";
 const outdir = process.env.UI_TEST_DIR ?? "/tmp/leftcar-task4-ui";
 await mkdir(outdir, { recursive: true });
 await compileUiStyles(outdir);
 // Resolve the declared workspace dependencies, independent of Bun's linker
 // layout and peer-resolution hashes, while retaining one React instance.
-const hostRequire = createRequire(resolve(import.meta.dir, "../../apps/host-desktop/package.json"));
+const rootRequire = createRequire(import.meta.url);
 const viewerRequire = createRequire(resolve(import.meta.dir, "../../apps/viewer-expo/package.json"));
-const reactPath = dirname(hostRequire.resolve("react/package.json"));
-const reactDomPath = dirname(hostRequire.resolve("react-dom/package.json"));
+const reactPath = dirname(viewerRequire.resolve("react/package.json"));
+const reactDomPath = dirname(viewerRequire.resolve("react-dom/package.json"));
 const reactPlugin = {
   name: "react-singleton",
   setup(build) {
     build.onResolve({ filter: /^uniwind$/ }, () => ({ path: `${import.meta.dir}/uniwind-io.jsx` }));
-    build.onResolve({ filter: /^lucide-react-native$/ }, () => ({ path: hostRequire.resolve("lucide-react") }));
+    build.onResolve({ filter: /^lucide-react-native$/ }, () => ({ path: rootRequire.resolve("lucide-react") }));
     build.onResolve({ filter: /^react$/ }, () => ({ path: `${reactPath}/index.js` }));
     build.onResolve({ filter: /^react\/jsx-runtime$/ }, () => ({ path: `${reactPath}/jsx-runtime.js` }));
     build.onResolve({ filter: /^react\/jsx-dev-runtime$/ }, () => ({ path: `${reactPath}/jsx-dev-runtime.js` }));
@@ -25,25 +24,12 @@ const reactPlugin = {
   },
 };
 
-const result = await Bun.build({
-  entrypoints: [`${import.meta.dir}/entry.jsx`],
-  outdir,
-  target: "browser",
-  plugins: [reactPlugin],
-});
-if (!result.success) throw new Error(result.logs.join("\n"));
 const designSystem = await Bun.build({ entrypoints: [`${import.meta.dir}/design-system.jsx`], outdir, target: "browser", format: "iife", plugins: [reactPlugin, {
   name: "design-system-platform-boundary", setup(build) {
     build.onResolve({ filter: /^(react-native|react-native-safe-area-context)$/ }, () => ({ path: `${import.meta.dir}/camera-io.jsx` }));
   },
 }] });
 if (!designSystem.success) throw new Error(designSystem.logs.join("\n"));
-for (const platform of ["host", "viewer"]) {
-  await writeFile(`${outdir}/design-system-${platform}.html`, `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="${platform}.css"><div id="root"></div><script src="design-system.js"></script>`);
-}
-const extendedDisplay = await Bun.build({ entrypoints: [`${import.meta.dir}/extended-display.jsx`], outdir, target: "browser", format: "iife", plugins: [reactPlugin] });
-if (!extendedDisplay.success) throw new Error(extendedDisplay.logs.join("\n"));
-await writeFile(`${outdir}/extended-display.html`, '<!doctype html><meta charset="utf-8"><div id="root"></div><script src="extended-display.js"></script>');
 const extensionViewer = await Bun.build({ entrypoints: [`${import.meta.dir}/extension-viewer.jsx`], outdir, target: "browser", format: "iife", plugins: [reactPlugin, {
   name: "extension-network-and-os", setup(build) {
     build.onResolve({ filter: /^@tanstack\/react-query$/ }, () => ({ path: resolve(dirname(viewerRequire.resolve("@tanstack/react-query/package.json")), "build/modern/index.js") }));
@@ -55,21 +41,6 @@ const extensionViewer = await Bun.build({ entrypoints: [`${import.meta.dir}/exte
 if (!extensionViewer.success) throw new Error(extensionViewer.logs.join("\n"));
 await writeFile(`${outdir}/extension-viewer.html`, '<!doctype html><meta charset="utf-8"><div id="root"></div><script src="extension-viewer.js"></script>');
 if (process.argv.includes("--extended-display")) process.exit(0);
-const desktopHost = resolve(import.meta.dir, "../../apps/host-desktop");
-const desktopBuild = spawnSync("bun", ["run", "build", "--outDir", resolve(outdir, "desktop-host"), "--emptyOutDir"], {
-  cwd: desktopHost,
-  stdio: "inherit",
-});
-if (desktopBuild.error || desktopBuild.status !== 0) throw new Error(`Desktop viewer fixture build failed (${desktopBuild.status})`);
-await writeFile(
-  `${outdir}/index.html`,
-  '<!doctype html><html><head><meta charset="utf-8"><title>Isolated UI regression</title></head><body><div id="root"></div><script src="entry.js"></script></body></html>',
-);
-const hostConfig = JSON.parse(await readFile(resolve(import.meta.dir, "../../apps/host-desktop/src-tauri/tauri.conf.json"), "utf8"));
-const csp = hostConfig.app.security.csp;
-const policy = typeof csp === "string" ? csp : csp ? Object.entries(csp).map(([directive, sources]) => `${directive} ${Array.isArray(sources) ? sources.join(" ") : sources}`).join("; ") : "";
-await writeFile(`${outdir}/host-csp.html`, `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy.replaceAll('"', '&quot;')}"></head><body><div id="root"></div><script src="entry.js"></script></body></html>`);
-
 const viewer = await Bun.build({
   entrypoints: [`${import.meta.dir}/catalog.jsx`],
   outdir,
@@ -106,9 +77,6 @@ await writeFile(
   '<!doctype html><html><head><meta charset="utf-8"><title>Isolated catalog lifecycle</title></head><body><div id="root"></div><script src="catalog.js"></script></body></html>',
 );
 
-const pairingGrants = await Bun.build({entrypoints:[`${import.meta.dir}/pairing-grants.jsx`],outdir,target:"browser", plugins: [reactPlugin]});
-if(!pairingGrants.success)throw new Error(pairingGrants.logs.join("\n"));
-await writeFile(`${outdir}/pairing-grants.html`,'<!doctype html><html><head><meta charset="utf-8"><title>Isolated actual pairing parent</title></head><body><div id="root"></div><script src="pairing-grants.js"></script></body></html>');
 const camera=await Bun.build({entrypoints:[`${import.meta.dir}/camera.jsx`],outdir,target:'browser',format:'iife',plugins:[reactPlugin,{name:'camera-os-only',setup(build){
  build.onResolve({filter:/^(react-native|expo-camera|expo-linking|react-native-safe-area-context|expo-router|@expo\/vector-icons)$/},()=>({path:`${import.meta.dir}/camera-io.jsx`}));
  build.onResolve({filter:/^(expo-secure-store|expo-clipboard|expo-constants|expo-crypto)$/},()=>({path:`${import.meta.dir}/viewer-io.js`}));
@@ -148,11 +116,9 @@ const screens = await Bun.build({ entrypoints: [`${import.meta.dir}/viewer-scree
 if (!screens.success) throw new Error(screens.logs.join("\n"));
 await writeFile(`${outdir}/viewer-screens.html`, '<!doctype html><meta charset="utf-8"><div id="root"></div><script src="viewer-screens.js"></script>');
 
-for (const [file, style] of [
-  ["index", "host"], ["host-csp", "host"], ["pairing-grants", "host"], ["extended-display", "host"],
-  ["viewer-screens", "viewer"], ["extension-viewer", "viewer"], ["catalog", "viewer"], ["camera", "viewer"], ["host", "viewer"], ["hub-connect", "viewer"],
-]) {
+await writeFile(`${outdir}/design-system-viewer.html`, '<!doctype html><meta charset="utf-8"><div id="root"></div><script src="design-system.js"></script>');
+for (const file of ["design-system-viewer", "viewer-screens", "extension-viewer", "catalog", "camera", "host", "hub-connect"]) {
   const path = `${outdir}/${file}.html`;
   const html = await readFile(path, "utf8");
-  await writeFile(path, html.replace('<div id="root">', `<link rel="stylesheet" href="${style}.css"><div id="root">`));
+  await writeFile(path, html.replace('<div id="root">', `<link rel="stylesheet" href="viewer.css"><div id="root">`));
 }

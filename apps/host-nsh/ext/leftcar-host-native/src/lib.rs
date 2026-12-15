@@ -4,27 +4,37 @@
 //! loopback panel protocol and reuses `viewer-app-core` for the built-in
 //! desktop viewer.
 
+mod decoder;
+mod keys;
 mod panel;
+mod playback;
 mod qr;
 mod viewer;
 
 use nsh_core::prelude::*;
-use panel::{default_panel_files, discover_panel, start_hostd_sidecar, PanelPool};
-use qr::{encode_qr_matrix, QrMatrix};
+use panel::{PanelPool, default_panel_files, discover_panel, start_hostd_sidecar};
+use qr::{QrMatrix, encode_qr_matrix};
 use std::path::PathBuf;
 use viewer::{
-    fetch_remote_catalog, list_saved_computers, pair_remote_by_code, pair_remote_by_qr,
-    remove_computer_entry, save_computer_entry, HostEndpointView, PairingOutcome, QrPayloadView,
-    SavedComputer,
+    HostEndpointView, PairingOutcome, QrPayloadView, SavedComputer, fetch_remote_catalog,
+    list_saved_computers, pair_remote_by_code, pair_remote_by_qr, remove_computer_entry,
+    save_computer_entry,
 };
 use viewer_app_core::pairing;
 
 static PANEL_POOL: PanelPool = PanelPool::new();
 
+fn msg(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+
 /// What `leftcar-host-native` exports to TSX.
 #[native_module("leftcar-host-native")]
 fn native(registry: &mut Registry) {
-    registry.module::<HostBridge>().module::<ViewerBridge>();
+    registry
+        .module::<HostBridge>()
+        .module::<ViewerBridge>()
+        .register::<playback::RemotePicture>();
 }
 
 /// Discovered `leftcar-hostd` loopback panel endpoint.
@@ -127,8 +137,7 @@ impl HostBridge {
 }
 
 fn app_data_dir() -> PathBuf {
-    nsh_core::element::data_dir()
-        .unwrap_or_else(|| std::env::temp_dir().join("leftcar-host-nsh"))
+    nsh_core::element::data_dir().unwrap_or_else(|| std::env::temp_dir().join("leftcar-host-nsh"))
 }
 
 /// Bridge for the built-in desktop viewer powered by `viewer-app-core`.
@@ -137,6 +146,82 @@ pub struct ViewerBridge;
 
 #[module]
 impl ViewerBridge {
+    /// Opens a viewer session for a source in the host's granted catalog.
+    pub fn open_stream(
+        host: String,
+        port: u16,
+        source_id: Option<String>,
+        index: u32,
+    ) -> Result<u32, String> {
+        playback::open(app_data_dir(), host, port, source_id, index)
+    }
+
+    /// Returns playback dimensions, input permission and terminal errors.
+    pub fn stream_state(id: u32) -> Result<playback::StreamState, String> {
+        playback::state(id)
+    }
+
+    /// Requests host approval or releases remote control.
+    pub fn stream_control(id: u32, enable: bool) -> Result<(), String> {
+        playback::control(id, enable)
+    }
+
+    /// Forwards input only while host permission is active.
+    pub fn stream_input(id: u32, event: String) -> Result<(), String> {
+        playback::input(id, &event)
+    }
+
+    /// Ends this window's viewer session.
+    pub fn close_stream(id: u32) {
+        playback::close(id);
+    }
+
+    /// Looks for computers advertising Leftcar on the local network.
+    pub async fn nearby() -> Result<Vec<SavedComputer>, String> {
+        run_blocking(|| {
+            use mdns_sd::{ServiceDaemon, ServiceEvent};
+            use std::time::{Duration, Instant};
+            const SERVICE: &str = "_leftcar._tcp.local.";
+            let daemon = ServiceDaemon::new().map_err(msg)?;
+            let result = daemon.browse(SERVICE).map_err(msg).map(|rx| {
+                let mut found = std::collections::BTreeMap::new();
+                let end = Instant::now() + Duration::from_secs(2);
+                while Instant::now() < end {
+                    match rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
+                        Ok(ServiceEvent::ServiceResolved(service)) => {
+                            let Some(ip) = service
+                                .get_addresses()
+                                .iter()
+                                .filter(|ip| ip.is_ipv4())
+                                .min()
+                            else {
+                                continue;
+                            };
+                            let id = service.get_fullname();
+                            found.insert(
+                                id.to_owned(),
+                                SavedComputer {
+                                    name: id.trim_end_matches(SERVICE).trim_end_matches('.').into(),
+                                    host: ip.to_string(),
+                                    port: service.get_port(),
+                                },
+                            );
+                        }
+                        Ok(ServiceEvent::ServiceRemoved(_, id)) => {
+                            found.remove(&id);
+                        }
+                        Err(_) => break,
+                        _ => {}
+                    }
+                }
+                found.into_values().collect()
+            });
+            let _ = daemon.shutdown();
+            result
+        })
+        .await
+    }
+
     /// Parses a user-entered `host` or `host:port` endpoint string.
     pub fn parse_endpoint(input: String) -> Result<HostEndpointView, String> {
         let parsed = pairing::parse_host_endpoint(&input)

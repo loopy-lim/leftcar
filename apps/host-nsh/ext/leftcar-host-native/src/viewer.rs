@@ -81,17 +81,43 @@ impl FileCredentialStore {
     fn load(&self) -> Result<ViewerStoreFile, StoreError> {
         match fs::read_to_string(&self.path) {
             Ok(raw) => serde_json::from_str(&raw).map_err(|e| StoreError(e.to_string())),
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(ViewerStoreFile::default()),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                Ok(ViewerStoreFile::default())
+            }
             Err(err) => Err(StoreError(err.to_string())),
         }
     }
 
+    fn lock(&self) -> Result<fs::File, StoreError> {
+        let acquire = || -> std::io::Result<fs::File> {
+            fs::create_dir_all(self.path.parent().unwrap())?;
+            let lock = fs::File::options()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .open(self.path.with_extension("lock"))?;
+            lock.lock()?;
+            Ok(lock)
+        };
+        acquire().map_err(|e| StoreError(e.to_string()))
+    }
+
     fn save(&self, data: &ViewerStoreFile) -> Result<(), StoreError> {
-        if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent).map_err(|e| StoreError(e.to_string()))?;
-        }
-        let body = serde_json::to_string_pretty(data).map_err(|e| StoreError(e.to_string()))?;
-        fs::write(&self.path, body).map_err(|e| StoreError(e.to_string()))
+        let replace = || -> std::io::Result<()> {
+            let mut temp = tempfile::NamedTempFile::new_in(self.path.parent().unwrap())?;
+            serde_json::to_writer(&mut temp, data)?;
+            temp.as_file().sync_all()?;
+            temp.persist(&self.path)?;
+            Ok(())
+        };
+        replace().map_err(|e| StoreError(e.to_string()))
+    }
+
+    fn put(&self, key: &str, value: String) -> Result<(), StoreError> {
+        let mut file = self.load()?;
+        file.kv.insert(key.to_string(), value);
+        self.save(&file)
     }
 }
 
@@ -101,12 +127,12 @@ impl CredentialStore for FileCredentialStore {
     }
 
     fn set(&self, key: &str, value: String) -> Result<(), StoreError> {
-        let mut file = self.load()?;
-        file.kv.insert(key.to_string(), value);
-        self.save(&file)
+        let _lock = self.lock()?;
+        self.put(key, value)
     }
 
     fn delete(&self, key: &str) -> Result<(), StoreError> {
+        let _lock = self.lock()?;
         let mut file = self.load()?;
         file.kv.remove(key);
         self.save(&file)
@@ -120,8 +146,12 @@ impl RecentHostsPort for FileCredentialStore {
     }
 
     fn persist_host_key(&self, host: &str, port: u16, host_key: &str) -> Result<(), StoreError> {
-        let mut entries = self.entries().unwrap_or_default();
-        if let Some(item) = entries.iter_mut().find(|e| e.host == host && e.port == port) {
+        let _lock = self.lock()?;
+        let mut entries = self.entries()?;
+        if let Some(item) = entries
+            .iter_mut()
+            .find(|e| e.host == host && e.port == port)
+        {
             item.host_key = Some(host_key.to_string());
         } else {
             entries.push(RecentHostEntry {
@@ -149,15 +179,18 @@ impl RecentHostsPort for FileCredentialStore {
                 })
             })
             .collect();
-        self.set(
+        self.put(
             pairing::RECENT_HOSTS_KEY,
             serde_json::to_string(&json).map_err(|e| StoreError(e.to_string()))?,
         )
     }
 
     fn persist_alias(&self, host: &str, port: u16, alias: &str) -> Result<(), StoreError> {
-        let mut entries = self.entries().unwrap_or_default();
-        if let Some(item) = entries.iter_mut().find(|e| e.host == host && e.port == port)
+        let _lock = self.lock()?;
+        let mut entries = self.entries()?;
+        if let Some(item) = entries
+            .iter_mut()
+            .find(|e| e.host == host && e.port == port)
             && !item.aliases.iter().any(|a| a == alias)
         {
             item.aliases.push(alias.to_string());
@@ -179,14 +212,14 @@ impl RecentHostsPort for FileCredentialStore {
                 })
             })
             .collect();
-        self.set(
+        self.put(
             pairing::RECENT_HOSTS_KEY,
             serde_json::to_string(&json).map_err(|e| StoreError(e.to_string()))?,
         )
     }
 }
 
-fn build_core_ports(data_dir: &Path) -> CorePorts {
+pub(crate) fn build_core_ports(data_dir: &Path) -> CorePorts {
     let store = Arc::new(FileCredentialStore::new(data_dir));
     let mut ports = CorePorts::new(Arc::new(TcpTransport), store.clone());
     ports.recent = store;
@@ -196,10 +229,7 @@ fn build_core_ports(data_dir: &Path) -> CorePorts {
 
 pub fn list_saved_computers(data_dir: &Path) -> Result<Vec<SavedComputer>, String> {
     let store = FileCredentialStore::new(data_dir);
-    store
-        .load()
-        .map(|f| f.computers)
-        .map_err(|e| e.to_string())
+    store.load().map(|f| f.computers).map_err(|e| e.to_string())
 }
 
 pub fn save_computer_entry(
@@ -218,6 +248,7 @@ pub fn save_computer_entry(
         name.trim().to_string()
     };
     let store = FileCredentialStore::new(data_dir);
+    let _lock = store.lock().map_err(super::msg)?;
     let mut file = store.load().map_err(|e| e.to_string())?;
     file.computers
         .retain(|c| !(c.host == trimmed_host && c.port == port));
@@ -239,6 +270,7 @@ pub fn remove_computer_entry(
     port: u16,
 ) -> Result<Vec<SavedComputer>, String> {
     let store = FileCredentialStore::new(data_dir);
+    let _lock = store.lock().map_err(super::msg)?;
     let mut file = store.load().map_err(|e| e.to_string())?;
     file.computers
         .retain(|c| !(c.host == host && c.port == port));
@@ -246,11 +278,7 @@ pub fn remove_computer_entry(
     Ok(file.computers)
 }
 
-pub fn fetch_remote_catalog(
-    data_dir: &Path,
-    host: &str,
-    port: u16,
-) -> Result<String, String> {
+pub fn fetch_remote_catalog(data_dir: &Path, host: &str, port: u16) -> Result<String, String> {
     let ports = build_core_ports(data_dir);
     let session = ControlSession::new(ports);
     let selection = session.begin_host_selection();
@@ -305,15 +333,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn concurrent_windows_keep_credentials_and_computers() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        std::thread::scope(|scope| {
+            for port in 7777..7785 {
+                scope.spawn(move || {
+                    let store = FileCredentialStore::new(path);
+                    store.set(&port.to_string(), "session".into()).unwrap();
+                    save_computer_entry(path, "test".into(), "studio.local".into(), port).unwrap();
+                });
+            }
+        });
+        let file = FileCredentialStore::new(path).load().unwrap();
+        assert_eq!((file.kv.len(), file.computers.len()), (8, 8));
+    }
+
+    #[test]
     fn saves_lists_and_removes_computers() {
-        let dir = std::env::temp_dir().join(format!(
-            "leftcar-nsh-viewer-store-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("leftcar-nsh-viewer-store-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
 
-        let saved = save_computer_entry(&dir, "Studio Mac".into(), "192.168.1.25".into(), 7777)
-            .unwrap();
+        let saved =
+            save_computer_entry(&dir, "Studio Mac".into(), "192.168.1.25".into(), 7777).unwrap();
         assert_eq!(saved.len(), 1);
         assert_eq!(saved[0].name, "Studio Mac");
 

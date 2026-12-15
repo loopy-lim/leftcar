@@ -80,7 +80,7 @@ fn incomplete_metadata_fails_visibly() {
 #[test]
 fn real_workspace_and_standalone_host_pass() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    for manifest in ["Cargo.toml", "apps/host-desktop/src-tauri/Cargo.toml"] {
+    for manifest in ["Cargo.toml", "apps/host-desktop/core/Cargo.toml"] {
         let output = std::process::Command::new("cargo")
             .current_dir(&root)
             .args([

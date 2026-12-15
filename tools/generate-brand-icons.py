@@ -1,6 +1,5 @@
 from argparse import ArgumentParser
 from pathlib import Path
-from shutil import copyfile
 from subprocess import run
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
@@ -10,7 +9,6 @@ WEB = ROOT / 'site/public'
 VIEWER = ROOT / 'apps/viewer-expo'
 BRAND = VIEWER / 'assets/branding'
 RES = VIEWER / 'android/app/src/main/res'
-HOST = ROOT / 'apps/host-desktop/src-tauri/icons'
 SVG = WEB / 'favicon.svg'
 ET.register_namespace('', 'http://www.w3.org/2000/svg')
 
@@ -62,15 +60,8 @@ with TemporaryDirectory() as directory:
     if not android_only:
         variant(mark, clear=True)
         render(SVG, 1024, source)
-        render(mark, 32, tmp / 'panes.png')
-        mask(tmp / 'panes.png', HOST / 'tray-template.png')
         render(SVG, 180, WEB / 'apple-touch-icon.png')
-        run([ROOT / 'node_modules/.bin/tauri', 'icon', source, '-o', tmp / 'tauri', '--ios-color', '#09090b'], check=True)
-        for generated in (tmp / 'tauri').rglob('*'):
-            destination = HOST / generated.relative_to(tmp / 'tauri')
-            if generated.is_file() and destination.is_file():
-                copyfile(generated, destination)
-        copyfile(HOST / 'icon.ico', WEB / 'favicon.ico')
+        run(['magick', source, '-define', 'icon:auto-resize=256,128,64,48,32,16', WEB / 'favicon.ico'], check=True)
     for density, launcher, layer, splash in [
         ('mdpi', 48, 108, 288), ('hdpi', 72, 162, 432), ('xhdpi', 96, 216, 576),
         ('xxhdpi', 144, 324, 864), ('xxxhdpi', 192, 432, 1152),

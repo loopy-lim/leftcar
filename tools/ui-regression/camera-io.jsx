@@ -57,7 +57,7 @@ export function ScrollView({ children, contentContainerClassName, contentContain
 }
 const content = component => typeof component === 'function' ? React.createElement(component) : component;
 export function FlatList({ data, renderItem, keyExtractor, ListHeaderComponent, ListFooterComponent, ListEmptyComponent, refreshControl, ...props }) {
-  return <ScrollView {...props}>{content(ListHeaderComponent)}{data?.length ? data.map((item, index) => <React.Fragment key={keyExtractor?.(item, index) ?? index}>{renderItem({ item, index })}</React.Fragment>) : content(ListEmptyComponent)}{content(ListFooterComponent)}</ScrollView>;
+  return <ScrollView {...props}>{content(ListHeaderComponent)}{data?.length ? data.map((item, index) => <React.Fragment key={keyExtractor?.(item, index) ?? item.key ?? item.id ?? JSON.stringify(item)}>{renderItem({ item, index })}</React.Fragment>) : content(ListEmptyComponent)}{content(ListFooterComponent)}</ScrollView>;
 }
 export function Modal({ visible, children }) { return visible ? <div role="dialog" data-rn-view style={{ position: 'fixed', inset: 0, zIndex: 10 }}>{children}</div> : null; }
 export const RefreshControl = () => null;

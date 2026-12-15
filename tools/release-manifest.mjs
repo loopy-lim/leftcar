@@ -22,11 +22,8 @@ export const sourceExclusions = [
   /(^|\/)(README[^/]*|AGENTS\.md)$/,
   /(^|\/)node_modules\//,
   /^target\//,
-  /^apps\/host-desktop\/(?:dist|src-tauri\/target)\//,
-  // tauri regenerates gen/schemas (acl/capability/platform schemas) on every
-  // platform build; the macOS schema is rewritten by `tauri build --config
-  // tauri.macos.conf.json`, so it is a derived output, not a build input.
-  /^apps\/host-desktop\/src-tauri\/gen\//,
+  /^apps\/host-desktop\/core\/target\//,
+  /^apps\/host-nsh\/\.nsh\//,
   /^apps\/viewer-expo\/(?:dist|\.expo|android\/(?:build|\.gradle|app\/build))\//,
   /^apps\/viewer-expo\/android\/app\/libs\//,
   /^native\/macos-capture-shim\/libleftcar_capture\.dylib$/,
@@ -74,7 +71,7 @@ export function debInstalledFile(deb, path) {
   return tarEntry(data.bytes, tarFlags(data.name), path);
 }
 export function debMainBinary(deb, binaryName) {
-  return debInstalledFile(deb, `usr/bin/${binaryName}`);
+  return debInstalledFile(deb, `usr/lib/leftcar/${binaryName}`);
 }
 export function debControl(deb) {
   const control = debMember(deb, /^control\.tar(?:\.(?:gz|zst|xz|bz2))?$/);

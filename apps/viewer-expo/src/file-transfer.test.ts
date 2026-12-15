@@ -13,7 +13,7 @@ import {
 } from "./file-transfer";
 
 /**
- * 호스트(src-tauri/file_transfer.rs)의 제약을 흉내 내는 스크립트 클라이언트.
+ * 호스트(core/src/file_transfer.rs)의 제약을 흉내 내는 스크립트 클라이언트.
  * 실제 와이어 없이 명령 순서·오프셋 강제·게이트 오류를 검증한다.
  */
 

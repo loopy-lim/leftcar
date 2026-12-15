@@ -5,7 +5,7 @@
  * file-io 브리지(`file-io.ts` / `file-io.native.ts`)와 UI 컴포넌트가 담당하고,
  * 이 모듈은 명령 클라이언트(`FileTransferClient`)만 안다.
  *
- * 와이어 규약(호스트 src-tauri/file_transfer.rs와 대응):
+ * 와이어 규약(호스트 core/src/file_transfer.rs와 대응):
  * - 업로드: sendFileBegin{name,size} → sendFileChunk{fileToken,dataBase64,offset}
  *   (오프셋은 순차 강제) → sendFileEnd{fileToken} → {path}
  * - 다운로드: listShareQueue → fetchFileBegin{queueId} → fetchFileChunk

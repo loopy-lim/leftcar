@@ -30,16 +30,15 @@ export function verify(scope='all', { platform = process.platform, diagnose: doc
   }
   if(scope!=='js') {
     run('cargo',['fmt','--all','--','--check']);
-    run('cargo',['fmt','--manifest-path','apps/host-desktop/src-tauri/Cargo.toml','--','--check']);
+    run('cargo',['fmt','--manifest-path','apps/host-desktop/core/Cargo.toml','--','--check']);
     run('cargo',['run','-p','architecture-check','--locked']);
     run('cargo',['test','--workspace','--locked']);
     if (platform === 'darwin') {
-      // Tauri validates the configured bundle resource even for cargo test.
       run('zsh',['tools/build-macos-capture-shim.zsh','library',join(root,'native/macos-capture-shim/libleftcar_capture.dylib')]);
     }
-    run('cargo',['test','--manifest-path','apps/host-desktop/src-tauri/Cargo.toml','--locked']);
+    run('cargo',['test','--manifest-path','apps/host-desktop/core/Cargo.toml','--locked']);
     run('cargo',['clippy','--workspace','--all-targets','--locked','--','-D','warnings']);
-    run('cargo',['clippy','--manifest-path','apps/host-desktop/src-tauri/Cargo.toml','--all-targets','--locked','--','-D','warnings']);
+    run('cargo',['clippy','--manifest-path','apps/host-desktop/core/Cargo.toml','--all-targets','--locked','--','-D','warnings']);
     if(platform==='darwin') {
       const dir=mkdtempSync(join(tmpdir(),'leftcar-verify-'));
       for(const mode of ['policy-test','retransmit-ring-test','split-test'])run('zsh',['tools/build-macos-capture-shim.zsh',mode,join(dir,mode)]);

@@ -207,7 +207,7 @@ fn add_numbers(input: AddNumbersInput) -> unikit_bridge::Result<AddNumbersOutput
 }
 
 // -- v1 stream control (docs/plans/2026-08-18-rn-tauri-rebuild-design.md) -----
-// Stateful commands dispatched by the Tauri control server (not the pure
+// Stateful commands dispatched by the host control server (not the pure
 // rustra Package) — types live here so the contract stays in one place.
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

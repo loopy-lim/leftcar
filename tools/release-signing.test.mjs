@@ -2,7 +2,7 @@ import { test, expect } from 'vitest';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ciSigningMode, hostSigningConfig, machOFiles, parseCodesignVerbose, resolveSigningIdentity, signShim, verifyBundleSignatures } from './release-signing.mjs';
+import { ciSigningMode, machOFiles, parseCodesignVerbose, resolveSigningIdentity, signShim, verifyBundleSignatures } from './release-signing.mjs';
 
 const TEAM = '2N2W3H99B2';
 const IDENTITY = `Developer ID Application: Fixture (${TEAM})`;
@@ -125,10 +125,4 @@ test('ciSigningMode accepts the owner keychain, or the certificate plus one nota
   expect(ciSigningMode({ APPLE_CERTIFICATE_BASE64: 'x' })).toEqual({ mode: 'invalid', source: 'incomplete', missing: ['APPLE_SIGNING_IDENTITY (keychain path)', 'APPLE_KEYCHAIN_PROFILE (keychain path)'] });
   // A profile without an identity is one step from the keychain path, not four from the secrets path.
   expect(ciSigningMode({ APPLE_KEYCHAIN_PROFILE: 'll3-notary' })).toEqual({ mode: 'invalid', source: 'incomplete', missing: ['APPLE_SIGNING_IDENTITY (keychain path)'] });
-});
-
-test('hostSigningConfig overrides only the Tauri signing identity', () => {
-  expect(hostSigningConfig('-')).toEqual({ bundle: { macOS: { signingIdentity: '-' } } });
-  expect(hostSigningConfig('')).toEqual({ bundle: { macOS: { signingIdentity: '-' } } });
-  expect(hostSigningConfig(IDENTITY)).toEqual({ bundle: { macOS: { signingIdentity: IDENTITY } } });
 });

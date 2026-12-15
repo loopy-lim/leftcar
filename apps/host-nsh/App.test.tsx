@@ -166,6 +166,46 @@ test("active stream shows live metrics and stops on confirmation", async () => {
   await app.waitFor("id:idle-panel");
 });
 
+test("nearby computer offers pairing without entering an address", async () => {
+  const mocks = createMockHostModules();
+  const app = await open("./App.tsx", {
+    platform: "linux",
+    modules: { "leftcar-host-native": {
+      ...mocks["leftcar-host-native"],
+      "ViewerBridge.nearby": async () => [{ name: "Studio", host: "192.168.1.9", port: 7777 }],
+      "ViewerBridge.fetchCatalog": async () => { throw new Error("pairing required"); },
+    } },
+  });
+  await app.press("id:mode-viewer");
+  await app.press("id:viewer-search");
+  await app.press("Studio · 192.168.1.9");
+  await app.press("id:viewer-open-pair");
+  await app.waitFor("id:viewer-otp-input");
+});
+
+test("opens the selected display in a separate viewer and closes it", async () => {
+  const mocks = createMockHostModules({ computers: [{ name: "Studio", host: "studio.local", port: 7777 }] });
+  const closed: number[] = [];
+  const app = await open("./App.tsx", {
+    platform: "linux",
+    modules: { "leftcar-host-native": {
+      ...mocks["leftcar-host-native"],
+      "ViewerBridge.openStream": 12,
+      "ViewerBridge.streamState": { width: 1280, height: 720, enabled: false, pending: false, decoder: "OpenH264" },
+      "ViewerBridge.closeStream": (id: number) => { closed.push(id); },
+    } },
+  });
+  await app.press("id:mode-viewer");
+  await app.press("id:connect-studio.local");
+  await app.waitFor("Studio Display");
+  await app.press("id:viewer-open-0");
+  const viewer = app.windowIds().find((id) => id.startsWith("viewer-"));
+  if (!viewer) throw new Error("No viewer window");
+  await app.window(viewer).pressClose();
+  if (closed.join() !== "12") throw new Error(`Unexpected closed sessions: ${closed}`);
+  await app.waitFor("Studio Display");
+});
+
 test("settings dialog toggles clipboard sharing and built-in viewer adds computer", async () => {
   const app = await open("./App.tsx", {
     modules: createMockHostModules(),

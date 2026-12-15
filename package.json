@@ -6,13 +6,14 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "apps/*/modules/*"
+    "apps/*/modules/*",
+    "tools/ui-regression"
   ],
   "scripts": {
     "dev:host:macos": "zsh tools/dev-host-macos.zsh",
     "check:react-runtime": "bun tools/check-react-runtime-versions.mjs",
     "check:ui-theme": "bun tools/generate-ui-theme.ts --check",
-    "typecheck": "bun run check:ui-theme && bun run check:react-runtime && tsc -b && bun run --cwd apps/viewer-expo typecheck && bun run --cwd apps/host-desktop typecheck && bun run --cwd apps/relay-cloudflare typecheck",
+    "typecheck": "bun run check:ui-theme && bun run check:react-runtime && tsc -b && bun run --cwd apps/viewer-expo typecheck && bun run --cwd apps/relay-cloudflare typecheck",
     "test": "vitest run",
     "test:contract": "vitest run -c vitest.contract.config.mts",
     "test:architecture": "bun tools/architecture-check/ts.ts",
@@ -29,7 +30,8 @@
     "release:preflight": "bun tools/release-preflight.mjs",
     "test:gradle-policy": "bun tools/build.gradle-policy.mjs",
     "nsh:host:check": "sh -c 'cd apps/host-nsh && nsh check'",
-    "nsh:host:build": "sh -c 'cd apps/host-nsh && nsh build'",
+    "nsh:host:core": "cargo build --manifest-path apps/host-desktop/core/Cargo.toml --locked --bin leftcar-hostd --bin leftcar-cli",
+    "nsh:host:build": "bun run nsh:host:core && sh -c 'cd apps/host-nsh && nsh build'",
     "nsh:host:test": "sh -c 'cd apps/host-nsh && nsh test'",
     "nsh:viewer:check": "sh -c 'cd apps/viewer-nsh && nsh check'",
     "nsh:viewer:build": "sh -c 'cd apps/viewer-nsh && nsh build'",

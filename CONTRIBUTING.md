@@ -10,7 +10,7 @@
 | JDK | 17 | `JAVA_HOME` |
 | Android SDK | NDK 27.1.12297006 | `ANDROID_HOME` 또는 `ANDROID_SDK_ROOT` |
 | cargo-ndk | 4.1.2 | Rust 대상 aarch64-linux-android·x86_64-linux-android. 앱 APK의 기본 ABI는 arm64다 |
-| macOS | Xcode 명령줄 도구 | Swift와 저장소에 선언된 Tauri CLI |
+| macOS | Xcode 명령줄 도구 | Swift와 NSH CLI 0.9.0 |
 
 ## 로컬 셋업
 
@@ -32,15 +32,16 @@ bun run verify rust             # Rust 포맷·구조·테스트·clippy와 플�
 전체 검증은 설치·기기 실행·화면 전송을 하지 않는다. 개별 검사는 아래와 같다.
 
 ```bash
-bun run typecheck                            # 루트 tsc -b와 viewer-expo·host-desktop·relay typecheck
+bun run typecheck                            # 루트 tsc -b와 viewer-expo·relay typecheck
+bun run nsh:host:check && bun run nsh:host:test # 데스크톱 UI와 네이티브 확장
 bun run test                                  # Vitest
 bun run test:contract
 bun run test:architecture                     # TS·Kotlin 구조 규칙
 bun run test:ui                               # 브라우저 UI 회귀
 cargo test --workspace --locked
-cargo test --manifest-path apps/host-desktop/src-tauri/Cargo.toml --locked   # Host crate(루트 워크스페이스 밖)
+cargo test --manifest-path apps/host-desktop/core/Cargo.toml --locked   # Host crate(루트 워크스페이스 밖)
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo clippy --manifest-path apps/host-desktop/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+cargo clippy --manifest-path apps/host-desktop/core/Cargo.toml --all-targets --locked -- -D warnings
 ```
 
 React·React Native·JSX·TSX·스타일·컴포넌트 동작을 고치면 루트에서 `npx -y react-doctor@latest . --verbose`를 돌려 **100 / 100**을 받는다. 그 다음 타입 검사와 관련 테스트를 다시 돌린다. ignore 규칙이나 점수 덮어쓰기로 결과를 숨기지 않는다. 도구가 돌아가지 않으면 통과했다고 쓰지 않고 미검증 항목으로 남긴다.
@@ -58,7 +59,7 @@ React·React Native·JSX·TSX·스타일·컴포넌트 동작을 고치면 루�
 | macOS Host | macos | 캡처 shim 빌드, Swift와 Rust 미디어 암호 상호 운용, Host crate 테스트·clippy, Swift 정책 테스트 |
 | Android native | ubuntu | NDK와 cargo-ndk 설치, 디버그 키 생성, Gradle APK 링크와 JVM 단위 테스트 |
 | Windows Host | windows | Host 테스트와 clippy |
-| Linux Host | ubuntu | Tauri Linux 라이브러리 설치, 런처 검사(`desktop-file-validate`), Host 테스트와 clippy |
+| Linux Host | ubuntu | GTK 4와 NSH CLI 설치, NSH 빌드·테스트, 런처 검사(`desktop-file-validate`), Host 테스트와 clippy |
 
 CI의 증거 수준 요약은 E1·E2·E3까지만 주장한다. 기기 설치와 실제 화면 전송(E5~E7)은 별도 게이트다.
 
@@ -86,7 +87,7 @@ LEFTCAR_HOST_SIGNING_IDENTITY="$APPLE_SIGNING_IDENTITY" bun run build host-macos
 zsh tools/release-macos-notarize.zsh "$SIGNED_APP" "$OUTPUT_ZIP"
 ```
 
-`LEFTCAR_HOST_SIGNING_IDENTITY`를 주면 빌드가 캡처 shim을 번들링 전에 서명한다. 실행 파일과 번들은 Tauri가 같은 인증서로 서명한다. 빌드는 번들 안 모든 Mach-O의 팀·보안 타임스탬프·hardened runtime까지 검증한다. 공증·스테이플·Gatekeeper 평가는 `release-macos-notarize.zsh`가 따로 하고 CI와 로컬이 같은 경로를 쓴다. 스테이플은 번들 바이트를 바꾸므로 manifest의 `host-bundle` 해시는 스테이플 전 기준이다.
+`LEFTCAR_HOST_SIGNING_IDENTITY`를 주면 빌드가 캡처 shim을 번들링 전에 서명한다. `tools/build.host-nsh.mjs`가 도우미 실행 파일과 앱 번들을 같은 인증서로 서명한다. 빌드는 번들 안 모든 Mach-O의 팀·보안 타임스탬프·hardened runtime까지 검증한다. 공증·스테이플·Gatekeeper 평가는 `release-macos-notarize.zsh`가 따로 하고 CI와 로컬이 같은 경로를 쓴다. 스테이플은 번들 바이트를 바꾸므로 manifest의 `host-bundle` 해시는 스테이플 전 기준이다.
 
 로컬 인증서와 `notarytool store-credentials` 프로필은 Mac에만 둔다. 공개 저장소에 개인 Mac 러너를 등록하지 않는다.
 
@@ -106,7 +107,7 @@ zsh tools/release-apple-secrets.zsh --repo <owner/name> --identity "Developer ID
 
 ## 실제 Host와 모델 테스트의 범위
 
-실제 세션 승인·취소·정리 정책은 `apps/host-desktop/src-tauri`의 ControlServer·PairingServer와 네이티브 캡처 경로에 연결돼 있다. `crates/host-core`의 FakeCapture·FakeEncoder 경로는 모델 테스트용이다. 이 crate의 테스트 결과를 실제 ScreenCaptureKit·Windows 캡처·기기 전송의 증거로 취급하지 않는다.
+실제 세션 승인·취소·정리 정책은 `apps/host-desktop/core`의 ControlServer·PairingServer와 네이티브 캡처 경로에 연결돼 있다. `crates/host-core`의 FakeCapture·FakeEncoder 경로는 모델 테스트용이다. 이 crate의 테스트 결과를 실제 ScreenCaptureKit·Windows 캡처·기기 전송의 증거로 취급하지 않는다.
 
 Linux Host의 NVENC·NVDEC 테스트는 드라이버 런타임이 있으면 실제 하드웨어를 쓰고 없으면 건너뛴다. GPU가 있는 머신에서는 테스트를 한 번에 하나씩 돌리고 Docker나 cargo 빌드가 도는 중에는 시작하지 않는다.
 

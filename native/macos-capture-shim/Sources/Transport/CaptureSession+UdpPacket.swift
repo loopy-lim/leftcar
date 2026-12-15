@@ -1,8 +1,7 @@
 import Foundation
 
 extension CaptureSession {
-    // Keep the macOS shim self-contained: its C ABI dylib is loaded by the
-    // Tauri host independently from the Rust host crate. This is the same
+    // The standalone capture dylib uses the same
     // GF(256) RS(8,10) layout used by fec-core for Windows and Android.
      static let fecMultiplyTable: [UInt8] = {
         var table = [UInt8](repeating: 0, count: 256 * 256)

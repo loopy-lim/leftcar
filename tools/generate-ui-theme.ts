@@ -6,7 +6,6 @@ import { renderThemeCss } from "../packages/ui-tokens/src/theme-css";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 for (const [path, expected] of [
-  ["apps/host-desktop/src/theme.css", renderThemeCss("host")],
   ["apps/viewer-expo/theme.css", renderThemeCss("viewer")],
   ["apps/viewer-expo/android/app/src/main/java/dev/leftcar/viewer/stream/StreamUiTokens.kt", renderStreamUiTokens()],
 ] as const) {

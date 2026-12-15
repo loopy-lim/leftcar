@@ -4,7 +4,7 @@ import {sha256,isSha256,validateSourceSnapshot} from './release-source.mjs';
 import {collectDependencyInventory,lockfiles} from './release-dependencies.mjs';
 export const releaseScopes=['android-debug','android-internal','android-release','host-macos-internal','host-linux-internal'];
 export const gradleDistribution={version:'9.3.1',sha256:'b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06',provenance:'https://services.gradle.org/distributions/gradle-9.3.1-bin.zip.sha256'};
-const configPaths=['package.json','apps/viewer-expo/package.json','apps/viewer-expo/app.config.ts','apps/host-desktop/src-tauri/Cargo.toml','apps/host-desktop/src-tauri/tauri.conf.json','apps/host-desktop/src-tauri/src/ffi.rs','apps/viewer-expo/android/app/build.gradle','apps/viewer-expo/android/gradle.properties','apps/viewer-expo/android/gradle/wrapper/gradle-wrapper.properties','.cargo/config.toml'];
+const configPaths=['package.json','apps/viewer-expo/package.json','apps/viewer-expo/app.config.ts','apps/host-desktop/core/Cargo.toml','apps/host-nsh/nsh.json','apps/host-nsh/nsh.lock','apps/host-desktop/core/src/ffi.rs','apps/viewer-expo/android/app/build.gradle','apps/viewer-expo/android/gradle.properties','apps/viewer-expo/android/gradle/wrapper/gradle-wrapper.properties','.cargo/config.toml'];
 const requireValue=(value,message)=>{if(!value)throw new Error(message);return value;};
 const match=(text,regex,label)=>requireValue(text.match(regex)?.[1],`Missing or invalid ${label}`);
 const validVersion=value=>typeof value==='string'&&/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(value);
@@ -46,14 +46,14 @@ export async function collectReleaseInputs(root,scope,options={}) {
  const swiftPaths=(await readdir(join(root,'native/macos-capture-shim/Sources'),{recursive:true})).filter(x=>x.endsWith('.swift')).sort().map(x=>'native/macos-capture-shim/Sources/'+x);
  for(const path of swiftPaths)files[path]=await readFile(join(root,path),'utf8');
  const gradle=files['apps/viewer-expo/android/app/build.gradle'],properties=files['apps/viewer-expo/android/gradle.properties'],wrapper=files['apps/viewer-expo/android/gradle/wrapper/gradle-wrapper.properties'];
- const pkg=JSON.parse(files['package.json']),expoPackage=JSON.parse(files['apps/viewer-expo/package.json']),tauri=JSON.parse(files['apps/host-desktop/src-tauri/tauri.conf.json']);
+ const pkg=JSON.parse(files['package.json']),expoPackage=JSON.parse(files['apps/viewer-expo/package.json']),nsh=JSON.parse(files['apps/host-nsh/nsh.json']);
  const rustCommand=match(gradle,/commandLine "cargo", "build", ([^\n]+)/,'Gradle Cargo command');
  const components={
   root:{name:pkg.name,version:pkg.version??null,versionRole:pkg.version?'workspace-package':'unversioned-private-workspace'},
   expo:{version:match(files['apps/viewer-expo/app.config.ts'],/\bversion:\s*"([^"]+)"/,'Expo config version'),packageVersion:expoPackage.version},
   viewerAndroid:{applicationId:match(gradle,/\bapplicationId '([^']+)'/,'Android package'),versionCode:Number(match(gradle,/\bversionCode (\d+)/,'Android versionCode')),versionName:match(gradle,/\bversionName "([^"]+)"/,'Android versionName'),abi:match(properties,/^reactNativeArchitectures=(.+)$/m,'Android ABI'),rustTarget:match(rustCommand,/"--target", "([^"]+)"/,'Android Rust target'),cargoTargetConfigured:/^\[target\.aarch64-linux-android\]$/m.test(files['.cargo/config.toml'])},
-  host:{cargoVersion:match(files['apps/host-desktop/src-tauri/Cargo.toml'],/^version\s*=\s*"([^"]+)"/m,'Host Cargo version'),tauriVersion:tauri.version,identifier:tauri.identifier},
-  shim:parseShimRequirements(files['apps/host-desktop/src-tauri/src/ffi.rs'],swiftPaths.map(p=>files[p]).join('\n')),
+  host:{cargoVersion:match(files['apps/host-desktop/core/Cargo.toml'],/^version\s*=\s*"([^"]+)"/m,'Host Cargo version'),nshVersion:nsh.version,identifier:scope==='host-macos-internal'?'leftcar.ll3.kr':nsh.id},
+  shim:parseShimRequirements(files['apps/host-desktop/core/src/ffi.rs'],swiftPaths.map(p=>files[p]).join('\n')),
  };
  const gradleWrapper={version:match(wrapper,/gradle-([\d.]+)-bin.zip/,'Gradle version'),distributionSha256:match(wrapper,/^distributionSha256Sum=([a-f0-9]{64})$/m,'Gradle distribution checksum'),distributionUrl:match(wrapper,/^distributionUrl=(.+)$/m,'Gradle distribution URL').replaceAll('\\:',':'),validateDistributionUrl:/^validateDistributionUrl=true$/m.test(wrapper)};
  const inventory=await collectDependencyInventory(root,scope,options);
@@ -67,7 +67,7 @@ export function validateReleaseInputs(inputs,source) {
  requireValue(inputs.sourceCommit===source.commit&&inputs.sourceSha256===source.sha256,'Release inputs source binding mismatch');
  const c=inputs.components;
  requireValue(typeof c?.root?.name==='string'&&(c.root.version===null||validVersion(c.root.version))&&validVersion(c.expo?.version)&&validVersion(c.expo.packageVersion),'Missing component version records');
- requireValue(validVersion(c.host?.cargoVersion)&&c.host.cargoVersion===c.host.tauriVersion&&typeof c.host.identifier==='string'&&c.host.identifier.length>0,'Host component version mismatch');
+ requireValue(validVersion(c.host?.cargoVersion)&&c.host.cargoVersion===c.host.nshVersion&&typeof c.host.identifier==='string'&&/^[a-zA-Z][a-zA-Z0-9.-]+$/.test(c.host.identifier),'Host component version mismatch');
  const a=c.viewerAndroid;requireValue(typeof a?.applicationId==='string'&&/^[a-z][a-z0-9_.]+$/.test(a.applicationId)&&validVersion(a.versionName)&&Number.isSafeInteger(a.versionCode)&&a.versionCode>0,'Missing Android component identity');
  requireValue(a.abi==='arm64-v8a'&&a.rustTarget==='aarch64-linux-android'&&a.cargoTargetConfigured===true,'Android ABI/target mismatch');
  const s=c.shim;requireValue(Number.isSafeInteger(s?.requiredStartAbi)&&s.requiredStartAbi>0&&Array.isArray(s.requiredSymbols)&&s.requiredSymbols.length>1&&Array.isArray(s.exportedSymbols),'Missing shim ABI requirements');
@@ -79,7 +79,7 @@ export function validateReleaseInputs(inputs,source) {
  requireValue(swiftSourcePaths.length>0&&swiftSourcePaths.every(path=>inputs.configurationInputs.some(x=>x.path===path)),'Missing shim source records');
  requireValue(new Set(inputs.configurationInputs.map(x=>x.path)).size===inputs.configurationInputs.length,'Duplicate configuration source records');
  for(const input of inputs.configurationInputs)requireValue(isSha256(input.sha256)&&source.files.some(file=>file.path===input.path&&file.sha256===input.sha256),'Release configuration/source hash mismatch');
- requireValue(Array.isArray(inputs.dependencies)&&inputs.dependencies.length===4,'Missing dependency inventories');
+ requireValue(Array.isArray(inputs.dependencies)&&inputs.dependencies.length===lockfiles.length+1,'Missing dependency inventories');
  for(const path of lockfiles) {
   const entries=inputs.dependencies.filter(d=>d.lockfile===path);requireValue(entries.length===1,'Missing or duplicate lock inventory');
   const d=entries[0];requireValue(d.ecosystem===(path==='bun.lock'?'bun':'cargo')&&d.status==='locked'&&isSha256(d.lockSha256)&&source.files.some(f=>f.path===path&&f.sha256===d.lockSha256),'Dependency lock/source hash mismatch');
@@ -90,7 +90,7 @@ export function validateReleaseInputs(inputs,source) {
  const gradleInventory=inputs.dependencies.find(d=>d.ecosystem==='gradle');
  requireValue(gradleInventory.status==='observed-unlocked'?gradleInventory.records.length>0:gradleInventory.records.length===0,'Invalid Gradle inventory outcome');
  for(const r of gradleInventory.records)requireValue(r.name&&r.version&&r.scope==='releaseRuntimeClasspath'&&['declared','unknown'].includes(r.licenseStatus)&&(r.licenseStatus==='declared'?typeof r.license==='string'&&r.license.length>0:r.license===null),'Invalid Gradle license record');
- requireValue(Array.isArray(inputs.vulnerabilityChecks)&&inputs.vulnerabilityChecks.length===4,'Missing vulnerability checks');
+ requireValue(Array.isArray(inputs.vulnerabilityChecks)&&inputs.vulnerabilityChecks.length===lockfiles.length+1,'Missing vulnerability checks');
  for(const path of [...lockfiles,null]) {
   const checks=inputs.vulnerabilityChecks.filter(v=>v.input===path);requireValue(checks.length===1,'Missing or duplicate vulnerability check');const v=checks[0];
   requireValue(['pass','findings','unavailable','error'].includes(v.status)&&Array.isArray(v.findings)&&Array.isArray(v.warnings),'Invalid vulnerability outcome');

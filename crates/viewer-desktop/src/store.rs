@@ -68,13 +68,16 @@ impl EnginePorts {
         builder.recursive(true).create(dir)?;
         let store = Arc::new(JsonStore(dir.to_owned()));
         let mut core = CorePorts::new(Arc::new(TcpTransport), store.clone());
-        for entry in store.entries()? {
+        core.recent = store;
+        core.device_name = "Leftcar desktop".into();
+        Self::from_core(core)
+    }
+    pub fn from_core(core: CorePorts) -> Result<Self, EngineError> {
+        for entry in core.recent.entries()? {
             if let Some(key) = entry.host_key {
                 core.pins.register(&entry.host, entry.port, &key);
             }
         }
-        core.recent = store;
-        core.device_name = "Leftcar desktop".into();
         Ok(Self {
             core,
             udp_ports: ViewerUdpPorts::default(),

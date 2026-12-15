@@ -18,9 +18,7 @@ artifacts/
 build/apk/
 apps/host-mac/
 native/macos-capture-shim/libleftcar_capture.dylib
-apps/host-desktop/src-tauri/target/
-apps/host-desktop/dist/
-apps/host-desktop/node_modules/
+apps/host-desktop/core/target/
 *.keystore
 **/package-lock.json
 *.orig
@@ -44,9 +42,6 @@ apps/viewer-expo/modules/unikit-bridge/android/src/main/cpp/libs/
 
 # python bytecode 캐시 — 측정 스크립트 실행 부산물
 __pycache__/
-
-# staged sidecar copies for tauri externalBin (rebuilt by bun run build host-linux-internal)
-apps/host-desktop/src-tauri/bin/
 
 # docs/evidence 로그는 빌드 산출물이 아니라 검증 기록이다
 !docs/evidence/**/*.log
