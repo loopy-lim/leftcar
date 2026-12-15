@@ -1,8 +1,12 @@
-.install-files { margin-top: var(--space-5); border-block: 1px solid var(--border); }
-.install-files summary { cursor: pointer; padding: var(--space-4) 0; font-weight: 600; }
-.install-files summary::marker { color: var(--accent); }
-.install-files dl { max-width: 37rem; }
-.install-files dl div { display: grid; grid-template-columns: 6rem 1fr; gap: var(--space-2); padding-block: var(--space-1); }
-.install-files dd { color: var(--text-dim); }
-.install-files a { display: inline-flex; align-items: center; min-height: 44px; margin: .25rem var(--space-4) .75rem 0; }
-.install-files p { max-width: 37rem; margin: 0 0 var(--space-3); }
+.install-files table { margin-block: 30px 20px; width: 100%; border-collapse: collapse; text-align: left; }
+.install-files tr { border-bottom: 1px solid var(--line); }
+.install-files th, .install-files td { padding: 14px 12px 14px 0; }
+.install-files th { font-weight: 600; }
+.install-files td { font-size: 15px; color: var(--copy); }
+.install-files thead, .install-files table + p { font-size: 14px; }
+@media (max-width: 820px) {
+  .install-files thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .install-files tr { display: grid; padding-bottom: 12px; }
+  .install-files td { display: grid; grid-template-columns: 7em 1fr; padding: 3px 0; font-size: 14px; }
+  .install-files td::before { content: attr(data-label); color: var(--ink); }
+}

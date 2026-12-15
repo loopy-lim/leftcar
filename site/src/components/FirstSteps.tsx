@@ -11,20 +11,16 @@ export function FirstSteps() {
       aria-labelledby="start-title"
       tabIndex={-1}
     >
-      <div className="section-heading">
-        <h2 id="start-title" className="section-title">
-          {steps.title}
-        </h2>
-        <p className="section-lead">{steps.lead}</p>
-      </div>
+      <h2 id="start-title">{steps.title}</h2>
+      <p>{steps.lead}</p>
 
       <ol className="steps-grid">
         {steps.items.map((step) => (
           <li key={step.number} className="step-item">
-            <span className="step-num tabular" aria-hidden="true">
+            <span className="step-num" aria-hidden="true">
               {step.number}
             </span>
-            <div className="step-body">
+            <div>
               <h3>{step.title}</h3>
               <p>{step.description}</p>
             </div>

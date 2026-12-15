@@ -1,201 +1,78 @@
 import { useState } from 'react';
-import { SITE_CONTENT, type DemoMonitor } from '../content/site';
 import './LivePreview.css';
 
-function MonitorMiniature() {
-  return (
-    <svg className="monitor-mini" viewBox="0 0 20 14" aria-hidden="true">
-      <rect x="1" y="1" width="18" height="10" rx="1.5" />
-      <path d="M7 13h6" />
-    </svg>
-  );
-}
+const monitors = ['발표 자료', '발표 메모'];
 
-function EditorScreen() {
+function Presentation() {
   return (
-    <div className="pane-body pane-editor">
-      <div className="editor-tabs" aria-hidden="true">
-        <span className="editor-tab-active">media_sender.rs</span>
-        <span>control.rs</span>
-      </div>
-      <div className="editor-code" aria-hidden="true">
-        <p><span className="ln">14</span><span className="kw">pub fn</span> <span className="fn">send_frame</span>(frame: &amp;Frame) &#123;</p>
-        <p><span className="ln">15</span>  <span className="kw">let</span> nal = encoder.<span className="fn">encode_h264</span>(frame);</p>
-        <p><span className="ln">16</span>  <span className="kw">let</span> pkt = cipher.<span className="fn">seal_aead</span>(&amp;nal);</p>
-        <p><span className="ln">17</span>  socket.<span className="fn">send_to</span>(&amp;pkt, peer);</p>
-        <p><span className="ln">18</span>&#125;</p>
-      </div>
+    <div className="slide-page">
+      <small>FIELD NOTES &nbsp; / &nbsp; 01</small>
+      <strong>산의 기록</strong>
     </div>
   );
 }
 
-function LogsScreen() {
+function Notes() {
   return (
-    <div className="pane-body pane-logs" aria-hidden="true">
-      <div className="log-row"><span className="log-tag">HOST</span><span>LAN 192.168.0.14 · 암호화됨</span></div>
-      <div className="log-row"><span className="log-tag">ENC</span><span>H.264 60fps · 하드웨어 경로</span></div>
-      <div className="log-row"><span className="log-tag">NET</span><span>UDP 왕복 확인 · drop 0</span></div>
-      <div className="log-row log-dim"><span className="log-tag">WIN</span><span>독립 Activity 창 유지 중</span></div>
-    </div>
-  );
-}
-
-function NotesScreen() {
-  return (
-    <div className="pane-body pane-notes">
-      <strong>진행 순서</strong>
-      <ol>
-        <li>모니터마다 새 창 열기</li>
-        <li>원격 입력 허용 확인</li>
-        <li>Host에서 즉시 공유 중단</li>
-      </ol>
-    </div>
-  );
-}
-
-function MonitorPane({ monitor }: { monitor: DemoMonitor }) {
-  return (
-    <div className={`stream-window stream-window-${monitor.id}`}>
-      <div className="stream-titlebar">
-        <span className="stream-title">{monitor.windowTitle}</span>
-        <span className="stream-res tabular">{monitor.resolution}</span>
-      </div>
-      {monitor.id === 'editor' && <EditorScreen />}
-      {monitor.id === 'logs' && <LogsScreen />}
-      {monitor.id === 'notes' && <NotesScreen />}
+    <div className="notes-page">
+      <strong>발표 순서</strong>
+      <ul><li>촬영 장소 소개</li><li>시간대별 풍경</li><li>질문과 답변</li></ul>
     </div>
   );
 }
 
 export function LivePreview() {
-  const { demo } = SITE_CONTENT;
-  const [selectedIds, setSelectedIds] = useState<DemoMonitor['id'][]>(['editor', 'logs']);
-  const [sharing, setSharing] = useState(true);
-  const [inputAllowed, setInputAllowed] = useState(false);
+  const [selected, setSelected] = useState(monitors);
+  const [session, setSession] = useState<'view' | 'control' | 'stopped'>('view');
+  const stopped = session === 'stopped';
+  const controlling = session === 'control';
+  const empty = selected.length === 0;
 
-  const activeMonitors = demo.monitors.filter((monitor) => selectedIds.includes(monitor.id));
-  const totalMbps = activeMonitors.reduce((sum, monitor) => sum + monitor.mbps, 0);
-  const isStreaming = sharing && activeMonitors.length > 0;
-
-  function toggleMonitor(id: DemoMonitor['id']) {
-    setSharing(true);
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  }
-
-  function handleToggleSharing() {
-    if (sharing) {
-      setSharing(false);
-      return;
+  function toggleMonitor(name: string) {
+    if (selected.includes(name)) {
+      if (selected.length === 1) setSession('view');
+      setSelected(selected.filter(item => item !== name));
+    } else {
+      setSelected([...selected, name]);
     }
-    if (selectedIds.length === 0) {
-      setSelectedIds(['editor', 'logs']);
-    }
-    setSharing(true);
   }
 
   return (
-    <figure className="live-preview" aria-label={demo.caption}>
-      <figcaption className="preview-caption">
-        <span>태블릿 다중 창 미리보기</span>
-        <span className="preview-caption-hint">아래 Host 버튼으로 창을 켜고 꺼 보세요</span>
+    <figure className="live-preview" aria-label="화면 공유 미리보기">
+      <figcaption>
+        <span><img src="/favicon.svg" width="24" height="24" alt="" />Leftcar Host</span>
+        미리보기
       </figcaption>
-
-      <div className="tablet-shell" id="tablet-example">
-        <div
-          className={`tablet-viewport windows-${isStreaming ? activeMonitors.length : 0}`}
-        >
-          {!sharing ? (
-            <div className="stream-stopped">
-              <p className="stopped-title">Host에서 화면 공유를 중단했습니다</p>
-              <p className="stopped-desc">다시 보려면 컴퓨터(Host)에서 공유를 시작하세요.</p>
-              <button
-                type="button"
-                className="recovery-btn"
-                onClick={handleToggleSharing}
-              >
-                다시 공유 시작
-              </button>
-            </div>
-          ) : activeMonitors.length === 0 ? (
-            <div className="stream-stopped">
-              <p className="stopped-title">열린 모니터 창이 없습니다</p>
-              <p className="stopped-desc">아래에서 승인할 모니터를 고르면 독립 창으로 열립니다.</p>
-            </div>
-          ) : (
-            activeMonitors.map((monitor) => (
-              <MonitorPane key={monitor.id} monitor={monitor} />
-            ))
-          )}
-        </div>
+      <div className="session-info">
+        <strong>Galaxy Tab</strong>
+        <span role="status">{stopped ? '공유 중단됨' : empty ? '모니터 선택 대기' : `${selected.length}개 공유 중 · ${controlling ? '원격 입력 허용' : '보기 전용'}`}</span>
       </div>
-
-      <div className="host-dock" aria-label="Leftcar Host 제어">
-        <div className="host-dock-top">
-          <div className="host-identity">
-            <span className={`host-dot ${isStreaming ? 'is-live' : ''}`} aria-hidden="true" />
-            <span className="host-name">{demo.hostLabel}</span>
-            <span className="host-state">
-              {isStreaming ? '공유 중' : sharing ? '모니터 선택 대기' : '공유 중단됨'}
-            </span>
+      <div className="tablet-screen" id="screens">
+        {stopped || empty ? (
+          <p>{stopped ? '공유를 중단했습니다. 아래에서 다시 시작할 수 있어요.' : '아래에서 공유할 모니터를 선택하세요.'}</p>
+        ) : monitors.map((name, index) => selected.includes(name) && (
+          <div key={name} className="pane">
+            <div className="titlebar">모니터 {index + 1} · {name}</div>
+            {index === 0 ? <Presentation /> : <Notes />}
           </div>
-          <div className="host-metrics tabular">
-            {isStreaming ? (
-              <>
-                <span>60.0 FPS</span>
-                <span aria-hidden="true">·</span>
-                <span>{totalMbps.toFixed(1)} Mbps</span>
-                {inputAllowed && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="host-input-active">입력 허용</span>
-                  </>
-                )}
-              </>
-            ) : (
-              <span>{demo.deviceLabel}</span>
-            )}
-          </div>
+        ))}
+      </div>
+      <div className="dock">
+        <div role="group" aria-label="공유할 모니터 선택">
+          {monitors.map((name, index) => (
+            <button type="button" key={name} disabled={stopped} aria-pressed={selected.includes(name)} aria-controls="screens" onClick={() => toggleMonitor(name)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2" /><path d="M9 21h6" /></svg>
+              모니터 {index + 1}
+            </button>
+          ))}
         </div>
-
-        <div className="host-dock-controls">
-          <div className="monitor-toggles" role="group" aria-label="공유할 모니터 선택">
-            {demo.monitors.map((monitor) => {
-              const active = sharing && selectedIds.includes(monitor.id);
-              return (
-                <button
-                  key={monitor.id}
-                  type="button"
-                  className={`dock-btn ${active ? 'is-active' : ''}`}
-                  aria-pressed={active}
-                  aria-controls="tablet-example"
-                  onClick={() => toggleMonitor(monitor.id)}
-                >
-                  <MonitorMiniature />
-                  <span>{monitor.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="session-toggles">
-            <button
-              type="button"
-              className={`dock-btn ${inputAllowed ? 'is-active' : ''}`}
-              aria-pressed={inputAllowed}
-              onClick={() => setInputAllowed((prev) => !prev)}
-            >
-              {inputAllowed ? '원격 입력 허용' : '원격 입력 잠금'}
-            </button>
-            <button
-              type="button"
-              className={`dock-btn dock-btn-stop ${!sharing ? 'is-resume' : ''}`}
-              onClick={handleToggleSharing}
-            >
-              {sharing ? '공유 중단' : '다시 공유'}
-            </button>
-          </div>
+        <div>
+          <button type="button" disabled={empty || stopped} onClick={() => setSession(controlling ? 'view' : 'control')}>
+            {controlling ? '입력 차단' : '입력 허용'}
+          </button>
+          <button type="button" className="session-action" disabled={empty} onClick={() => setSession(stopped ? 'view' : 'stopped')}>
+            {stopped ? '다시 공유' : '공유 중단'}
+          </button>
         </div>
       </div>
     </figure>
