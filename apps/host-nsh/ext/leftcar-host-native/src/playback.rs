@@ -25,6 +25,10 @@ pub struct StreamState {
     pub pending: bool,
     pub error: Option<String>,
     pub decoder: String,
+    pub rtt_ms: Option<u32>,
+    pub decode_us: Option<u32>,
+    pub frame_gaps: u32,
+    pub input_drops: u32,
 }
 
 type SpareBuffer = Arc<Mutex<Option<Vec<u8>>>>;
@@ -261,6 +265,17 @@ fn run(
                 }
                 session.picture = Some(picture);
                 waiting = false;
+            }
+            Ok(ViewerEvent::Stats(stats)) => {
+                let mut session = stream.session.lock().unwrap();
+                let state = &mut session.state;
+                state.rtt_ms = stats.rtt_ms.and_then(|ms| u32::try_from(ms).ok());
+                state.frame_gaps = stats.frame_gaps;
+                state.input_drops = stats.reliable_input_drops;
+                if !waiting {
+                    state.decoder = metrics.name().into();
+                    state.decode_us = u32::try_from(metrics.micros.load(Ordering::Relaxed)).ok();
+                }
             }
             Ok(ViewerEvent::InputStatus { enabled }) => {
                 let mut session = stream.session.lock().unwrap();

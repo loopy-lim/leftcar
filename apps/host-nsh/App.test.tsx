@@ -206,6 +206,35 @@ test("opens the selected display in a separate viewer and closes it", async () =
   await app.waitFor("Studio Display");
 });
 
+test("remote diagnostics are opt-in and control waits for host permission", async () => {
+  const requests: boolean[] = [];
+  const app = await open("./tests/RemoteWindow.tsx", {
+    platform: "linux",
+    modules: { "leftcar-host-native": {
+      "ViewerBridge.openStream": 4,
+      "ViewerBridge.streamState": {
+        width: 1920, height: 1080, enabled: false, pending: false, decoder: "OpenH264",
+        rttMs: 13, decodeUs: 2500, frameGaps: 2, inputDrops: 0,
+      },
+      "ViewerBridge.streamControl": (_id: number, request: boolean) => { requests.push(request); },
+      "ViewerBridge.closeStream": () => {},
+    } },
+  });
+  await app.waitFor("id:remote-control");
+  const hasStats = () => app.texts().some(text => text.includes("RTT"));
+  if (hasStats()) throw new Error("Diagnostics open at rest");
+  await app.press("id:remote-details");
+  if (!app.texts().some(text => text.includes("RTT 13 ms") && text.includes("2.5 ms"))) {
+    throw new Error("Network and decode times must be separate");
+  }
+  await app.press("id:remote-details");
+  if (hasStats()) throw new Error("Diagnostics still visible");
+  await app.press("id:remote-control");
+  if (requests.join() !== "true" || app.texts().includes("제어 끄기")) {
+    throw new Error("A control request cannot grant permission");
+  }
+});
+
 test("settings dialog toggles clipboard sharing and built-in viewer adds computer", async () => {
   const app = await open("./App.tsx", {
     modules: createMockHostModules(),

@@ -15,12 +15,20 @@ export function openRemoteScreen(computer: DesktopComputer, display: RemoteDispl
   });
 }
 
-function RemoteScreen(props: { computer: DesktopComputer; display: RemoteDisplay }) {
+export function RemoteScreen(props: { computer: DesktopComputer; display: RemoteDisplay }) {
   const win = currentWindow();
   const id = signal(0);
   const state = signal<StreamState | null>(null);
   const failure = signal("");
   const captured = signal(false);
+  const details = signal(false);
+  const diagnostics = signal("");
+  function describe(s: StreamState) {
+    const decode = s.decodeUs == null ? "—" : `${(s.decodeUs / 1000).toFixed(1)} ms`;
+    const rtt = s.rttMs == null ? "—" : `${s.rttMs} ms`;
+    const labels = t().desktopViewer;
+    return `${s.width} × ${s.height} · ${s.decoder} · RTT ${rtt} · ${labels.decode} ${decode} · ${labels.gaps} ${s.frameGaps} · ${labels.drops} ${s.inputDrops}`;
+  }
   const enabled = () => state()?.enabled && !state()?.pending;
   let picture: ViewRef | undefined;
   let bounds = { width: 0, height: 0 };
@@ -53,7 +61,12 @@ function RemoteScreen(props: { computer: DesktopComputer; display: RemoteDisplay
       const next = ViewerBridge.streamState(id());
       if (next.error != null) throw new Error(next.error === "missing-openh264" ? t().desktopViewer.missingCodec : next.error);
       if (!next.enabled) release();
-      state.set(next);
+      if (details() && next.width) diagnostics.set(describe(next));
+      const last = state();
+      if (!last || last.width !== next.width || last.height !== next.height ||
+          last.enabled !== next.enabled || last.pending !== next.pending) {
+        state.set(next);
+      }
     } catch (error) {
       failure.set(String(error));
       stop();
@@ -132,9 +145,15 @@ function RemoteScreen(props: { computer: DesktopComputer; display: RemoteDisplay
           <If when={enabled()}>
             <Text class="text-xs text-muted-foreground">{captured() ? t().desktopViewer.release : t().desktopViewer.capture}</Text>
           </If>
+          <Button testID="remote-details" icon="activity" size="compact" variant="ghost"
+            label={details() ? t().desktopViewer.collapse : t().desktopViewer.details}
+            onPress={() => { details.set(!details()); refresh(); }} />
         </If>
         <Button testID="remote-close" icon="x" size="compact" label={t().common.disconnect} onPress={() => { stop(); win.close(); }} />
       </View>
+      <If when={details() && !!state()?.width}>
+        <Text testID="remote-metrics" class="px-3 pb-2 text-xs tabular-nums text-muted-foreground">{diagnostics()}</Text>
+      </If>
       <If when={!!state()?.width} else={
         <View class="flex-1 items-center justify-center gap-3 p-6">
           <Text class="text-lg font-semibold text-foreground">{failure() ? t().desktopViewer.failed : t().desktopViewer.waiting}</Text>
