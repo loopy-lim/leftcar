@@ -123,6 +123,16 @@ test("first-run home opens pairing screen and pairs with 6-digit code", async ()
   await app.waitFor("Built-in Retina");
 });
 
+test("nearby search opens the host picker on a wide first run", async () => {
+  const app = await open("./App.tsx", { modules: createMockViewerModules() });
+  await app.setViewport(900, 510);
+  await app.waitFor("id:home-first-run");
+  await app.press("id:home-find-host");
+  await app.waitFor("id:manual-host-input");
+  await app.press("id:host-back");
+  await app.waitFor("id:home-primary-add");
+});
+
 test("saved computer opens display catalog, launches stream, and adjusts settings", async () => {
   const sentTexts: string[] = [];
   const sentKeys: Array<{ code: number; meta: number; down: boolean }> = [];

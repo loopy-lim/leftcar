@@ -143,35 +143,42 @@ export function HomeScreen() {
             <If
               when={recentHosts().length > 0}
               else={
-                <Card testID="home-first-run" class="items-center gap-4 py-8">
-                  <View class="h-12 w-12 items-center justify-center rounded-full bg-subtle">
-                    <Icon name="monitor" size={24} />
+                <View
+                  testID="home-first-run"
+                  class={`gap-6 py-4 ${wide() ? "flex-row items-center" : ""}`}
+                >
+                  <View class={`flex-row items-center justify-center gap-4 rounded-(--radius) bg-subtle ${wide() ? "h-44 w-64" : "h-32"}`}>
+                    <Icon name="laptop" size={52} />
+                    <Icon name="arrow-right" size={22} tone="muted" />
+                    <Icon name="monitor" size={60} />
                   </View>
-                  <View class="items-center gap-1">
-                    <Text class="text-lg font-semibold text-foreground">
-                      {t().viewer.emptyComputersTitle}
-                    </Text>
-                    <Text class="text-center text-sm text-muted-foreground">
-                      {t().viewer.emptyHostsDesc}
-                    </Text>
+                  <View class={`gap-4 ${wide() ? "min-w-0 flex-1" : ""}`}>
+                    <View class="gap-1.5">
+                      <Text class="text-xl font-semibold text-foreground">
+                        {t().viewer.emptyComputersTitle}
+                      </Text>
+                      <Text class="text-sm text-muted-foreground">
+                        {t().viewer.qrScanIdleHint}
+                      </Text>
+                    </View>
+                    <View class={`gap-2 ${wide() ? "flex-row flex-wrap" : ""}`}>
+                      <Button
+                        testID="home-primary-add"
+                        variant={usbState().attached ? "secondary" : "primary"}
+                        icon="qr-code"
+                        label={t().viewer.addComputer}
+                        onPress={() => nav.push({ name: "pairing" })}
+                      />
+                      <Button
+                        testID="home-find-host"
+                        variant="secondary"
+                        icon="wifi"
+                        label={t().viewer.findComputers}
+                        onPress={() => nav.push({ name: "host" })}
+                      />
+                    </View>
                   </View>
-                  <View class="flex-row flex-wrap items-center justify-center gap-2">
-                    <Button
-                      testID="home-primary-add"
-                      variant="primary"
-                      icon="qr-code"
-                      label={t().viewer.addComputer}
-                      onPress={() => nav.push({ name: "pairing" })}
-                    />
-                    <Button
-                      testID="home-find-host"
-                      variant="secondary"
-                      icon="wifi"
-                      label={t().viewer.btnFindHost}
-                      onPress={() => nav.push({ name: "host" })}
-                    />
-                  </View>
-                </Card>
+                </View>
               }
             >
               <View class="gap-2.5">
