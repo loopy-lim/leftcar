@@ -62,6 +62,13 @@ pub struct QrPayloadView {
     pub ts: Option<String>,
 }
 
+#[derive(Debug, Clone, JsObject)]
+pub struct DiscoveredComputer {
+    pub name: String,
+    pub host: String,
+    pub port: u16,
+}
+
 /// A saved computer remembered by the viewer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsObject)]
 pub struct RecentHostView {
@@ -213,7 +220,7 @@ pub(crate) fn build_ports(dir: &Path) -> CorePorts {
     let store = Arc::new(FileStore::new(dir));
     let mut ports = CorePorts::new(Arc::new(TcpTransport), store.clone());
     ports.recent = store;
-    ports.device_name = "Leftcar Viewer NSH".to_string();
+    ports.device_name = "Leftcar Viewer".to_string();
     ports
 }
 
@@ -325,6 +332,21 @@ impl ViewerCore {
     /// Checks whether a 6-digit pairing code is ready to submit.
     pub fn can_submit_code(code: String, has_host: bool, busy: bool) -> bool {
         pairing::can_submit_pairing_code(&code, has_host, busy)
+    }
+
+    /// Returns one snapshot after a two-second local discovery window.
+    pub async fn nearby() -> Result<Vec<DiscoveredComputer>, String> {
+        run_blocking(|| {
+            Ok(viewer_discovery::nearby()?
+                .into_iter()
+                .map(|item| DiscoveredComputer {
+                    name: item.name,
+                    host: item.host,
+                    port: item.port,
+                })
+                .collect())
+        })
+        .await
     }
 
     /// Lists saved/recent computers.

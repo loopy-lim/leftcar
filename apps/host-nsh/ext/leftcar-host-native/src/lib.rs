@@ -176,48 +176,17 @@ impl ViewerBridge {
         playback::close(id);
     }
 
-    /// Looks for computers advertising Leftcar on the local network.
+    /// Returns one snapshot after a two-second local discovery window.
     pub async fn nearby() -> Result<Vec<SavedComputer>, String> {
         run_blocking(|| {
-            use mdns_sd::{ServiceDaemon, ServiceEvent};
-            use std::time::{Duration, Instant};
-            const SERVICE: &str = "_leftcar._tcp.local.";
-            let daemon = ServiceDaemon::new().map_err(msg)?;
-            let result = daemon.browse(SERVICE).map_err(msg).map(|rx| {
-                let mut found = std::collections::BTreeMap::new();
-                let end = Instant::now() + Duration::from_secs(2);
-                while Instant::now() < end {
-                    match rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
-                        Ok(ServiceEvent::ServiceResolved(service)) => {
-                            let Some(ip) = service
-                                .get_addresses()
-                                .iter()
-                                .filter(|ip| ip.is_ipv4())
-                                .min()
-                            else {
-                                continue;
-                            };
-                            let id = service.get_fullname();
-                            found.insert(
-                                id.to_owned(),
-                                SavedComputer {
-                                    name: id.trim_end_matches(SERVICE).trim_end_matches('.').into(),
-                                    host: ip.to_string(),
-                                    port: service.get_port(),
-                                },
-                            );
-                        }
-                        Ok(ServiceEvent::ServiceRemoved(_, id)) => {
-                            found.remove(&id);
-                        }
-                        Err(_) => break,
-                        _ => {}
-                    }
-                }
-                found.into_values().collect()
-            });
-            let _ = daemon.shutdown();
-            result
+            Ok(viewer_discovery::nearby()?
+                .into_iter()
+                .map(|item| SavedComputer {
+                    name: item.name,
+                    host: item.host,
+                    port: item.port,
+                })
+                .collect())
         })
         .await
     }

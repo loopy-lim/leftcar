@@ -13,6 +13,7 @@ members = [
     "crates/secure-channel",
     "crates/viewer-app-core",
     "crates/viewer-desktop",
+    "crates/viewer-discovery",
     "crates/keymap",
     "tools/architecture-check",
     "native/android-viewer",

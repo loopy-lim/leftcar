@@ -1122,7 +1122,6 @@ name = "leftcar-host-native"
 version = "0.1.16"
 dependencies = [
  "keymap",
- "mdns-sd",
  "nsh-base",
  "nsh-core",
  "qrcode",
@@ -1132,6 +1131,7 @@ dependencies = [
  "viewer-app-core",
  "viewer-decoder",
  "viewer-desktop",
+ "viewer-discovery",
  "yuv",
 ]
 
@@ -2413,6 +2413,13 @@ dependencies = [
  "thiserror",
  "viewer-app-core",
  "viewer-decoder",
+]
+
+[[package]]
+name = "viewer-discovery"
+version = "0.1.0"
+dependencies = [
+ "mdns-sd",
 ]
 
 [[package]]
