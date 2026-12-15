@@ -358,9 +358,14 @@ jobs:
       - name: NSH Linux build libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libxkbcommon-dev libwayland-dev desktop-file-utils
+          sudo apt-get install -y libgtk-4-dev libxkbcommon-dev libwayland-dev desktop-file-utils libopenh264-dev
       - run: bun install --frozen-lockfile
       - run: node tools/release-install-nsh.mjs
+      - name: Decode sealed UDP video and verify input release
+        shell: bash
+        run: |
+          cargo test --locked -p viewer-desktop --test engine sealed_loopback_decodes_black_then_white_and_releases_input -- --include-ignored --exact | tee "$RUNNER_TEMP/loopback.log"
+          grep -F 'test result: ok. 1 passed;' "$RUNNER_TEMP/loopback.log"
       - name: Check desktop UI and native playback
         working-directory: apps/host-nsh
         run: nsh check && nsh build && nsh test

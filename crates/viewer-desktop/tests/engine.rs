@@ -431,6 +431,48 @@ fn stream_offers_the_next_free_port_inside_the_configured_range() {
 }
 
 #[test]
+#[ignore = "requires the system OpenH264 runtime; exercised in Linux CI"]
+fn sealed_loopback_decodes_black_then_white_and_releases_input() {
+    let decoder = viewer_decoder::OpenH264Decoder::open().expect("OpenH264 runtime");
+    let f = Fixture::launch(Network::Healthy, Box::new(decoder));
+    let sps = [
+        103, 66, 192, 10, 218, 37, 176, 17, 0, 0, 3, 0, 1, 0, 0, 3, 0, 2, 143, 18, 38, 160,
+    ];
+    let pps = [104, 206, 15, 200];
+    f.media.send(
+        &[
+            b"CFG".as_slice(),
+            &(sps.len() as u32).to_be_bytes(),
+            &sps,
+            &(pps.len() as u32).to_be_bytes(),
+            &pps,
+        ]
+        .concat(),
+    );
+    f.until(|e| matches!(e, ViewerEvent::DecoderConfig(_)));
+    for (id, tail, luma) in [(1, [9, 2, 201], 16), (2, [8, 246, 73], 235)] {
+        let idr = [
+            0, 0, 1, 101, 136, 132, 58, 38, 40, 0, tail[0], tail[1], tail[2], 215, 94,
+        ];
+        f.media.fragment(id, 1, 2, &idr[8..]);
+        f.media.fragment(id, 0, 2, &idr[..8]);
+        let ViewerEvent::Frame(frame) = f.until(|e| matches!(e, ViewerEvent::Frame(_))) else {
+            unreachable!()
+        };
+        assert_eq!(
+            (frame.width, frame.height, frame.pts_us),
+            (32, 32, i64::from(id) * 1000)
+        );
+        assert!(frame.y.len() >= frame.y_stride * 32);
+        for row in frame.y.chunks_exact(frame.y_stride).take(32) {
+            assert_eq!(&row[..32], &[luma; 32]);
+        }
+        f.h.send(ViewerCommand::FramePresented).unwrap();
+    }
+    f.stop();
+}
+
+#[test]
 fn sealed_proof_parity_repair_and_decoder_events_in_order() {
     let f = Fixture::start();
     let m = &f.media;

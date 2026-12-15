@@ -27,20 +27,40 @@ pub struct StreamState {
     pub decoder: String,
 }
 
+type SpareBuffer = Arc<Mutex<Option<Vec<u8>>>>;
+
 struct Picture {
     width: u32,
     height: u32,
     pixels: Vec<u8>,
+    spare: SpareBuffer,
+}
+
+impl AsRef<[u8]> for Picture {
+    fn as_ref(&self) -> &[u8] {
+        &self.pixels
+    }
+}
+
+impl Drop for Picture {
+    fn drop(&mut self) {
+        if let Ok(mut slot) = self.spare.try_lock()
+            && slot.is_none()
+        {
+            *slot = Some(std::mem::take(&mut self.pixels));
+        }
+    }
 }
 
 impl Picture {
-    fn decode(frame: DecodedFrame) -> Result<Self, String> {
+    fn decode(frame: DecodedFrame, spare: &SpareBuffer) -> Result<Self, String> {
         let (width, height) = (frame.width, frame.height);
         if width == 0 || height == 0 || width > 8192 || height > 8192 || width * height > 16_777_216
         {
             return Err("Invalid picture dimensions".into());
         }
-        let mut pixels = vec![0; (width * height * 4) as usize];
+        let mut pixels = spare.lock().unwrap().take().unwrap_or_default();
+        pixels.resize((width * height * 4) as usize, 0);
         let planes = YuvPlanarImage {
             width,
             height,
@@ -63,6 +83,7 @@ impl Picture {
             width,
             height,
             pixels,
+            spare: spare.clone(),
         })
     }
 }
@@ -88,7 +109,7 @@ fn software_h264_picture_is_opaque_white() {
         .unwrap()
         .pop()
         .unwrap();
-    let picture = Picture::decode(frame).unwrap();
+    let picture = Picture::decode(frame, &SpareBuffer::default()).unwrap();
     assert_eq!((picture.width, picture.height), (32, 32));
     assert!(
         picture
@@ -98,6 +119,25 @@ fn software_h264_picture_is_opaque_white() {
             .iter()
             .all(|p| p[0..3].iter().all(|v| *v >= 250) && p[3] == 255)
     );
+}
+
+#[cfg(test)]
+#[test]
+fn pixels_are_recycled_only_after_the_last_image_reference_is_gone() {
+    let spare = SpareBuffer::default();
+    let picture = Picture {
+        width: 1,
+        height: 1,
+        pixels: vec![1, 2, 3, 255],
+        spare: spare.clone(),
+    };
+    let address = picture.pixels.as_ptr();
+    let src = ImageSrc::rgba(1, 1, picture);
+    let displayed = src.clone();
+    drop(src);
+    assert!(spare.lock().unwrap().is_none());
+    drop(displayed);
+    assert_eq!(spare.lock().unwrap().as_ref().unwrap().as_ptr(), address);
 }
 
 #[derive(Default)]
@@ -179,6 +219,7 @@ fn run(
     stream.session.lock().unwrap().engine = Some(engine.clone());
     engine.send(ViewerCommand::Connect).map_err(msg)?;
     let start = Instant::now();
+    let spare = SpareBuffer::default();
     let mut waiting = true;
     while !stream.closed.load(Ordering::Acquire) {
         if waiting && start.elapsed() > Duration::from_secs(20) {
@@ -211,7 +252,7 @@ fn run(
                     .map_err(msg)?;
             }
             Ok(ViewerEvent::Frame(frame)) => {
-                let picture = Picture::decode(frame)?;
+                let picture = Picture::decode(frame, &spare)?;
                 let mut session = stream.session.lock().unwrap();
                 session.state.width = picture.width;
                 session.state.height = picture.height;
@@ -335,7 +376,7 @@ pub fn RemotePicture(props: RemotePictureProps, _cx: Scope<NoEvent>) -> impl Int
             };
             let engine = session.engine.clone();
             drop(session);
-            src.set(ImageSrc::rgba(frame.width, frame.height, frame.pixels));
+            src.set(ImageSrc::rgba(frame.width, frame.height, frame));
             if let Some(engine) = engine {
                 let _ = engine.send(ViewerCommand::FramePresented);
             }
