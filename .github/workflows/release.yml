@@ -9,6 +9,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      desktop_check:
+        description: Verify desktop packages without release credentials or publishing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,6 +54,7 @@ jobs:
       # APPLE_PASSWORD (app-specific) + APPLE_TEAM_ID. Neither means the ad-hoc
       # artifact and its bypass guidance. A partial set fails the job.
       - name: Resolve macOS signing mode
+        if: ${{ !inputs.desktop_check }}
         id: signing
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -95,6 +101,14 @@ jobs:
             echo "ZIP=$RUNNER_TEMP/Leftcar-Host-${version}-macOS-arm64.zip"
             echo "MANIFEST=$RUNNER_TEMP/host-macos-internal-manifest.json"
           } >> "$GITHUB_ENV"
+      - name: Check the macOS app and bundled helpers
+        run: |
+          codesign --verify --deep --strict "$APP"
+          for binary in leftcar-hostd leftcar-cli; do
+            test -x "$APP/Contents/MacOS/$binary"
+            codesign --verify --strict "$APP/Contents/MacOS/$binary"
+          done
+          test -s "$APP/Contents/Resources/libleftcar_capture.dylib"
       - name: Notarize, staple and assess the release zip
         if: steps.signing.outputs.mode == 'notarized'
         env:
@@ -137,7 +151,7 @@ jobs:
       CARGO_HOME: C:\c
       CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
       # steps.if cannot reference the secrets context; indirect through job env.
-      HAS_WINDOWS_SIGNING: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 != '' }}
+      HAS_WINDOWS_SIGNING: ${{ !inputs.desktop_check && secrets.WINDOWS_CERTIFICATE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -164,6 +178,20 @@ jobs:
           if ($LASTEXITCODE) { throw 'Host packaging failed' }
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\asset" | Out-Null
           & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "/DVERSION=$version" "/DPAYLOAD=$env:RUNNER_TEMP\payload\Leftcar" "/DOUTPUT=$env:RUNNER_TEMP\asset\Leftcar.Host_${version}_x64-setup.exe" tools/build.host-windows.nsi
+          if ($LASTEXITCODE) { throw 'NSIS build failed' }
+      - name: Install and verify Windows payload on the disposable runner
+        if: inputs.desktop_check
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem "$env:RUNNER_TEMP\asset\*-setup.exe" | Select-Object -First 1
+          $dest = "$env:RUNNER_TEMP\leftcar-smoke"
+          $proc = Start-Process $setup.FullName -ArgumentList "/S /D=$dest" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer returned $($proc.ExitCode)" }
+          foreach ($file in 'Leftcar.exe', 'leftcar-hostd.exe', 'leftcar-cli.exe', 'nsh\app.json', 'nsh\bundle.nshc') {
+            $built = Get-FileHash "$env:RUNNER_TEMP\payload\Leftcar\$file" -ErrorAction Stop
+            $installed = Get-FileHash "$dest\$file" -ErrorAction Stop
+            if ($built.Hash -ne $installed.Hash) { throw "Installed file differs: $file" }
+          }
       # Distribution signing: requires Windows signing repository secrets —
       # WINDOWS_CERTIFICATE_BASE64 (code signing certificate .pfx, base64) and
       # WINDOWS_CERTIFICATE_PASSWORD — from any CA (e.g. Certum open-source,
@@ -190,6 +218,7 @@ jobs:
           if-no-files-found: error
 
   build-android:
+    if: ${{ !inputs.desktop_check }}
     name: Android Viewer (internal debug-key APK)
     runs-on: ubuntu-latest
     steps:
@@ -316,7 +345,7 @@ jobs:
     name: Publish GitHub Release
     needs: [build-macos, build-windows, build-android, build-linux]
     if: >-
-      !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
+      !cancelled() && !inputs.desktop_check && startsWith(github.ref, 'refs/tags/v') &&
       needs.build-macos.result == 'success' && needs.build-windows.result == 'success' && needs.build-android.result == 'success' &&
       (needs.build-linux.result == 'success' || vars.LEFTCAR_RELEASE_LINUX != 'true')
     runs-on: ubuntu-latest
