@@ -70,9 +70,9 @@ export interface StreamLauncher {
     localCursor?: boolean,
     language?: string,
     localAudio?: boolean,
-    /** 호스트가 기억한 창 크기(px). 0이면 저장된 값이 없다(XR 창 크기 유지). */
-    windowWidthPx?: number,
-    windowHeightPx?: number,
+    /** 호스트가 기억한 창 크기(px). 0이면 저장된 값이 없다(XR 창 크기 유지).
+     * 네이티브가 필수 인자로 요구하므로 튜플로 강제한다(undefined 대신 0). */
+    ...window: readonly [widthPx: number, heightPx: number]
   ): Promise<string>;
   openStreamWithPresentation?(
     port: number,
@@ -87,8 +87,7 @@ export interface StreamLauncher {
     language?: string,
     localAudio?: boolean,
     balancedPresentation?: boolean,
-    windowWidthPx?: number,
-    windowHeightPx?: number,
+    ...window: readonly [widthPx: number, heightPx: number]
   ): Promise<string>;
   cancelPreparedStream(
     port: number,
@@ -743,6 +742,8 @@ export async function reconfigurePreparedStream({
       currentLanguage(),
       active.localAudio ?? true,
       active.balancedPresentation ?? false,
+      0,
+      0,
     );
     await launcher.setOpusAudio?.(`src-${active.port}`, active.opusAudio ?? false);
     await launcher.setPresentationSmooth?.(`src-${active.port}`, active.presentationSmooth ?? true);

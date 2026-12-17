@@ -1236,7 +1236,11 @@ describe("presentation method negotiation", () => {
       contentMode:"interactive",startedAt:1,balancedPresentation:true};
     const next=await reconfigurePreparedStream({control:reconfigure,launcher,host:"192.168.0.134",active,target:accepted,qualityState:"native"});
     expect(next.balancedPresentation).toBe(true);
-    expect(vi.mocked(launcher.openStreamWithPresentation).mock.calls.at(-1)?.[11]).toBe(true);
+    const reopened=vi.mocked(launcher.openStreamWithPresentation).mock.calls.at(-1);
+    expect(reopened).toHaveLength(14);
+    expect(reopened?.[11]).toBe(true);
+    expect(reopened?.[12]).toBe(0);
+    expect(reopened?.[13]).toBe(0);
     delete launcher.openStreamWithPresentation;
     const legacy=await reconfigurePreparedStream({control:reconfigure,launcher,host:"192.168.0.134",active,target:accepted,qualityState:"native"});
     expect(legacy.balancedPresentation).toBe(false);
