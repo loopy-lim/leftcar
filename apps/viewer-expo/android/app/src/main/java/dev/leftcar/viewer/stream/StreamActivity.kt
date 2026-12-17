@@ -36,6 +36,7 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
         // StreamActivity 포그라운드에서 멈추므로 네이티브가 시계 역할을 한다.
         private const val TERMINATION_REEMIT_INTERVAL_MS = 10_000L
         private const val SYSTEM_BARS_REVEAL_THROTTLE_MS = 3_000L
+        private const val REBIND_LANGUAGE_HOLD_OBSERVATIONS = 4
         private const val SYSTEM_BARS_DWELL_MS = 600L
         private const val KEY_BALANCED_PRESENTATION = "balancedPresentation"
         private const val KEY_PRESENTATION_SMOOTH = "presentationSmooth"
@@ -460,7 +461,7 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
         previewBinding++
         if (result == 0) previewFrameBaseline = renderedFrames().coerceAtLeast(0)
         surfaceLifecycle.confirmAttached(result == 0)
-        inputLanguageMonitor.reset()
+        inputLanguageMonitor.holdBeforeResend(REBIND_LANGUAGE_HOLD_OBSERVATIONS)
         if (result == 0) {
             terminationHandled = false
             // JNI success only proves Surface attachment. Preserve the retry
