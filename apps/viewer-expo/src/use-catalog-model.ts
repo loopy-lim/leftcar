@@ -59,9 +59,11 @@ import {
   catalogErrorMessage,
   isExternalRouteAddress,
   isHubDisplay,
+  latestStartedStream,
   requestWithReconnect,
   requestForCurrentSelection,
 } from "./catalog-helpers";
+import { useXrDevice } from "./use-xr-device";
 import { mergeAdvertisedRoutes } from "./recent-hosts";
 import { resolveStreamResolution } from "./stream-resolution";
 import { streamTargetAfterResize } from "./display-resize";
@@ -1203,6 +1205,14 @@ export function useCatalogModel() {
     stopStream,
   });
 
+  const xrDevice = useXrDevice();
+  const openShortcutPicker = useCallback(async (): Promise<boolean> => {
+    const target = latestStartedStream(streams);
+    const opened = target ? await launcher?.openShortcutDialog?.(`src-${target.port}`) : false;
+    if (!opened) setError(currentTranslation().viewer.sendShortcutUnavailable);
+    return opened === true;
+  }, [streams]);
+
   const visibleError =
     error ||
     extension.extensionError ||
@@ -1238,12 +1248,14 @@ export function useCatalogModel() {
     selectedEncoderExperiments,
     selectedProfile,
     focusStream,
+    openShortcutPicker,
     stopStream,
     streams,
     udpReconnecting,
     udpSettingsDirty,
     udpStabilityOptions,
     viewerPreferenceControlsDisabled,
+    xrDevice,
     clipboardPreferenceControlDisabled,
     udpPreferenceControlsDisabled,
     preferencePersistenceIssue,

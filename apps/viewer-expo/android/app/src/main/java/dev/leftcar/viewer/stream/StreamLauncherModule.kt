@@ -740,6 +740,19 @@ class StreamLauncherModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun isXrDevice(promise: Promise) {
+        promise.resolve(XrMainWindowSizer.isXrDevice(reactApplicationContext))
+    }
+
+    /** XR 스트림 창에는 단축키 단추가 없으므로 카달로그 도구에서 연다. */
+    @ReactMethod
+    fun openShortcutDialog(instanceId: String, promise: Promise) {
+        reactApplicationContext.runOnUiQueueThread {
+            promise.resolve(activityRegistry.current(instanceId)?.openShortcuts() == true)
+        }
+    }
+
+    @ReactMethod
     fun setOpusAudio(instanceId: String, enabled: Boolean, promise: Promise) {
         toggleStreamExtra(instanceId, enabled, "opusAudio", "ERR_AUDIO_CODEC", promise)
     }

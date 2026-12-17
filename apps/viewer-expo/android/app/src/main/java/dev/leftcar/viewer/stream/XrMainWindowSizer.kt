@@ -1,6 +1,7 @@
 package dev.leftcar.viewer.stream
 
 import android.app.Activity
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.Executor
@@ -21,8 +22,8 @@ internal object XrMainWindowSizer {
     @Volatile private var cached: Any? = null
 
     /** XR 공간 API가 있는 기기인지. 확장 클래스 참조 없이 답한다. */
-    fun isSupported(activity: Activity): Boolean =
-        activity.packageManager.hasSystemFeature("android.software.xr.api.spatial")
+    fun isXrDevice(context: Context): Boolean =
+        context.packageManager.hasSystemFeature("android.software.xr.api.spatial")
 
     /**
      * 메인 패널(액티비티 창)을 절대 픽셀 크기로 맞춘다. 요청 접수 여부를
@@ -36,7 +37,7 @@ internal object XrMainWindowSizer {
         heightPx: Int,
         onResult: (Int) -> Unit = {},
     ): Boolean {
-        if (!isSupported(activity)) return false
+        if (!isXrDevice(activity)) return false
         val result = try {
             val extensions = obtain()
             extensions.setMainWindowSize(

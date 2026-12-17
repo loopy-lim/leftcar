@@ -20,7 +20,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { ArrowLeftRight, ChevronDown, ChevronUp, Network, FolderOpen, Globe, Keyboard, Laptop, Monitor, MonitorPlay, PanelsTopLeft, RefreshCw, Scaling, Settings, Square, Usb, UsersRound, Wifi, X } from "lucide-react-native";
+import { ArrowLeftRight, ChevronDown, ChevronUp, Network, FolderOpen, Globe, Keyboard, Laptop, Monitor, MonitorPlay, PanelsTopLeft, RefreshCw, Scaling, Send, Settings, Square, Usb, UsersRound, Wifi, X } from "lucide-react-native";
 import { cn, interpolate } from "@leftcar/ui-tokens";
 import type { DisplayInfo } from "../src/control";
 import { captureRequestContext, isRequestContextCurrent } from "../src/session";
@@ -1061,6 +1061,7 @@ function CatalogTools({
       <View accessibilityRole="toolbar" accessibilityLabel={t.viewer.catalogTools} className="max-w-full flex-row flex-wrap items-center gap-x-0.5 rounded-lg bg-subtle p-1">
         <Action icon={FolderOpen} variant="ghost" size="compact" className="max-w-full px-1.5" onPress={openFiles} label={t.viewer.sectionFileTransfer} />
         <Action icon={Keyboard} variant="ghost" size="compact" className="max-w-full px-1.5" onPress={() => router.push("/input-sharing")} label={t.viewer.inputSharingTool} />
+        {model.xrDevice && <Action icon={Send} variant="ghost" size="compact" className="max-w-full px-1.5" onPress={() => void model.openShortcutPicker()} label={t.viewer.sendShortcutTool} />}
         {model.extensionSupported && <Action icon={PanelsTopLeft} variant="ghost" size="compact" className="max-w-full px-1.5" label={t.viewer.extendDisplayTool} onPress={() => setExtension(true)} />}
       </View>
       <Sheet visible={extension} title={t.host.extDisplaySection} onClose={() => setExtension(false)}>
