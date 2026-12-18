@@ -104,7 +104,8 @@ export function useStreamController(
     // ChaCha seal/open round trip over ~80 fields, a measurable thermal
     // driver in freeform/XR. The adaptive-resolution observer tolerates this
     // cadence — it counts congestion/stability windows, not seconds, and its
-    // only wall-clock gate is the 5s rebind cooldown. Downshift (~2 windows)
+    // wall-clock gates are the rebind cooldown (5s, up to 5min after repeated
+    // upshift failures). Downshift (~2 windows)
     // and upshift (~4 windows) therefore react in ~4s/~8s instead of
     // ~2s/~4s; the catalog screen already ran this cadence when idle.
     refetchInterval: statusPollingInterval(streams.length, visible),

@@ -164,6 +164,10 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
      * 반영되지 않아 폐기했고, 배율 칩도 사용자 요청으로 제거했다.
      */
     private var xrRatioGeneration = 0L
+
+    // XR 홈 스페이스 패널은 시스템 창 틀이 닫기를 제공하므로 스트림 창 안의
+    // 편의 컨트롤(단축키·닫기)은 올리지 않는다. 단축키는 카달로그 도구에서 연다.
+    private val xrDevice: Boolean by lazy { XrMainWindowSizer.isXrDevice(this) }
     private var xrCreationInFlight: Job? = null
     private var ownershipGeneration: Long = 0L
     private var previewBinding = 0L
@@ -192,7 +196,7 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
     }
 
     private fun applyXrPreferredAspectRatio(force: Boolean = false) {
-        if (!packageManager.hasSystemFeature("android.software.xr.api.spatial")) return
+        if (!xrDevice) return
         val ratio =
             sourceWidth.toFloat().coerceAtLeast(1f) / sourceHeight.coerceAtLeast(1).toFloat()
         if (!force && xrPreferredRatio == ratio) return
@@ -1372,8 +1376,14 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     private var shortcutDialog: android.app.AlertDialog? = null
 
-    private fun openShortcuts() {
-        if (released || ViewerNative.inputStatus(instanceId) != 1 || shortcutDialog?.isShowing == true) return
+    internal fun shortcutsAvailable(): Boolean =
+        !released && !isFinishing && !isDestroyed &&
+            (shortcutDialog?.isShowing == true || ViewerNative.inputStatus(instanceId) == 1)
+
+    internal fun openShortcuts(): Boolean {
+        if (released || isFinishing || isDestroyed) return false
+        if (shortcutDialog?.isShowing == true) return true
+        if (ViewerNative.inputStatus(instanceId) != 1) return false
         shortcutDialog = showShortcutDialog(this) { key, modifiers ->
             val ok = sendShortcut(key, modifiers) { code, mask, down ->
                 !released && ViewerNative.inputStatus(instanceId) == 1 && sendKeyUnlocked(code, 0, mask, down, 0)
@@ -1383,6 +1393,7 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
                 android.widget.Toast.makeText(this, ViewerStrings.shortcutFailed, android.widget.Toast.LENGTH_SHORT).show()
             }
         }
+        return true
     }
 
     private var closeConfirmation: android.app.AlertDialog? = null
@@ -1627,8 +1638,8 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
                 }
             },
             onOpenTouchHelp = ::showGestureHelp,
-            onOpenShortcuts = ::openShortcuts,
-            onCloseWindow = ::confirmWindowClose,
+            onOpenShortcuts = if (xrDevice) null else ({ openShortcuts() }),
+            onCloseWindow = if (xrDevice) null else ::confirmWindowClose,
             onRetryRebind = {
                 if (!released && !isFinishing && !isDestroyed) {
                     recoveryRetryRunnable?.let(recoveryHandler::removeCallbacks)
@@ -2099,6 +2110,8 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
         if (isFinishing) notifyWindowClosed()
         inputLanguageMonitor.stop()
         closeConfirmation?.dismiss()
+        shortcutDialog?.dismiss()
+        shortcutDialog = null
         android.util.Log.i("LeftcarStream", "window destroyed port=$port finishing=$isFinishing configuration=$isChangingConfigurations")
         displayClock.stop()
         displayClockThread.quitSafely()

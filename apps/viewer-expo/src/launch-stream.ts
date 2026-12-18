@@ -70,9 +70,9 @@ export interface StreamLauncher {
     localCursor?: boolean,
     language?: string,
     localAudio?: boolean,
-    /** 호스트가 기억한 창 크기(px). 0이면 저장된 값이 없다(XR 창 크기 유지). */
-    windowWidthPx?: number,
-    windowHeightPx?: number,
+    /** 호스트가 기억한 창 크기(px). 0이면 저장된 값이 없다(XR 창 크기 유지).
+     * 네이티브가 필수 인자로 요구하므로 튜플로 강제한다(undefined 대신 0). */
+    ...window: readonly [widthPx: number, heightPx: number]
   ): Promise<string>;
   openStreamWithPresentation?(
     port: number,
@@ -87,8 +87,7 @@ export interface StreamLauncher {
     language?: string,
     localAudio?: boolean,
     balancedPresentation?: boolean,
-    windowWidthPx?: number,
-    windowHeightPx?: number,
+    ...window: readonly [widthPx: number, heightPx: number]
   ): Promise<string>;
   cancelPreparedStream(
     port: number,
@@ -109,6 +108,10 @@ export interface StreamLauncher {
    * 구버전 네이티브 모듈엔 없을 수 있고, 호출부는 그 경우 필드를 생략한다.
    */
   getDisplayMetrics?(): Promise<ViewerDisplayMetrics>;
+  /** XR 기기 여부. XR 스트림 창은 컨트롤 없이 화면만 채운다. */
+  isXrDevice?(): Promise<boolean>;
+  /** 스트림 창의 단축키 대화상자를 연다. 입력이 막혀 있으면 열지 않고 false를 돌려준다. */
+  openShortcutDialog?(instanceId: string): Promise<boolean>;
 }
 
 /** Negotiate the additive native method; old modules keep their exact arity. */
@@ -743,6 +746,8 @@ export async function reconfigurePreparedStream({
       currentLanguage(),
       active.localAudio ?? true,
       active.balancedPresentation ?? false,
+      0,
+      0,
     );
     await launcher.setOpusAudio?.(`src-${active.port}`, active.opusAudio ?? false);
     await launcher.setPresentationSmooth?.(`src-${active.port}`, active.presentationSmooth ?? true);

@@ -1,12 +1,17 @@
 package dev.leftcar.viewer.stream
 
 import android.content.Context
+import android.content.res.Configuration
 import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+
+/** 물리 키보드가 있을 때만 Caps Lock으로 IME 언어가 바뀌므로, 그때만 Host 입력 소스를 맞춘다. */
+internal fun hardwareKeyboardAttached(keyboard: Int): Boolean =
+    keyboard == Configuration.KEYBOARD_QWERTY
 
 /** Actual IME language wins over the physical keyboard's layout hint. */
 internal fun streamInputLanguage(tag: String, locale: String, physicalHint: String): Int? {
@@ -21,8 +26,8 @@ internal fun streamInputLanguage(tag: String, locale: String, physicalHint: Stri
 internal class StreamInputLanguageSync {
     private var sent: Int? = null
     fun reset() { sent = null }
-    fun update(language: Int?, active: Boolean, send: (Int) -> Boolean): Boolean {
-        if (!active || language == null) { reset(); return false }
+    fun update(language: Int?, hardwareKeyboard: Boolean, send: (Int) -> Boolean): Boolean {
+        if (!hardwareKeyboard || language == null) { reset(); return false }
         if (sent == language) return true
         if (!send(language)) { reset(); return false }
         sent = language
@@ -81,8 +86,12 @@ internal class StreamInputLanguageMonitor(
     fun refresh(): Boolean {
         if (!started || !active()) { sync.reset(); return false }
         val subtype = (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-            .currentInputMethodSubtype ?: return false
+            .currentInputMethodSubtype ?: run { sync.reset(); return false }
         val hint = if (Build.VERSION.SDK_INT >= 34) subtype.physicalKeyboardHintLanguageTag?.toLanguageTag().orEmpty() else ""
-        return sync.update(streamInputLanguage(subtype.languageTag, subtype.locale, hint), true, send)
+        return sync.update(
+            streamInputLanguage(subtype.languageTag, subtype.locale, hint),
+            hardwareKeyboardAttached(context.resources.configuration.keyboard),
+            send,
+        )
     }
 }

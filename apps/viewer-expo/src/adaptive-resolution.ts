@@ -62,6 +62,9 @@ export interface AdaptiveResolutionState {
   congestionWindows: number;
   stableWindows: number;
   cooldownUntilMs: number;
+  /** 최대 해상도가 버텨내지 못한 연속 횟수. 상향 직후의 하향은 늘리고, 한 번 오래 유지된 뒤의 하향은 1로 초기화한다. */
+  upshiftFailures: number;
+  upshiftedAtMs: number | null;
 }
 
 export type AdaptiveResolutionAction =
@@ -77,6 +80,8 @@ export interface AdaptiveResolutionObservation {
 const DOWNSHIFT_WINDOWS = 2;
 const UPSHIFT_WINDOWS = 4;
 const REBIND_COOLDOWN_MS = 5_000;
+const UPSHIFT_RETRY_MAX_MS = 300_000;
+const UPSHIFT_HOLD_RESET_MS = 60_000;
 const CONGESTION_FPS_RATIO = 0.9;
 const HEALTHY_FPS_RATIO = 0.95;
 const FALLBACK_MAX_WIDTH = 2_560;
@@ -133,6 +138,8 @@ export function seedAdaptiveResolutionState(
     congestionWindows: 0,
     stableWindows: 0,
     cooldownUntilMs: 0,
+    upshiftFailures: 0,
+    upshiftedAtMs: null,
   };
   if (
     activeTarget.width !== sourceTarget.width ||
@@ -295,6 +302,11 @@ export function recordAdaptiveResolutionResult(
     };
   }
   const activeTarget = acceptedTarget ? { ...acceptedTarget } : { ...action.target };
+  // 하향이 실제로 자리 잡았을 때만 상향 실패로 센다. 실패한 하향은 여전히
+  // 최대 해상도에 있으므로 같은 상향을 두 번 셈하지 않는다.
+  const upshiftFailures = action.kind === "downshift"
+    ? countUpshiftFailure(state, nowMs)
+    : state.upshiftFailures;
   return {
     state: {
       ...state,
@@ -302,8 +314,26 @@ export function recordAdaptiveResolutionResult(
       qualityState: deriveQualityState(activeTarget, state.sourceTarget),
       congestionWindows: 0,
       stableWindows: 0,
-      cooldownUntilMs: nowMs + REBIND_COOLDOWN_MS,
+      cooldownUntilMs: nowMs + (action.kind === "downshift"
+        ? upshiftRetryDelayMs(upshiftFailures)
+        : REBIND_COOLDOWN_MS),
+      upshiftFailures,
+      upshiftedAtMs: action.kind === "upshift" ? nowMs : state.upshiftedAtMs,
     },
     action: { kind: "keep" },
   };
+}
+
+function countUpshiftFailure(state: AdaptiveResolutionState, nowMs: number): number {
+  const heldMs = state.upshiftedAtMs === null ? undefined : nowMs - state.upshiftedAtMs;
+  return heldMs !== undefined && heldMs < UPSHIFT_HOLD_RESET_MS
+    ? state.upshiftFailures + 1
+    : 1;
+}
+
+function upshiftRetryDelayMs(failures: number): number {
+  return Math.min(
+    REBIND_COOLDOWN_MS * 2 ** Math.max(failures - 1, 0),
+    UPSHIFT_RETRY_MAX_MS,
+  );
 }

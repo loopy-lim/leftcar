@@ -595,3 +595,76 @@ describe("thermal upshift clamp", () => {
     expect(second.action.kind).toBe("downshift");
   });
 });
+
+describe("upshift retry backoff", () => {
+  const congested = { queueAgeUs: 120_000 };
+
+  function downshiftFrom(state: ReturnType<typeof seedAdaptiveResolutionState>, atMs: number) {
+    const first = observeAdaptiveResolution(state, observation(atMs, congested));
+    const second = observeAdaptiveResolution(first.state, observation(atMs + 1_000, congested));
+    expect(second.action.kind).toBe("downshift");
+    return recordAdaptiveResolutionResult(second.state, second.action, true, atMs + 1_000).state;
+  }
+
+  const upshift = { kind: "upshift" as const, target: sourceTarget };
+
+  it("doubles the retry cooldown after each upshift that fails quickly", () => {
+    let state = downshiftFrom(seedAdaptiveResolutionState(sourceTarget, sourceTarget), 1_000);
+    expect(state.upshiftFailures).toBe(1);
+    expect(state.cooldownUntilMs).toBe(2_000 + 5_000);
+
+    state = recordAdaptiveResolutionResult(state, upshift, true, 20_000).state;
+    expect(state.upshiftedAtMs).toBe(20_000);
+    state = downshiftFrom(state, 30_000);
+    expect(state.upshiftFailures).toBe(2);
+    expect(state.cooldownUntilMs).toBe(31_000 + 10_000);
+
+    state = recordAdaptiveResolutionResult(state, upshift, true, 60_000).state;
+    state = downshiftFrom(state, 70_000);
+    expect(state.upshiftFailures).toBe(3);
+    expect(state.cooldownUntilMs).toBe(71_000 + 20_000);
+  });
+
+  it("restarts the backoff once an upshift has held for a minute", () => {
+    let state = downshiftFrom(seedAdaptiveResolutionState(sourceTarget, sourceTarget), 1_000);
+    state = recordAdaptiveResolutionResult(state, upshift, true, 20_000).state;
+    state = downshiftFrom(state, 30_000);
+    expect(state.upshiftFailures).toBe(2);
+    state = recordAdaptiveResolutionResult(state, upshift, true, 60_000).state;
+    state = downshiftFrom(state, 130_000);
+    expect(state.upshiftFailures).toBe(1);
+    expect(state.cooldownUntilMs).toBe(131_000 + 5_000);
+  });
+
+  it("caps the retry cooldown at five minutes", () => {
+    let state = downshiftFrom(seedAdaptiveResolutionState(sourceTarget, sourceTarget), 1_000);
+    let nowMs = 1_000;
+    for (let failure = 2; failure <= 8; failure += 1) {
+      state = recordAdaptiveResolutionResult(state, upshift, true, nowMs + 20_000).state;
+      state = downshiftFrom(state, nowMs + 30_000);
+      expect(state.upshiftFailures).toBe(failure);
+      nowMs += 31_000;
+    }
+    expect(state.cooldownUntilMs).toBe(nowMs + 300_000);
+  });
+
+  it("counts an upshift failure only once the downshift lands", () => {
+    let state = seedAdaptiveResolutionState(sourceTarget, { width: 2560, height: 1440, fps: 60 });
+    state = recordAdaptiveResolutionResult(state, upshift, true, 20_000).state;
+    const blocked = observeAdaptiveResolution(
+      observeAdaptiveResolution(state, observation(30_000, congested)).state,
+      observation(31_000, congested),
+    );
+    expect(blocked.action.kind).toBe("downshift");
+    state = recordAdaptiveResolutionResult(blocked.state, blocked.action, false, 31_000).state;
+    expect(state.upshiftFailures).toBe(0);
+    const landed = observeAdaptiveResolution(
+      observeAdaptiveResolution(state, observation(37_000, congested)).state,
+      observation(38_000, congested),
+    );
+    expect(landed.action.kind).toBe("downshift");
+    state = recordAdaptiveResolutionResult(landed.state, landed.action, true, 38_000).state;
+    expect(state.upshiftFailures).toBe(1);
+    expect(state.cooldownUntilMs).toBe(38_000 + 5_000);
+  });
+});

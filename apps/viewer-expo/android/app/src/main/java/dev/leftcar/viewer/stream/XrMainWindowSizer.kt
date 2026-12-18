@@ -1,6 +1,7 @@
 package dev.leftcar.viewer.stream
 
 import android.app.Activity
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.Executor
@@ -10,7 +11,7 @@ import java.util.concurrent.Executors
  * XR 홈 스페이스 메인 패널의 절대 픽셀 크기를 플랫폼 확장 API로 지정한다
  * (2026-09-20 창 크기 유지). androidx.xr 경유 없이 com.android.extensions.xr을
  * 곧장 호출한다. 확장 클래스는 XR 기기에서만 존재하므로(compileOnly 스텁)
- * [isSupported]를 통과한 뒤에만 확장형에 닿는다 — 비 XR 기기·확장 미탑재
+ * [isXrDevice]를 통과한 뒤에만 확장형에 닿는다 — 비 XR 기기·확장 미탑재
  * 빌드에서는 false를 돌려주고 호출자가 소스 비율 힌트로 폴백한다.
  */
 internal object XrMainWindowSizer {
@@ -21,8 +22,8 @@ internal object XrMainWindowSizer {
     @Volatile private var cached: Any? = null
 
     /** XR 공간 API가 있는 기기인지. 확장 클래스 참조 없이 답한다. */
-    fun isSupported(activity: Activity): Boolean =
-        activity.packageManager.hasSystemFeature("android.software.xr.api.spatial")
+    fun isXrDevice(context: Context): Boolean =
+        context.packageManager.hasSystemFeature("android.software.xr.api.spatial")
 
     /**
      * 메인 패널(액티비티 창)을 절대 픽셀 크기로 맞춘다. 요청 접수 여부를
@@ -36,7 +37,7 @@ internal object XrMainWindowSizer {
         heightPx: Int,
         onResult: (Int) -> Unit = {},
     ): Boolean {
-        if (!isSupported(activity)) return false
+        if (!isXrDevice(activity)) return false
         val result = try {
             val extensions = obtain()
             extensions.setMainWindowSize(

@@ -113,12 +113,18 @@ impl MediaSessionCrypto {
     /// restart. Remember previous nonces so duplicate or delayed challenges
     /// can be echoed without ever resetting media replay protection again.
     pub fn open_challenge(&self, frame: &[u8]) -> Option<Vec<u8>> {
+        self.open_challenge_with_freshness(frame)
+            .map(|(payload, _)| payload)
+    }
+
+    pub(crate) fn open_challenge_with_freshness(&self, frame: &[u8]) -> Option<(Vec<u8>, bool)> {
         let plaintext = self.rx.authenticate(frame).ok()?;
         if !plaintext.starts_with(CHALLENGE_PREFIX) || plaintext.len() > MAX_CHALLENGE_BYTES {
             return None;
         }
         let mut challenges = self.challenges.lock().unwrap();
-        if !challenges.contains(&plaintext) {
+        let fresh = !challenges.contains(&plaintext);
+        if fresh {
             match self.rx.open(frame) {
                 Ok(_) => {}
                 Err(OpenError::Replay) => {
@@ -130,7 +136,7 @@ impl MediaSessionCrypto {
             challenges.insert(plaintext.clone());
         }
         self.establish();
-        Some(plaintext)
+        Some((plaintext, fresh))
     }
 
     /// Record that the challenge handshake completed. Later sends are gated

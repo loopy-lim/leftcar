@@ -538,13 +538,7 @@ class StreamLauncherModule(reactContext: ReactApplicationContext) :
                 val activity = activityRegistry.focusable(instanceId, generation)
                     ?.takeUnless { it.isFinishing || it.isDestroyed }
                     ?: error("Stream window is no longer current")
-                val manager = reactApplicationContext.getSystemService(ActivityManager::class.java)
-                val task = manager.appTasks.firstOrNull {
-                    val info = it.taskInfo
-                    val taskId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
-                    taskId == activity.taskId
-                } ?: error("Stream task is not available")
-                task.moveToFront()
+                streamTask(activity)?.moveToFront() ?: error("Stream task is not available")
                 promise.resolve(null)
             } catch (cause: Exception) {
                 promise.reject("ERR_STREAM_FOCUS", cause)
@@ -736,6 +730,35 @@ class StreamLauncherModule(reactContext: ReactApplicationContext) :
         reactApplicationContext.runOnUiQueueThread {
             val activity = activityRegistry.current(instanceId)
             promise.resolve(activity?.let { com.facebook.react.bridge.Arguments.makeNativeMap(it.audioStats()) })
+        }
+    }
+
+    @ReactMethod
+    fun isXrDevice(promise: Promise) {
+        promise.resolve(XrMainWindowSizer.isXrDevice(reactApplicationContext))
+    }
+
+    /** XR 스트림 창에는 단축키 단추가 없으므로 카달로그 도구에서 연다. 창을 앞으로 올린 뒤 띄운다. 닫히는 중인 창이면 false. */
+    @ReactMethod
+    fun openShortcutDialog(instanceId: String, promise: Promise) {
+        reactApplicationContext.runOnUiQueueThread {
+            val activity = activityRegistry.current(instanceId)
+                ?.takeUnless { it.isFinishing || it.isDestroyed }
+            promise.resolve(runCatching {
+                if (activity == null || !activity.shortcutsAvailable()) return@runCatching false
+                streamTask(activity)?.moveToFront()
+                activity.openShortcuts()
+            }.getOrDefault(false))
+        }
+    }
+
+    /** 스트림 창 Activity가 속한 AppTask. 창이 이미 정리됐으면 null. */
+    private fun streamTask(activity: StreamActivity): ActivityManager.AppTask? {
+        val manager = reactApplicationContext.getSystemService(ActivityManager::class.java)
+        return manager.appTasks.firstOrNull {
+            val info = it.taskInfo
+            val taskId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
+            taskId == activity.taskId
         }
     }
 

@@ -130,20 +130,22 @@ impl PreparedUdpReceiver {
                                     // requests and 1Hz feedback never leave the
                                     // device and the Host kills the stream as
                                     // "feedback timeout".
-                                    if let Some(opened) =
-                                        worker_crypto.open_challenge(&packet[..size])
+                                    if let Some((opened, fresh)) =
+                                        worker_crypto.open_challenge_with_freshness(&packet[..size])
                                     {
-                                        worker_crypto.establish();
                                         prepared_log(&format!(
                                             "prepared[{worker_port}]: challenge {size}B opened, echoing"
                                         ));
-                                        *worker_peer.lock().unwrap() = Some(peer);
+                                        if fresh {
+                                            *worker_peer.lock().unwrap() = Some(peer);
+                                            worker_pending.lock().unwrap().clear();
+                                        }
                                         if let Some(reply) = worker_crypto.seal(&opened) {
                                             let _ = worker_socket.send_to(&reply, peer);
                                         }
                                     }
                                 }
-                                Some(_) => {
+                                Some(_) if *worker_peer.lock().unwrap() == Some(peer) => {
                                     // Real media racing the renderer handoff:
                                     // buffer the still-sealed datagram so the
                                     // claim replays it instead of the Host's
@@ -160,6 +162,13 @@ impl PreparedUdpReceiver {
                                     }
                                     queue.push_back(packet[..size].to_vec());
                                 }
+                                // Media before the challenge, or from a socket other than the
+                                // one that proved the key, can only be a retired Host
+                                // backend's tail. A challenge below the old watermark resets
+                                // the receive window, so replaying that tail would lift the
+                                // window back above the restarted backend and every new
+                                // frame would then be rejected as a replay.
+                                Some(_) => {}
                                 // Anything else is forged or truncated: drop.
                                 None => {}
                             }
@@ -295,6 +304,143 @@ mod tests {
         let mut media = [0u8; 64];
         let (size, _) = socket.recv_from(&mut media).unwrap();
         assert_eq!(crypto.open(&media[..size]).unwrap(), b"media");
+    }
+
+    #[test]
+    fn media_before_the_challenge_is_never_replayed_after_a_window_reset() {
+        let crypto: SharedMediaCrypto = Arc::new(MediaSessionCrypto::new(test_key(3)));
+        let host_keys = secure_channel::media_keys(&test_key(3));
+        let sealers = [
+            secure_channel::DatagramSealer::new(host_keys.s2c),
+            secure_channel::DatagramSealer::new(host_keys.s2c),
+        ];
+        let counter = |frame: &[u8]| u64::from_be_bytes(frame[..8].try_into().unwrap());
+        let first = sealers[0].seal(b"probe").unwrap();
+        let second = sealers[1].seal(b"probe").unwrap();
+        let (retired, restarted) = if counter(&first) > counter(&second) {
+            (&sealers[0], &sealers[1])
+        } else {
+            (&sealers[1], &sealers[0])
+        };
+        // The renderer being replaced consumed the retired backend's frames.
+        for _ in 0..4 {
+            crypto.open(&retired.seal(b"old media").unwrap()).unwrap();
+        }
+
+        let prepared =
+            PreparedUdpReceiver::bind(0, "127.0.0.1".into(), Arc::clone(&crypto)).unwrap();
+        let port = prepared.port().unwrap();
+        let sender = UdpSocket::bind("127.0.0.1:0").unwrap();
+        sender
+            .set_read_timeout(Some(Duration::from_secs(1)))
+            .unwrap();
+        for _ in 0..3 {
+            sender
+                .send_to(&retired.seal(b"retired tail").unwrap(), ("127.0.0.1", port))
+                .unwrap();
+        }
+        let challenge = [CHALLENGE_PREFIX, b"restarted-backend".as_slice()].concat();
+        sender
+            .send_to(&restarted.seal(&challenge).unwrap(), ("127.0.0.1", port))
+            .unwrap();
+        let mut echo = [0u8; 256];
+        let (size, _) = sender.recv_from(&mut echo).unwrap();
+        let host_rx = secure_channel::DatagramSealer::new(host_keys.c2s);
+        assert_eq!(host_rx.open(&echo[..size]).unwrap(), challenge);
+        let fresh = [
+            restarted.seal(b"new 0").unwrap(),
+            restarted.seal(b"new 1").unwrap(),
+        ];
+        for frame in &fresh {
+            sender.send_to(frame, ("127.0.0.1", port)).unwrap();
+        }
+        std::thread::sleep(Duration::from_millis(50));
+
+        let (_, _, peer, backlog) = prepared.into_socket_media_crypto_and_backlog().unwrap();
+        assert_eq!(peer, Some(sender.local_addr().unwrap()));
+        let opened: Vec<Vec<u8>> = backlog
+            .iter()
+            .map(|frame| crypto.open(frame).unwrap())
+            .collect();
+        assert_eq!(opened, vec![b"new 0".to_vec(), b"new 1".to_vec()]);
+    }
+
+    #[test]
+    fn media_from_a_socket_other_than_the_challenged_one_is_not_buffered() {
+        let crypto: SharedMediaCrypto = Arc::new(MediaSessionCrypto::new(test_key(4)));
+        let host_keys = secure_channel::media_keys(&test_key(4));
+        let host_tx = secure_channel::DatagramSealer::new(host_keys.s2c);
+        let prepared =
+            PreparedUdpReceiver::bind(0, "127.0.0.1".into(), Arc::clone(&crypto)).unwrap();
+        let port = prepared.port().unwrap();
+        let challenged = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let retired = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let challenge = [CHALLENGE_PREFIX, b"challenged-socket".as_slice()].concat();
+        challenged
+            .send_to(&host_tx.seal(&challenge).unwrap(), ("127.0.0.1", port))
+            .unwrap();
+        let mut echo = [0u8; 256];
+        let (size, _) = challenged.recv_from(&mut echo).unwrap();
+        let host_rx = secure_channel::DatagramSealer::new(host_keys.c2s);
+        assert_eq!(host_rx.open(&echo[..size]).unwrap(), challenge);
+        retired
+            .send_to(&host_tx.seal(b"late tail").unwrap(), ("127.0.0.1", port))
+            .unwrap();
+        challenged
+            .send_to(&host_tx.seal(b"current").unwrap(), ("127.0.0.1", port))
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+
+        let (_, handed, _, backlog) = prepared.into_socket_media_crypto_and_backlog().unwrap();
+        let opened: Vec<Vec<u8>> = backlog
+            .iter()
+            .map(|frame| handed.open(frame).unwrap())
+            .collect();
+        assert_eq!(opened, vec![b"current".to_vec()]);
+    }
+
+    #[test]
+    fn only_fresh_challenges_replace_the_peer_and_clear_buffered_media() {
+        let crypto: SharedMediaCrypto = Arc::new(MediaSessionCrypto::new(test_key(5)));
+        let host_keys = secure_channel::media_keys(&test_key(5));
+        let prepared =
+            PreparedUdpReceiver::bind(0, "127.0.0.1".into(), Arc::clone(&crypto)).unwrap();
+        let port = prepared.port().unwrap();
+        let first = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let second = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let host_tx = secure_channel::DatagramSealer::new(host_keys.s2c);
+        let host_rx = secure_channel::DatagramSealer::new(host_keys.c2s);
+        let prove = |socket: &UdpSocket, nonce: &str| {
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let challenge = [CHALLENGE_PREFIX, nonce.as_bytes()].concat();
+            socket
+                .send_to(&host_tx.seal(&challenge).unwrap(), ("127.0.0.1", port))
+                .unwrap();
+            let mut echo = [0u8; 256];
+            let (size, _) = socket.recv_from(&mut echo).unwrap();
+            assert_eq!(host_rx.open(&echo[..size]).unwrap(), challenge);
+        };
+        prove(&first, "first-attempt");
+        first
+            .send_to(&host_tx.seal(b"stale").unwrap(), ("127.0.0.1", port))
+            .unwrap();
+        prove(&first, "first-attempt");
+        prove(&second, "second-attempt");
+        second
+            .send_to(&host_tx.seal(b"fresh").unwrap(), ("127.0.0.1", port))
+            .unwrap();
+        prove(&second, "second-attempt");
+        prove(&first, "first-attempt");
+
+        let (_, handed, peer, backlog) = prepared.into_socket_media_crypto_and_backlog().unwrap();
+        assert_eq!(peer, Some(second.local_addr().unwrap()));
+        let opened: Vec<Vec<u8>> = backlog
+            .iter()
+            .map(|frame| handed.open(frame).unwrap())
+            .collect();
+        assert_eq!(opened, vec![b"fresh".to_vec()]);
     }
 
     #[test]

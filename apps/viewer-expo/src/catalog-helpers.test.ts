@@ -14,11 +14,23 @@ vi.mock("./session", () => ({
   isRequestContextCurrent: vi.fn(() => true),
 }));
 
-import { catalogErrorMessage, catalogMediaHost, isExternalRouteAddress, requestWithReconnect, requestForCurrentSelection } from "./catalog-helpers";
+import { catalogErrorMessage, catalogMediaHost, isExternalRouteAddress, recentStreamsFirst, requestWithReconnect, requestForCurrentSelection } from "./catalog-helpers";
 import { bindRequestContext, captureRequestContext, controlHost, isRequestContextCurrent, reconnectHost } from "./session";
 import { AmbiguousControlError } from "./control-error";
 import type { SessionRequestContext } from "./session";
 import { setCurrentLanguage } from "./language-store";
+
+describe("recent streams first", () => {
+  it("orders screens from the most recently opened without mutating the input", () => {
+    const first = { startedAt: 10, port: 5001 };
+    const second = { startedAt: 30, port: 5002 };
+    const third = { startedAt: 20, port: 5003 };
+    const input = [first, second, third];
+    expect(recentStreamsFirst(input)).toEqual([second, third, first]);
+    expect(input).toEqual([first, second, third]);
+    expect(recentStreamsFirst([])).toEqual([]);
+  });
+});
 
 describe("external route detection", () => {
   it("treats tailnet and public addresses as external", () => {
