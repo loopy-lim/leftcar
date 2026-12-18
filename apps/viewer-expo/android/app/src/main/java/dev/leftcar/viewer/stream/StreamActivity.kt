@@ -1376,8 +1376,14 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     private var shortcutDialog: android.app.AlertDialog? = null
 
+    internal fun shortcutsAvailable(): Boolean =
+        !released && !isFinishing && !isDestroyed &&
+            (shortcutDialog?.isShowing == true || ViewerNative.inputStatus(instanceId) == 1)
+
     internal fun openShortcuts(): Boolean {
-        if (released || ViewerNative.inputStatus(instanceId) != 1 || shortcutDialog?.isShowing == true) return false
+        if (released || isFinishing || isDestroyed) return false
+        if (shortcutDialog?.isShowing == true) return true
+        if (ViewerNative.inputStatus(instanceId) != 1) return false
         shortcutDialog = showShortcutDialog(this) { key, modifiers ->
             val ok = sendShortcut(key, modifiers) { code, mask, down ->
                 !released && ViewerNative.inputStatus(instanceId) == 1 && sendKeyUnlocked(code, 0, mask, down, 0)

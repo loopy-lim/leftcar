@@ -25,12 +25,9 @@ export function requestForCurrentSelection(expectedHost: string): StreamControlR
   };
 }
 
-/** 단축키는 여러 창이 열려 있어도 가장 최근에 연 화면으로 보낸다. */
-export function latestStartedStream<T extends { startedAt: number }>(streams: readonly T[]): T | null {
-  return streams.reduce<T | null>(
-    (latest, item) => !latest || item.startedAt >= latest.startedAt ? item : latest,
-    null,
-  );
+/** 단축키는 가장 최근에 연 화면부터 시도한다. 입력이 막힌 창은 건너뛴다. */
+export function recentStreamsFirst<T extends { startedAt: number }>(streams: readonly T[]): T[] {
+  return [...streams].sort((a, b) => b.startedAt - a.startedAt);
 }
 
 const HIDABLE_DISPLAY_LABELS = ["leftcar hub", "leftcarhub"];

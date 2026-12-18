@@ -59,7 +59,7 @@ import {
   catalogErrorMessage,
   isExternalRouteAddress,
   isHubDisplay,
-  latestStartedStream,
+  recentStreamsFirst,
   requestWithReconnect,
   requestForCurrentSelection,
 } from "./catalog-helpers";
@@ -1207,10 +1207,14 @@ export function useCatalogModel() {
 
   const xrDevice = useXrDevice();
   const openShortcutPicker = useCallback(async (): Promise<boolean> => {
-    const target = latestStartedStream(streams);
-    const opened = target ? await launcher?.openShortcutDialog?.(`src-${target.port}`) : false;
-    if (!opened) setError(currentTranslation().viewer.sendShortcutUnavailable);
-    return opened === true;
+    for (const stream of recentStreamsFirst(streams)) {
+      if (await launcher?.openShortcutDialog?.(`src-${stream.port}`)) {
+        setError(null);
+        return true;
+      }
+    }
+    setError(currentTranslation().viewer.sendShortcutUnavailable);
+    return false;
   }, [streams]);
 
   const visibleError =
