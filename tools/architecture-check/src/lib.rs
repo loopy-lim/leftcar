@@ -136,6 +136,9 @@ pub fn check_workspace(ws: &Workspace) -> Vec<Violation> {
         ("secure-channel", &[]),
         // 안드로이드 키코드 기본표(단일 소스) — 데이터 전용 무의존 하위 계층.
         ("keymap", &[]),
+        // mDNS 컴퓨터 검색(데스크톱·Android 공유) — 외부 mdns-sd만 쓰는 무내부의존
+        // 하위 계층. NSH 확장(leftcar-host-native·leftcar-viewer-native)이 같이 쓴다.
+        ("viewer-discovery", &[]),
         ("media-model", &["domain"]),
         ("control-contract", &["domain", "media-model"]),
         ("session", &["domain"]),
