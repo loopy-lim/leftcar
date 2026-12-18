@@ -130,17 +130,16 @@ impl PreparedUdpReceiver {
                                     // requests and 1Hz feedback never leave the
                                     // device and the Host kills the stream as
                                     // "feedback timeout".
-                                    if let Some(opened) =
-                                        worker_crypto.open_challenge(&packet[..size])
+                                    if let Some((opened, fresh)) =
+                                        worker_crypto.open_challenge_with_freshness(&packet[..size])
                                     {
-                                        worker_crypto.establish();
                                         prepared_log(&format!(
                                             "prepared[{worker_port}]: challenge {size}B opened, echoing"
                                         ));
-                                        *worker_peer.lock().unwrap() = Some(peer);
-                                        // Media buffered for an earlier attempt belongs to a
-                                        // socket the Host has already retired.
-                                        worker_pending.lock().unwrap().clear();
+                                        if fresh {
+                                            *worker_peer.lock().unwrap() = Some(peer);
+                                            worker_pending.lock().unwrap().clear();
+                                        }
                                         if let Some(reply) = worker_crypto.seal(&opened) {
                                             let _ = worker_socket.send_to(&reply, peer);
                                         }
@@ -401,7 +400,7 @@ mod tests {
     }
 
     #[test]
-    fn a_second_challenge_drops_media_buffered_for_the_previous_attempt() {
+    fn only_fresh_challenges_replace_the_peer_and_clear_buffered_media() {
         let crypto: SharedMediaCrypto = Arc::new(MediaSessionCrypto::new(test_key(5)));
         let host_keys = secure_channel::media_keys(&test_key(5));
         let prepared =
@@ -412,6 +411,9 @@ mod tests {
         let host_tx = secure_channel::DatagramSealer::new(host_keys.s2c);
         let host_rx = secure_channel::DatagramSealer::new(host_keys.c2s);
         let prove = |socket: &UdpSocket, nonce: &str| {
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
             let challenge = [CHALLENGE_PREFIX, nonce.as_bytes()].concat();
             socket
                 .send_to(&host_tx.seal(&challenge).unwrap(), ("127.0.0.1", port))
@@ -424,12 +426,13 @@ mod tests {
         first
             .send_to(&host_tx.seal(b"stale").unwrap(), ("127.0.0.1", port))
             .unwrap();
-        std::thread::sleep(Duration::from_millis(20));
+        prove(&first, "first-attempt");
         prove(&second, "second-attempt");
         second
             .send_to(&host_tx.seal(b"fresh").unwrap(), ("127.0.0.1", port))
             .unwrap();
-        std::thread::sleep(Duration::from_millis(50));
+        prove(&second, "second-attempt");
+        prove(&first, "first-attempt");
 
         let (_, handed, peer, backlog) = prepared.into_socket_media_crypto_and_backlog().unwrap();
         assert_eq!(peer, Some(second.local_addr().unwrap()));
