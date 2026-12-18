@@ -346,7 +346,10 @@ mod tests {
         let (size, _) = sender.recv_from(&mut echo).unwrap();
         let host_rx = secure_channel::DatagramSealer::new(host_keys.c2s);
         assert_eq!(host_rx.open(&echo[..size]).unwrap(), challenge);
-        let fresh = [restarted.seal(b"new 0").unwrap(), restarted.seal(b"new 1").unwrap()];
+        let fresh = [
+            restarted.seal(b"new 0").unwrap(),
+            restarted.seal(b"new 1").unwrap(),
+        ];
         for frame in &fresh {
             sender.send_to(frame, ("127.0.0.1", port)).unwrap();
         }
