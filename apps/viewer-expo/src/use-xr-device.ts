@@ -6,7 +6,7 @@ const launcher = NativeModules.StreamLauncher as StreamLauncher | undefined;
 let xrDeviceQuery: Promise<boolean> | null = null;
 
 function queryXrDevice(): Promise<boolean> {
-  xrDeviceQuery ??= launcher?.isXrDevice?.() ?? Promise.resolve(false);
+  xrDeviceQuery ??= launcher?.isXrDevice?.().catch(() => false) ?? Promise.resolve(false);
   return xrDeviceQuery;
 }
 
