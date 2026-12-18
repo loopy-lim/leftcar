@@ -2110,6 +2110,8 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
         if (isFinishing) notifyWindowClosed()
         inputLanguageMonitor.stop()
         closeConfirmation?.dismiss()
+        shortcutDialog?.dismiss()
+        shortcutDialog = null
         android.util.Log.i("LeftcarStream", "window destroyed port=$port finishing=$isFinishing configuration=$isChangingConfigurations")
         displayClock.stop()
         displayClockThread.quitSafely()

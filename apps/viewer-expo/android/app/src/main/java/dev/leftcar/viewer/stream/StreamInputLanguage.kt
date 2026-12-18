@@ -9,17 +9,9 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 
-/**
- * 물리 키보드가 있을 때만 Caps Lock으로 IME 언어가 바뀌므로, 그때만 Host 입력
- * 소스를 맞춘다. 없는 기기에서도 로컬 언어는 알고 있는 것으로 답해 한/영 키를
- * Android가 그대로 소비하게 한다.
- */
+/** 물리 키보드가 있을 때만 Caps Lock으로 IME 언어가 바뀌므로, 그때만 Host 입력 소스를 맞춘다. */
 internal fun hardwareKeyboardAttached(keyboard: Int): Boolean =
     keyboard == Configuration.KEYBOARD_QWERTY
-
-/** Host로 보내는 함수를 물리 키보드가 있을 때만 통과시킨다. 없으면 보내지 않고 동기화된 것으로 답한다. */
-internal fun languageSender(hardwareKeyboard: Boolean, send: (Int) -> Boolean): (Int) -> Boolean =
-    if (hardwareKeyboard) send else { _ -> true }
 
 /** Actual IME language wins over the physical keyboard's layout hint. */
 internal fun streamInputLanguage(tag: String, locale: String, physicalHint: String): Int? {
@@ -34,8 +26,8 @@ internal fun streamInputLanguage(tag: String, locale: String, physicalHint: Stri
 internal class StreamInputLanguageSync {
     private var sent: Int? = null
     fun reset() { sent = null }
-    fun update(language: Int?, active: Boolean, send: (Int) -> Boolean): Boolean {
-        if (!active || language == null) { reset(); return false }
+    fun update(language: Int?, hardwareKeyboard: Boolean, send: (Int) -> Boolean): Boolean {
+        if (!hardwareKeyboard || language == null) { reset(); return false }
         if (sent == language) return true
         if (!send(language)) { reset(); return false }
         sent = language
@@ -94,12 +86,12 @@ internal class StreamInputLanguageMonitor(
     fun refresh(): Boolean {
         if (!started || !active()) { sync.reset(); return false }
         val subtype = (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-            .currentInputMethodSubtype ?: return false
+            .currentInputMethodSubtype ?: run { sync.reset(); return false }
         val hint = if (Build.VERSION.SDK_INT >= 34) subtype.physicalKeyboardHintLanguageTag?.toLanguageTag().orEmpty() else ""
-        val deliver = languageSender(
+        return sync.update(
+            streamInputLanguage(subtype.languageTag, subtype.locale, hint),
             hardwareKeyboardAttached(context.resources.configuration.keyboard),
             send,
         )
-        return sync.update(streamInputLanguage(subtype.languageTag, subtype.locale, hint), true, deliver)
     }
 }

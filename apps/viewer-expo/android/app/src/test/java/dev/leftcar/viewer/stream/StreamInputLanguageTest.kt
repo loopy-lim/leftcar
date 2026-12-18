@@ -18,7 +18,7 @@ class StreamInputLanguageTest {
         assertNull(streamInputLanguage("", "", ""))
     }
 
-    @Test fun `only active streams send language and retries do not toggle twice`() {
+    @Test fun `repeated observations with a keyboard send each language change once`() {
         val sync = StreamInputLanguageSync()
         val sent = mutableListOf<Int>()
         val send: (Int) -> Boolean = { sent.add(it); true }
@@ -44,22 +44,15 @@ class StreamInputLanguageTest {
         assertFalse(sync.update(null, true) { fail("unknown language must not be sent"); true })
     }
 
-    @Test fun `without a hardware keyboard the language stays local and still counts as synced`() {
+    @Test fun `without a keyboard allow fallback and resend the same language on attachment`() {
         val sync = StreamInputLanguageSync()
         val sent = mutableListOf<Int>()
         val send: (Int) -> Boolean = { sent.add(it); true }
-        val local = languageSender(hardwareKeyboard = false, send = send)
-        assertTrue(sync.update(2, true, local))
+        assertFalse(sync.update(2, hardwareKeyboard = false, send = send))
         assertTrue(sent.isEmpty())
-        sync.reset()
-        assertTrue(sync.update(2, true, local))
-        assertTrue(sent.isEmpty())
-    }
-
-    @Test fun `with a hardware keyboard the language reaches the Host`() {
-        val sent = mutableListOf<Int>()
-        val send: (Int) -> Boolean = { sent.add(it); true }
-        assertTrue(languageSender(hardwareKeyboard = true, send = send)(2))
-        assertEquals(listOf(2), sent)
+        assertTrue(sync.update(2, hardwareKeyboard = true, send = send))
+        assertFalse(sync.update(2, hardwareKeyboard = false, send = send))
+        assertTrue(sync.update(2, hardwareKeyboard = true, send = send))
+        assertEquals(listOf(2, 2), sent)
     }
 }
