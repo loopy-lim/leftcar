@@ -44,21 +44,22 @@ class StreamInputLanguageTest {
         assertFalse(sync.update(null, true) { fail("unknown language must not be sent"); true })
     }
 
-    @Test fun `a rebind adopts the observed language instead of pushing it`() {
+    @Test fun `without a hardware keyboard the language stays local and still counts as synced`() {
         val sync = StreamInputLanguageSync()
         val sent = mutableListOf<Int>()
         val send: (Int) -> Boolean = { sent.add(it); true }
-        assertTrue(sync.update(2, true, send))
-        sync.hold(2)
-        assertFalse(sync.update(1, false, send))
-        assertFalse(sync.update(1, true, send))
-        assertFalse(sync.update(1, true, send))
-        assertTrue(sync.update(1, true, send))
+        val local = languageSender(hardwareKeyboard = false, send = send)
+        assertTrue(sync.update(2, true, local))
+        assertTrue(sent.isEmpty())
+        sync.reset()
+        assertTrue(sync.update(2, true, local))
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun `with a hardware keyboard the language reaches the Host`() {
+        val sent = mutableListOf<Int>()
+        val send: (Int) -> Boolean = { sent.add(it); true }
+        assertTrue(languageSender(hardwareKeyboard = true, send = send)(2))
         assertEquals(listOf(2), sent)
-        assertTrue(sync.update(2, true, send))
-        assertEquals(listOf(2, 2), sent)
-        sync.clear()
-        assertTrue(sync.update(1, true, send))
-        assertEquals(listOf(2, 2, 1), sent)
     }
 }
