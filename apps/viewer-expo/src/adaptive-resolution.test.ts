@@ -647,4 +647,24 @@ describe("upshift retry backoff", () => {
     }
     expect(state.cooldownUntilMs).toBe(nowMs + 300_000);
   });
+
+  it("counts an upshift failure only once the downshift lands", () => {
+    let state = seedAdaptiveResolutionState(sourceTarget, { width: 2560, height: 1440, fps: 60 });
+    state = recordAdaptiveResolutionResult(state, upshift, true, 20_000).state;
+    const blocked = observeAdaptiveResolution(
+      observeAdaptiveResolution(state, observation(30_000, congested)).state,
+      observation(31_000, congested),
+    );
+    expect(blocked.action.kind).toBe("downshift");
+    state = recordAdaptiveResolutionResult(blocked.state, blocked.action, false, 31_000).state;
+    expect(state.upshiftFailures).toBe(0);
+    const landed = observeAdaptiveResolution(
+      observeAdaptiveResolution(state, observation(37_000, congested)).state,
+      observation(38_000, congested),
+    );
+    expect(landed.action.kind).toBe("downshift");
+    state = recordAdaptiveResolutionResult(landed.state, landed.action, true, 38_000).state;
+    expect(state.upshiftFailures).toBe(1);
+    expect(state.cooldownUntilMs).toBe(38_000 + 5_000);
+  });
 });

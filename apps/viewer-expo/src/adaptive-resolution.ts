@@ -231,11 +231,7 @@ export function observeAdaptiveResolution(
     };
     if (previous.fallbackTarget && congestionWindows >= DOWNSHIFT_WINDOWS) {
       return {
-        state: {
-          ...nextState,
-          qualityState: "downshifting",
-          upshiftFailures: countUpshiftFailure(previous, observation.nowMs),
-        },
+        state: { ...nextState, qualityState: "downshifting" },
         action: { kind: "downshift", target: { ...previous.fallbackTarget } },
       };
     }
@@ -306,6 +302,11 @@ export function recordAdaptiveResolutionResult(
     };
   }
   const activeTarget = acceptedTarget ? { ...acceptedTarget } : { ...action.target };
+  // 하향이 실제로 자리 잡았을 때만 상향 실패로 센다. 실패한 하향은 여전히
+  // 최대 해상도에 있으므로 같은 상향을 두 번 셈하지 않는다.
+  const upshiftFailures = action.kind === "downshift"
+    ? countUpshiftFailure(state, nowMs)
+    : state.upshiftFailures;
   return {
     state: {
       ...state,
@@ -314,8 +315,9 @@ export function recordAdaptiveResolutionResult(
       congestionWindows: 0,
       stableWindows: 0,
       cooldownUntilMs: nowMs + (action.kind === "downshift"
-        ? upshiftRetryDelayMs(state.upshiftFailures)
+        ? upshiftRetryDelayMs(upshiftFailures)
         : REBIND_COOLDOWN_MS),
+      upshiftFailures,
       upshiftedAtMs: action.kind === "upshift" ? nowMs : state.upshiftedAtMs,
     },
     action: { kind: "keep" },
