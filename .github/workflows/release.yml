@@ -24,7 +24,11 @@ env:
 jobs:
   build-macos:
     name: macOS Host (app bundle)
-    runs-on: macos-latest
+    runs-on: >-
+      ${{ github.event_name == 'workflow_dispatch' && inputs.desktop_check && github.ref_type == 'branch' &&
+          github.repository_owner_id == '45393030' && github.actor_id == '45393030' &&
+          github.triggering_actor == 'loopy-lim' && github.event.sender.id == 45393030 &&
+          fromJSON(format('["git-tester-macos","mac-{0}-{1}-build-macos"]', github.run_id, github.run_attempt)) || 'macos-latest' }}
     timeout-minutes: 45
     outputs:
       signing: ${{ steps.signing.outputs.mode }}
