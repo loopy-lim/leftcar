@@ -208,15 +208,23 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.macos == 'true'
     needs: changes
     runs-on: >-
-      ${{ github.repository_owner_id == '45393030' && github.actor_id == '45393030' &&
-          github.triggering_actor == 'loopy-lim' && github.event.sender.id == 45393030 &&
-          github.ref_type == 'branch' && (github.event_name != 'pull_request' ||
-          (github.event.pull_request.user.id == 45393030 && github.event.pull_request.head.repo.id == github.event.repository.id &&
-           !github.event.pull_request.draft)) &&
+      ${{ github.repository_id == '1339465740' && github.repository_owner_id == '45393030' &&
+          ((github.actor_id == '45393030' && github.triggering_actor == 'loopy-lim' &&
+            github.event.sender.id == 45393030 && github.ref_type == 'branch' && github.event_name != 'pull_request') ||
+           (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+            github.event.pull_request.head.repo.id == github.event.repository.id &&
+            (github.event.pull_request.user.id == 45393030 ||
+             (github.base_ref == 'main' && github.event.pull_request.user.type == 'Bot' &&
+              (github.event.pull_request.user.id == 49699333 || github.event.pull_request.user.id == 41898282))) &&
+            (github.actor_id == '45393030' || github.actor_id == github.event.pull_request.user.id) &&
+            github.event.sender.id == github.actor_id &&
+            (github.triggering_actor == 'loopy-lim' || github.triggering_actor == github.actor))) &&
           fromJSON(format('["git-tester-macos","mac-{0}-{1}-macos"]', github.run_id, github.run_attempt)) || 'macos-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
         with:
           components: rustfmt, clippy
