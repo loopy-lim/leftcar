@@ -207,7 +207,13 @@ jobs:
     name: macOS Host (shim, Swift policies, Host crate)
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.macos == 'true'
     needs: changes
-    runs-on: macos-latest
+    runs-on: >-
+      ${{ github.repository_owner_id == '45393030' && github.actor_id == '45393030' &&
+          github.triggering_actor == 'loopy-lim' && github.event.sender.id == 45393030 &&
+          github.ref_type == 'branch' && (github.event_name != 'pull_request' ||
+          (github.event.pull_request.user.id == 45393030 && github.event.pull_request.head.repo.id == github.event.repository.id &&
+           !github.event.pull_request.draft)) &&
+          fromJSON(format('["git-tester-macos","mac-{0}-{1}-macos"]', github.run_id, github.run_attempt)) || 'macos-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -242,15 +248,15 @@ jobs:
       - name: Swift policy tests (one shim archive, linked test binaries)
         run: |
           set -euo pipefail
-          zsh tools/build-macos-capture-shim.zsh core /tmp/leftcar-shim-core
-          zsh tools/build-macos-capture-shim.zsh split-policy-test /tmp/leftcar-split-policy-test
+          zsh tools/build-macos-capture-shim.zsh core "$RUNNER_TEMP/leftcar-shim-core"
+          zsh tools/build-macos-capture-shim.zsh split-policy-test "$RUNNER_TEMP/leftcar-split-policy-test"
           modes=(audio-ownership-test policy-test retransmit-ring-test udp-packet-size-test peer-congestion-test congestion-cut-test udp-frame-budget-test pacing-clock-test)
           for mode in "${modes[@]}"; do
-            zsh tools/build-macos-capture-shim.zsh linked-test /tmp/leftcar-shim-core "$mode" "/tmp/leftcar-$mode"
+            zsh tools/build-macos-capture-shim.zsh linked-test "$RUNNER_TEMP/leftcar-shim-core" "$mode" "$RUNNER_TEMP/leftcar-$mode"
           done
-          /tmp/leftcar-split-policy-test
+          "$RUNNER_TEMP/leftcar-split-policy-test"
           for mode in "${modes[@]}"; do
-            "/tmp/leftcar-$mode"
+            "$RUNNER_TEMP/leftcar-$mode"
           done
           echo "Full shim compiled once; Foundation split, retransmit, congestion and pacing policies executed; hardware/capture UNVERIFIED" >> "$GITHUB_STEP_SUMMARY"
 
