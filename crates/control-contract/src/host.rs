@@ -206,6 +206,58 @@ fn add_numbers(input: AddNumbersInput) -> unikit_bridge::Result<AddNumbersOutput
     })
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct CheckDiscoveredHostInput {
+    pub host: String,
+    pub port: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct CheckDiscoveredHostOutput {
+    pub nearby: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PairingCodeInput {
+    pub code: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PairingCodeOutput {
+    pub digits: Option<String>,
+}
+
+#[command]
+fn normalize_pairing_code(input: PairingCodeInput) -> unikit_bridge::Result<PairingCodeOutput> {
+    let code = input.code.trim();
+    let valid = code.len() == 6 && code.bytes().all(|byte| byte.is_ascii_digit());
+    Ok(PairingCodeOutput {
+        digits: valid.then(|| code.to_owned()),
+    })
+}
+
+#[command]
+fn check_discovered_host(
+    input: CheckDiscoveredHostInput,
+) -> unikit_bridge::Result<CheckDiscoveredHostOutput> {
+    let addr = match input.host.split_once('%') {
+        Some((addr, scope))
+            if addr.contains(':')
+                && !scope.is_empty()
+                && scope
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')) =>
+        {
+            addr
+        }
+        _ => &input.host,
+    };
+    Ok(CheckDiscoveredHostOutput {
+        nearby: (1..=65535).contains(&input.port)
+            && addr.parse().is_ok_and(domain::discovery::nearby_address),
+    })
+}
+
 // -- v1 stream control (docs/plans/2026-08-18-rn-tauri-rebuild-design.md) -----
 // Stateful commands dispatched by the host control server (not the pure
 // rustra Package) — types live here so the contract stays in one place.
@@ -1097,6 +1149,8 @@ pub enum HostEvent {
 pub fn host_package() -> Package {
     Package::builder("leftcar.host.control")
         .command_fn(add_numbers)
+        .command_fn(check_discovered_host)
+        .command_fn(normalize_pairing_code)
         .build()
 }
 

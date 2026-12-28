@@ -1,6 +1,5 @@
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 use std::collections::BTreeMap;
-use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
 const SERVICE: &str = "_leftcar._tcp.local.";
@@ -19,11 +18,7 @@ fn update(found: &mut BTreeMap<String, Computer>, event: ServiceEvent) {
             let Some(ip) = service
                 .get_addresses()
                 .iter()
-                .filter_map(|ip| match ip {
-                    IpAddr::V4(ip) if ip.is_private() || ip.is_link_local() => Some(ip),
-                    IpAddr::V4(ip) if matches!(ip.octets(), [100, 64..=127, _, _]) => Some(ip),
-                    _ => None,
-                })
+                .filter(|ip| ip.is_ipv4() && domain::discovery::nearby_address(**ip))
                 .min()
             else {
                 return;

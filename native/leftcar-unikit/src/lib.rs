@@ -35,6 +35,27 @@ mod tests {
     }
 
     #[test]
+    fn discovery_command_checks_android_service_endpoints() {
+        for (host, port, nearby) in [
+            ("192.168.0.42", 7777, true),
+            ("fe80::1%wlan0", 7777, true),
+            ("192.168.0.42", 65536, false),
+            ("192.168.0.42%wlan0", 7777, false),
+            ("fe80::1%", 7777, false),
+            ("127.0.0.1", 7777, false),
+            ("example.org", 7777, false),
+        ] {
+            let out = package()
+                .invoke_json(
+                    "checkDiscoveredHost",
+                    serde_json::json!({"host":host,"port":port}),
+                )
+                .unwrap();
+            assert_eq!(out, serde_json::json!({"nearby":nearby}));
+        }
+    }
+
+    #[test]
     fn native_entry_target_is_registered_for_generated_ffi() {
         let _ = package();
         assert_eq!(

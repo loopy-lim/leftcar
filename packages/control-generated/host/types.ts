@@ -13,3 +13,20 @@ export type AddNumbersOutput = {
   value: number | bigint;
 };
 
+export type CheckDiscoveredHostInput = {
+  host: string;
+  port: number;
+};
+
+export type CheckDiscoveredHostOutput = {
+  nearby: boolean;
+};
+
+export type PairingCodeInput = {
+  code: string;
+};
+
+export type PairingCodeOutput = {
+  digits?: string | null;
+};
+

@@ -32,7 +32,7 @@
 - `sudo apt install ./Leftcar-Host-*_amd64.deb`로 설치하고 앱 메뉴에서 **Leftcar**를 엽니다. AppImage도 같은 앱을 엽니다. FUSE 없이 실행하려면 `--appimage-extract-and-run`을 붙입니다.
 - Leftcar에서 **내 화면 공유** 또는 **다른 컴퓨터에 연결**을 선택합니다. 화면 공유가 지원되지 않는 Linux 세션에서는 화면 보기로 바로 들어갑니다.
 - NVIDIA 하드웨어 인코더를 쓸 수 없으면 H.264 소프트웨어 폴백에 시스템 `openh264`가 필요합니다. deb 의존성에는 들어 있지 않습니다.
-- Linux 컴퓨터의 화면을 실제 Android 뷰어로 받는 것은 아직 확인하지 못했습니다. macOS·Windows에서는 컴퓨터와 화면 목록까지만 되고 영상 창은 Linux에서만 열립니다.
+- Linux 컴퓨터의 화면을 실제 Android 뷰어로 받는 것은 아직 확인하지 못했습니다. macOS·Windows 뷰어의 원격 화면 재생에는 OpenH264가 필요하며 실기기 검증 전입니다.
 
 ### Android 뷰어 (`Leftcar-Viewer-*.apk`)
 

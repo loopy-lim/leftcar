@@ -6,4 +6,5 @@ license.workspace = true
 publish = false
 
 [dependencies]
+domain.workspace = true
 mdns-sd = "0.11"

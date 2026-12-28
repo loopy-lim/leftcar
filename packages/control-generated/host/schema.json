@@ -40,6 +40,72 @@
           }
         }
       }
+    },
+    {
+      "name": "checkDiscoveredHost",
+      "commandId": 2,
+      "inputType": "CheckDiscoveredHostInput",
+      "outputType": "CheckDiscoveredHostOutput",
+      "inputSchema": {
+        "title": "CheckDiscoveredHostInput",
+        "type": "object",
+        "required": [
+          "host",
+          "port"
+        ],
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0.0
+          }
+        }
+      },
+      "outputSchema": {
+        "title": "CheckDiscoveredHostOutput",
+        "type": "object",
+        "required": [
+          "nearby"
+        ],
+        "properties": {
+          "nearby": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "normalizePairingCode",
+      "commandId": 3,
+      "inputType": "PairingCodeInput",
+      "outputType": "PairingCodeOutput",
+      "inputSchema": {
+        "title": "PairingCodeInput",
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "title": "PairingCodeOutput",
+        "type": "object",
+        "properties": {
+          "digits": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
     }
   ]
 }

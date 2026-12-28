@@ -40,7 +40,9 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
       const openLabel = await openDisplay.getAttribute('aria-label');
       await page.waitForFunction(label => [...document.querySelectorAll('button[aria-label]')]
         .some(button => button.getAttribute('aria-label') === label && button.getBoundingClientRect().width < 170), openLabel);
-      await page.setViewportSize({width:1024,height:600}); await bounds(page);
+      await page.setViewportSize({width:1024,height:600});
+      await page.getByRole('tablist').locator('svg').first().waitFor();
+      await bounds(page);
       const dock = await tools.boundingBox();
       const first = await files.boundingBox();
       const last = await tools.getByRole('button', {name: copy.extendDisplayTool}).boundingBox();
@@ -202,9 +204,13 @@ const { getTranslation } = require('../../packages/ui-tokens/src');
         for (const found of viewerIo.nativeListeners.get('leftcar:host-found')) {
           found({ host: '192.168.0.42', port: 7777, name: 'Desk' });
           found({ host: '192.168.0.43', port: 7777, name: 'Other desk' });
+          found({ host: '192.0.2.1', port: 7777, name: 'Rejected address' });
+          found({ host: '192.168.0.44', port: 7777, name: 'Lost before validation' });
+          for (const lost of viewerIo.nativeListeners.get('leftcar:host-lost')) lost('Lost before validation');
         }
       });
       await page.getByText(new RegExp(t.viewer.discoveredNow)).waitFor();
+      assert.equal(await page.getByText(/Rejected address|Lost before validation/).count(), 0);
       assert.equal(await desk.count(), 1);
       assert.equal(await page.getByRole('button', { name: /Other desk/ }).count(), 1);
       const after = await qr.boundingBox();

@@ -28,6 +28,7 @@ import {
   type CatalogView,
 } from "../src/control";
 import { ControlRequestError } from "../src/control-error";
+import { checkDiscoveredHost } from "../generated/commands";
 import { LocalizedError } from "../src/localized-error";
 import { readLocalIpv4Addresses } from "../src/local-ips";
 import { DEFAULT_CONTROL_PORT } from "../src/defaults";
@@ -284,25 +285,38 @@ function useHostModel() {
     useCallback(() => {
       if (!nsd) return;
       const emitter = new NativeEventEmitter(nsd as never);
-      const sub1 = emitter.addListener("leftcar:host-found", (raw) => {
+      const pending = new Map<string, FoundHost>();
+      const remove = (name: string) => {
+        pending.delete(name);
+        setFound((prev) => {
+          const next = { ...prev };
+          delete next[name];
+          return next;
+        });
+      };
+      const sub1 = emitter.addListener("leftcar:host-found", async (raw) => {
         const h = raw as FoundHost;
-        setFound((prev) => ({ ...prev, [h.host]: h }));
+        pending.set(h.name, h);
+        try {
+          const { nearby } = await checkDiscoveredHost({ host: h.host, port: h.port });
+          if (pending.get(h.name) !== h) return;
+          if (!nearby) return remove(h.name);
+          pending.delete(h.name);
+          setFound((prev) => ({ ...prev, [h.name]: h }));
+        } catch {
+          if (pending.get(h.name) !== h) return;
+          remove(h.name);
+          setDiscoveryError(true);
+        }
       });
-      const sub2 = emitter.addListener("leftcar:host-lost", (serviceName) => {
-        setFound((prev) =>
-          Object.fromEntries(
-            Object.entries(prev).filter(
-              ([, host]) => host.name !== String(serviceName),
-            ),
-          ),
-        );
-      });
+      const sub2 = emitter.addListener("leftcar:host-lost", (name) => remove(String(name)));
       const failed = emitter.addListener("leftcar:discovery-failed", () =>
         setDiscoveryError(true),
       );
       setDiscoveryError(false);
       nsd.startDiscovery();
       return () => {
+        pending.clear();
         nsd.stopDiscovery();
         sub1.remove();
         sub2.remove();
@@ -410,7 +424,7 @@ function useHostModel() {
     [found, t],
   );
 
-  const hosts = Object.values(found);
+  const hosts = [...new Map(Object.values(found).map(h => [formatHostEndpoint(h.host, h.port), h])).values()];
 
   const showDiscoveryHint = shouldShowDiscoveryHint({
     hostCount: hosts.length,
