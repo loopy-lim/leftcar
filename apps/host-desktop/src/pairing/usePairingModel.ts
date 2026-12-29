@@ -258,8 +258,6 @@ export function usePairingModel(language: SupportedLanguage, startOnOpen = false
     }
   }, [refreshDevices, t]);
 
-  // 승인 때 화면 목록이 비어 있었던 기기(화면기록 권한 전 페어링 등)를 위한
-  // 수동 화면 허용 — "승인 대기"가 뜬 그 자리에서 결정한다.
   const approveScreens = useCallback(
     async (device: PairedDevice) => {
       if (grantsBusy.current) return;

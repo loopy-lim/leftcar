@@ -38,15 +38,12 @@ async function assertActionIconMatchesLabel(button) {
         const createPairing = page.getByRole('button', { name: t.host.btnCreatePairing, exact: true }).first();
         const recheckOnFocus = colorScheme === 'light';
         const share = page.getByRole('button', { name: t.host.desktopShare, exact: true });
-        // Pairing is offered as soon as the device list is known, before the host
-        // status has answered, but it cannot run yet.
         await page.waitForFunction(() => pendingCount('list_paired_device_state') > 0);
         await page.evaluate(() => settle('list_paired_device_state', 'status unavailable', true));
         await share.waitFor();
         assert.equal(await share.isDisabled(), true);
         await settleMacStatus(page);
         assert.equal(await createPairing.count(), 0);
-        // First run: neither macOS permission is asked for while no viewer is paired.
         assert.equal(await screenTitle.count(), 0);
         assert.equal(await inputTitle.count(), 0);
         assert.equal(await page.evaluate(() => pendingCount('begin_pairing')), 0);
@@ -72,8 +69,6 @@ async function assertActionIconMatchesLabel(button) {
         assert.equal(await inputTitle.count(), 0);
         await page.keyboard.press('Escape');
         await devicesDialog.waitFor({ state: 'detached' });
-        // A paired viewer can open a screen, so the missing screen permission is
-        // named once, beside the way to fix it — and nothing asks for input.
         const paired = { revision: 1, devices: [{ device_id: 'test', connected: true }] };
         await settleMacStatus(page, { list_paired_device_state: paired });
         await screenTitle.waitFor();

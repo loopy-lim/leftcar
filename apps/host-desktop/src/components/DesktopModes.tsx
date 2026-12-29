@@ -38,8 +38,6 @@ export function DesktopModes({ t, onShare, shareDisabled }: DesktopModesProps) {
   const failureNotice = failure && <Text {...{ role: "alert" }} style={body}>{t.host.desktopViewFailed} {failure}</Text>;
 
   if (!onShare) {
-    // While a stream is running the other role is a shortcut beside the list,
-    // not a second heading above it.
     return (
       <View style={row}>
         {connectAction}

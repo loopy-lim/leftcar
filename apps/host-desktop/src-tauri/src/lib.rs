@@ -121,9 +121,6 @@ struct ControlEndpoint {
     port: u16,
 }
 
-/// Report a fatal startup failure without panicking. A message dialog is the
-/// only way to reach users when no window exists yet; without it the app
-/// exits silently and users report "the app does not launch".
 fn fatal_startup_error(message: String) -> ! {
     eprintln!("Leftcar Host startup failed: {message}");
     let _ = rfd::MessageDialog::new()
@@ -159,8 +156,6 @@ fn ensure_debug_dev_server_available() {
     ));
 }
 
-/// Probe targets for a dev server port: both IP loopback variants plus
-/// whatever `localhost` resolves to on this host (deduplicated).
 #[cfg(any(debug_assertions, test))]
 fn loopback_candidates(port: u16) -> Vec<std::net::SocketAddr> {
     let mut candidates = vec![
@@ -177,16 +172,13 @@ fn loopback_candidates(port: u16) -> Vec<std::net::SocketAddr> {
     candidates
 }
 
-/// The dev server is up if any loopback candidate accepts a connection.
 #[cfg(any(debug_assertions, test))]
 fn dev_server_reachable_on_any(addrs: &[std::net::SocketAddr]) -> bool {
-    addrs.iter().any(|addr| dev_server_reachable(*addr))
+    addrs.iter().copied().any(probe_dev_server_with_retries)
 }
 
-/// Probe the dev server with short retries so a `tauri dev` startup race
-/// (the binary spawning before vite begins listening) does not false-positive.
 #[cfg(any(debug_assertions, test))]
-fn dev_server_reachable(addr: std::net::SocketAddr) -> bool {
+fn probe_dev_server_with_retries(addr: std::net::SocketAddr) -> bool {
     for _ in 0..10 {
         if std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(500))
             .is_ok()
@@ -209,8 +201,6 @@ fn get_view_settings(
 pub fn run() {
     #[cfg(debug_assertions)]
     ensure_debug_dev_server_available();
-    // Tauri와 무관한 기동 순서는 bootstrap 한 벌을 사이드카(leftcar-hostd)와
-    // 공유한다 — 실패 대화상자만 Tauri 앱의 몫이다.
     #[cfg(target_os = "linux")]
     let services = match bootstrap::platform_backend() {
         Ok(backend) => bootstrap::start_host_services_with_backend(|| Ok(backend)).map(Some),
@@ -345,13 +335,6 @@ pub fn run() {
                 )));
             let curtain_controller = make_curtain_controller(app.handle().clone());
             services.server.set_curtain_controller(curtain_controller);
-            // CLI(leftcar-cli)와 대시보드가 실행 중 호스트를 찾는 루프백
-            // 패널을 표준 위치(${XDG_RUNTIME_DIR}/leftcar)에 게시한다.
-            // 패널 실패는 호스트 본연의 기능을 죽이지 않는다 — 경고만 남긴다.
-            // services 필드의 소유권이 아래 app.manage들로 넘어가므로 이 시점에
-            // 패널 핸들을 먼저 조립해 둔다. 비동기 명령 완수용 런타임은 앱 전역
-            // 런타임(tauri::async_runtime — 프로세스 수명)의 핸들을 그대로
-            // 쓴다(사이드카만 자체 런타임을 만든다 — PanelHandles 문서 참고).
             let panel_handles = std::sync::Arc::new(panel::PanelHandles {
                 server: services.server.clone(),
                 pairing: services.pairing.clone(),
@@ -367,11 +350,6 @@ pub fn run() {
             app.manage(services.audit);
             app.manage(services.settings);
             app.manage(services.virtual_display.clone());
-            // G-3(artifacts/stale-connected-state-2026-09-27/report.md §2):
-            // 호스트 시작 시 이전 프로세스가 남긴 좀비 가상 디스플레이를
-            // 탐지·복구한다 — recover_stale이 create 진입에만 붙어 있던
-            // 사각지대를 닫는다. 브리지 스캔이 기동을 붙잡지 않게 워커
-            // 스레드로 미루고, 실패 좀비는 removalPending으로 보고된다.
             tauri::async_runtime::spawn_blocking({
                 let virtual_display = services.virtual_display.clone();
                 move || virtual_display.recover_stale_if_due()
@@ -387,9 +365,6 @@ pub fn run() {
             warm_display_catalog(services.warmup_backend);
             create_indicator_window(app);
 
-            // 트레이 메뉴는 웹뷰와 별개로 네이티브에서 그려지므로, settings.json에
-            // 영속된 UI 언어(웹뷰의 leftcar_lang과 같은 값)를 기동 시점에 읽어
-            // 라벨을 고른다.
             let language = app.state::<Arc<settings::SharedSettings>>().language();
             let (show_label, pairing_label, quit_label, tray_tooltip) = match language {
                 settings::HostLanguage::Ko => (
@@ -442,8 +417,6 @@ pub fn run() {
         .on_window_event(|window, event| {
             if window.label() == "main" {
                 if let WindowEvent::CloseRequested { api, .. } = event {
-                    // Closing the dashboard hides it; the control server, mDNS
-                    // advertisement, and active capture sessions keep running.
                     api.prevent_close();
                     if window.hide().is_ok() {
                         set_dashboard_dock_visibility(
@@ -477,8 +450,6 @@ pub fn run() {
             if matches!(event, tauri::RunEvent::Exit)
                 && app.try_state::<Arc<control::ControlServer>>().is_some()
             {
-                // 종료 공용 시퀀스(UPnP 3초 상한 → 승인 종료 → 가상 디스플레이
-                // 2초 상한 + 감사)는 사이드카와 bootstrap 한 벌을 공유한다.
                 bootstrap::run_exit_shutdown(
                     app.state::<Arc<upnp::UpnpMappingManager>>().inner().clone(),
                     app.state::<Arc<control::ControlServer>>().inner(),
@@ -500,8 +471,6 @@ fn show_pairing_window(app: &tauri::AppHandle) {
         let _ = window.set_focus();
         return;
     }
-    // 제목은 웹뷰 대시보드의 연결 코드 모달과 같은 문구를 언어 설정에 따라
-    // 쓴다(ui-tokens host.pairingModalTitle과 대응).
     let pairing_title = match app.state::<Arc<settings::SharedSettings>>().language() {
         settings::HostLanguage::Ko => "연결 코드 만들기",
         settings::HostLanguage::En => "Generate Pairing Code",
@@ -538,7 +507,6 @@ fn create_indicator_window(app: &tauri::App) {
         builder = builder.content_protected(true);
     }
 
-    // 주 디스플레이 우상단 — 물리 픽셀을 논리 좌표로 환산해 여백 12px에 띄운다.
     if let Ok(Some(monitor)) = app.primary_monitor() {
         let scale = monitor.scale_factor();
         let margin = 12.0;
@@ -590,8 +558,6 @@ fn make_curtain_controller(
 fn refresh_curtain_windows(app_handle: &tauri::AppHandle, show: bool) -> bool {
     let monitors = app_handle.available_monitors().unwrap_or_default();
     if monitors.is_empty() {
-        // 모니터를 못 읽으면 창을 놓을 자리가 없다 — show는 실패로 보고
-        // 다음 refresh에서 재시도하게 한다.
         return !show;
     }
     let mut applied = true;
@@ -608,7 +574,6 @@ fn refresh_curtain_windows(app_handle: &tauri::AppHandle, show: bool) -> bool {
         if app_handle.get_webview_window(&label).is_some() {
             continue;
         }
-        // 물리 좌표를 논리 좌표로 환산해 모니터 원점에 정확히 맞춘다.
         let scale = monitor.scale_factor();
         let position = monitor.position();
         let size = monitor.size();
@@ -813,10 +778,6 @@ fn approve_pending_pairing(
     let approved_device_id = state
         .approve_pending(&offer_id)
         .map_err(|e| e.to_string())?;
-    // 기본적으로 모두 허용: 사용자가 호스트에서 기기 연결을 승인하면 그 기기
-    // 한 대에 모든 화면 접근 권한을 기본으로 부여한다. 다른 기기는 이 명령이
-    // 절대 승격하지 않는다 — 기기별 승인은 그 기기의 승인 플로우에서만 결정되고,
-    // 검토 후 비워 둔 권한(거부)은 그대로 남는다.
     let device = state
         .list_device_views()
         .into_iter()
@@ -824,9 +785,9 @@ fn approve_pending_pairing(
     let Some(device) = device else {
         return Ok(());
     };
-    let fresh = device.source_grants.review_required || device.source_grants.source_ids.is_empty();
-    if !fresh {
-        // 재승인이라도 사용자가 좁혀 둔 권한을 넓히지 않는다.
+    let needs_review_or_has_no_sources =
+        device.source_grants.review_required || device.source_grants.source_ids.is_empty();
+    if !needs_review_or_has_no_sources {
         return Ok(());
     }
     let displays = server.backend().list_displays().unwrap_or_default();
@@ -883,13 +844,7 @@ fn build_virtual_display_status(
     server: &Arc<control::ControlServer>,
     manager: &Arc<virtual_display::VirtualDisplayManager>,
 ) -> virtual_display::VirtualDisplayStatusPublic {
-    // 상태 폴링에 idle 해제 재시도를 결합한다(report §6 수정안 1·2).
     server.poll_virtual_display_idle_release();
-    // G-3: 상태 조회 경로에서도 좀비 가상 디스플레이를 탐지·복구한다.
-    // 내부에 최소 간격 백오프(30s)와 try_lock이 있어 2초 폴링마다 브리지
-    // 스캔이 돌거나 진행 중인 create/remove와 겹치지 않는다. 완전히
-    // 사라지지 못한 좀비는 last_removed로 승격되어 removalPending으로
-    // 보고된다 — UI가 좀비를 '만들기'가 아니라 제거 진행 상태로 보게 한다.
     manager.recover_stale_if_due();
     manager.public_status(server.latest_viewer_metrics().map(|metrics| {
         virtual_display::ViewerDisplayMetrics {
@@ -943,7 +898,6 @@ async fn virtual_display_create(
 ) -> Result<virtual_display::VirtualDisplayStatusPublic, String> {
     let _change = server.begin_virtual_display_change()?;
     let manager = manager.inner().clone();
-    // 생성은 활성화+모드 폴링로 수 초 걸린다 — 워커 스레드에서 돌린다.
     let worker = manager.clone();
     let live = tauri::async_runtime::spawn_blocking(move || worker.create(width, height, scale))
         .await
@@ -962,7 +916,6 @@ async fn virtual_display_create(
             "modeVerified": live.mode_verified,
         }),
     );
-    // 이미 화면 승인된 기기에만 새 소스를 추가한다.
     for device in pairing.list_device_views() {
         let Some(ids) = grants_with_virtual_source(
             &device.source_grants.source_ids,
@@ -1011,7 +964,6 @@ mod virtual_grant_tests {
             next,
             vec!["macos:display:a", "macos:display:b", "macos:virtual:v1"]
         );
-        // 이미 있으면 그대로다.
         assert_eq!(
             grants_with_virtual_source(&next, false, "macos:virtual:v1").unwrap(),
             next
@@ -1029,7 +981,6 @@ mod virtual_grant_tests {
             grants_with_virtual_source(&ids, true, "v").is_none(),
             "미검토"
         );
-        // 검토 후 비워 둔 권한은 거부다 — 채우지 않는다.
         assert!(grants_with_virtual_source(&[], false, "v").is_none());
     }
 }
@@ -1064,11 +1015,7 @@ fn list_paired_device_state(
     server: tauri::State<'_, Arc<control::ControlServer>>,
     state: tauri::State<'_, Arc<pairing::PairingServer>>,
 ) -> pairing::PairedDeviceState {
-    // 순수 읽기다 — 이 폴링 명령이 승인을 기록하지 않는다. 화면 승인은 해당
-    // 기기의 승인 플로우(approve_pending_pairing)에서만 결정된다.
     let mut state = state.list_device_state();
-    // 뷰어 배지와 같은 사실을 말하게 한다: 인증된 제어 연결이 살아 있는
-    // 기기만 "연결됨"으로 표시한다.
     let connected: std::collections::HashSet<String> =
         server.connected_device_ids().into_iter().collect();
     for device in state.devices.iter_mut() {
@@ -1102,7 +1049,6 @@ fn set_clipboard_share(
     settings: tauri::State<'_, std::sync::Arc<settings::SharedSettings>>,
     enabled: bool,
 ) -> Result<bool, String> {
-    // 토글은 즉시 효력을 가지고 file_share와 함께 0600 settings.json에 남는다.
     settings.set_clipboard_share(enabled)?;
     state.set_clipboard_share(enabled);
     Ok(enabled)
@@ -1133,8 +1079,6 @@ fn set_wan_access(
     audit_state: tauri::State<'_, std::sync::Arc<audit::SessionAudit>>,
     enabled: bool,
 ) -> Result<bool, String> {
-    // 외부 접속 토글 — 0600 settings.json에 영속되고 매핑 변화는 즉시 효력을
-    // 가진다. 매핑 작업은 수 초 걸릴 수 있으니 백그라운드에서 돌린다.
     settings.set_wan_access(enabled)?;
     audit_state.log(
         "wan_access_changed",
@@ -1161,8 +1105,6 @@ fn set_streaming_badge(
     settings: tauri::State<'_, std::sync::Arc<settings::SharedSettings>>,
     enabled: bool,
 ) -> Result<bool, String> {
-    // 배지 표시 토글 — 개인 기기 조합 기본 꺼짐, 0600 settings.json에 영속.
-    // Indicator 라우트가 2초 폴링으로 이 값을 따라 show/hide한다.
     settings.set_streaming_badge(enabled)?;
     Ok(enabled)
 }
@@ -1179,8 +1121,6 @@ fn set_experiments(
     settings: tauri::State<'_, std::sync::Arc<settings::SharedSettings>>,
     experiment: settings::ExperimentSettings,
 ) -> Result<settings::ExperimentSettings, String> {
-    // 실험 스위치 저장 + 프로세스 환경변수 재주입. shim이 스트림 시작마다
-    // 환경변수를 읽으므로 앱 재시작 없이 다음 스트림부터 적용된다.
     settings.set_experiment(experiment)?;
     for (key, value) in settings::experiment_env_vars(&settings.experiment()) {
         std::env::set_var(key, value);
@@ -1203,8 +1143,6 @@ async fn set_privacy_curtain(
     enabled: bool,
 ) -> Result<(), String> {
     settings.set_privacy_curtain(enabled)?;
-    // 즉시 반영: 켜면 살아 있는 세션이 있을 때 오버레이를 띄우고, 끄면
-    // 치운다.
     state.refresh_curtain();
     if enabled {
         // 이미 스트리밍 중인 세션의 SCK 필터는 시작 시점의 창 스냅샷으로
@@ -1340,7 +1278,7 @@ mod tests {
 
 #[cfg(test)]
 mod dev_server_guard_tests {
-    use super::{dev_server_reachable, dev_server_reachable_on_any, loopback_candidates};
+    use super::{dev_server_reachable_on_any, loopback_candidates, probe_dev_server_with_retries};
 
     #[test]
     fn passes_when_only_ipv6_loopback_listens() {
@@ -1391,7 +1329,7 @@ mod dev_server_guard_tests {
     fn detects_open_and_closed_dev_ports() {
         let open = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
         assert!(
-            dev_server_reachable(open.local_addr().unwrap()),
+            probe_dev_server_with_retries(open.local_addr().unwrap()),
             "열린 포트는 도달 가능"
         );
 
@@ -1399,7 +1337,7 @@ mod dev_server_guard_tests {
         let closed_addr = closed.local_addr().unwrap();
         drop(closed);
         assert!(
-            !dev_server_reachable(closed_addr),
+            !probe_dev_server_with_retries(closed_addr),
             "닫힌 포트는 도달 불가 — 빈 window 원인 상태"
         );
     }

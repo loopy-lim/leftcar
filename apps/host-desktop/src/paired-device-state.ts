@@ -27,8 +27,6 @@ export interface RevokeOutcome {
   persistenceErrors: string[];
 }
 
-// One webview belongs to one Host process/profile. Only complete snapshots
-// advance revision. A partial reply proves facts about its own credential only.
 let state: PairedDeviceState & { administrativeError: string | null } = {
   revision: -1,
   devices: [],
@@ -37,10 +35,7 @@ let state: PairedDeviceState & { administrativeError: string | null } = {
 const uncertain = new Map<string, { epoch: number; error: string }>();
 let failureEpoch = 0;
 let administrativeRevision = -1;
-// Keep removals until a complete snapshot acknowledges membership. They cannot
-// be pruned by another device's partial reply. New complete snapshots bound
-// this map; old snapshots are then rejected by the complete-snapshot revision.
-const removedCredentials = new Map<string, number>();
+const removalRevisionByCredential = new Map<string, number>();
 const listeners = new Set<() => void>();
 function publish(next: typeof state): void {
   state = next;
@@ -64,17 +59,29 @@ function retainUncertainty(grants: SourceGrantView): SourceGrantView {
   const failure = uncertain.get(grants.credentialId);
   return failure ? { ...grants, reviewRequired: true, persistenceError: failure.error } : grants;
 }
+
+function pruneAcknowledgedRemovals(snapshot: PairedDeviceState): void {
+  const membership = new Set(snapshot.devices.map(device => device.source_grants.credentialId));
+  for (const [credential, revision] of removalRevisionByCredential) {
+    if (snapshot.revision >= revision && !membership.has(credential)) {
+      removalRevisionByCredential.delete(credential);
+    }
+  }
+}
+
+function hasNewerGrantConfirmation(device: PairedDevice, snapshot: PairedDeviceState): boolean {
+  return device.source_grants.stateRevision > snapshot.revision;
+}
+
 export function receivePairedDeviceState(snapshot: PairedDeviceState): void {
   if (snapshot.revision < state.revision) return;
   const previousById = new Map(state.devices.map(device => [device.device_id, device]));
   const devices = snapshot.devices
-    .filter(device => !removedCredentials.has(device.source_grants.credentialId))
+    .filter(device => !removalRevisionByCredential.has(device.source_grants.credentialId))
     .map(device => {
       const previous = previousById.get(device.device_id);
       previousById.delete(device.device_id);
-      // A known later partial confirmation also proves that credential existed
-      // after this historical snapshot. Do not erase it with older membership.
-      if (previous && previous.source_grants.stateRevision > snapshot.revision) {
+      if (previous && hasNewerGrantConfirmation(previous, snapshot)) {
         return previous;
       }
       const sameCredential = previous?.source_grants.credentialId === device.source_grants.credentialId;
@@ -84,18 +91,13 @@ export function receivePairedDeviceState(snapshot: PairedDeviceState): void {
       return { ...device, source_grants: retainUncertainty(grants) };
     });
   for (const previous of previousById.values()) {
-    if (previous.source_grants.stateRevision > snapshot.revision) devices.push(previous);
+    if (hasNewerGrantConfirmation(previous, snapshot)) devices.push(previous);
   }
   const current = new Set(devices.map(device => device.source_grants.credentialId));
   for (const credential of uncertain.keys()) {
     if (!current.has(credential)) uncertain.delete(credential);
   }
-  const membership = new Set(snapshot.devices.map(device => device.source_grants.credentialId));
-  for (const [credential, revision] of removedCredentials) {
-    if (snapshot.revision >= revision && !membership.has(credential)) {
-      removedCredentials.delete(credential);
-    }
-  }
+  pruneAcknowledgedRemovals(snapshot);
   publish({ ...state, ...snapshot, devices });
 }
 export function confirmSourceGrants(
@@ -108,9 +110,8 @@ export function confirmSourceGrants(
       current.source_grants.revision > grants.revision) {
     return;
   }
-  // A rejected command has no causally bound Host revision. Only a save issued
-  // after the latest observed failure can resolve that exact uncertainty.
-  if (uncertain.get(grants.credentialId)?.epoch === startedAtEpoch) {
+  const latestFailureEpoch = uncertain.get(grants.credentialId)?.epoch;
+  if (latestFailureEpoch === startedAtEpoch) {
     uncertain.delete(grants.credentialId);
   }
   const confirmed = retainUncertainty({
@@ -137,17 +138,17 @@ export function markSourceGrantsUncertain(deviceId: string, credentialId: string
   });
 }
 export function receiveRevokeOutcome(outcome: RevokeOutcome): void {
-  // A full snapshot can supersede membership; an unrelated partial reply cannot.
-  if (outcome.stateRevision > state.revision) {
+  const newerThanLastSnapshot = outcome.stateRevision > state.revision;
+  if (newerThanLastSnapshot) {
     for (const removed of outcome.removedDevices) {
-      removedCredentials.set(removed.credentialId, Math.max(
+      removalRevisionByCredential.set(removed.credentialId, Math.max(
         outcome.stateRevision,
-        removedCredentials.get(removed.credentialId) ?? -1,
+        removalRevisionByCredential.get(removed.credentialId) ?? -1,
       ));
       uncertain.delete(removed.credentialId);
     }
   }
-  const devices = state.devices.filter(device => !removedCredentials.has(device.source_grants.credentialId));
+  const devices = state.devices.filter(device => !removalRevisionByCredential.has(device.source_grants.credentialId));
   const error = outcome.persistenceErrors.join("\n");
   const administrativeError = error || (outcome.stateRevision >= administrativeRevision ? null : state.administrativeError);
   administrativeRevision = Math.max(administrativeRevision, outcome.stateRevision);

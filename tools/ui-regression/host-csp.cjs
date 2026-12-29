@@ -27,7 +27,6 @@ const assert = require('node:assert/strict');
     await page.keyboard.press('Escape');
     await page.evaluate(() => window.settle('list_paired_device_state', { revision: 0, devices: [] }));
     await page.evaluate(() => {
-      // Pairing waits for a first status answer, so give the dashboard one.
       for (const [command, value] of Object.entries({
         get_status: { sessions: [] }, get_input_permission: true, get_screen_permission: true,
         get_host_platform: 'macos', get_control_port: 7777, get_lan_ip: '192.168.0.42', list_input_requests: [],

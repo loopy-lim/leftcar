@@ -83,7 +83,6 @@ export default function App() {
       </>
     );
   } else if (window.location.hash.startsWith("#/curtain")) {
-    // 프라이버시 커튼 창 — 스트리밍 중 물리 화면을 검게 가린다.
     content = (
       <>
         <UnikitThemeSync mode={initialMode} />

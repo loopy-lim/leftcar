@@ -46,7 +46,6 @@ function renderInspector(currentSession: SessionRow): string {
   );
 }
 
-// 수동 화질 상한은 세션 카드 본체의 2차 행으로 승격되었다(DESIGN-REVIEW X-1).
 function renderQualityOverride(currentSession: SessionRow): string {
   return renderToStaticMarkup(
     createElement(QualityOverride, {
@@ -243,7 +242,6 @@ describe("encoder diagnostics", () => {
     expect(html).toContain("인코더 0 · 패킷화 1");
     expect(html).toContain("유효 출력 FPS");
     expect(html).toContain("58 FPS");
-    // 수동 화질 상한 제어는 인스펙터 밖(세션 카드 본체)에 렌더링된다.
     expect(html).not.toContain("40% 고정");
     expect(
       renderQualityOverride({ ...adaptiveSession, qualityOverride: 0.4 }),

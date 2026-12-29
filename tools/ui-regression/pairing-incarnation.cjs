@@ -1,8 +1,4 @@
 const {chromium}=require('playwright-core');const assert=require('node:assert/strict');
-// 신 UI 계약 재사상: 구 UI의 "화면 접근 모두 제거" 저장은 "화면 허용" 승인
-// 저장으로 치환됐고, 지연 저장·스테일 스냅샷 배제는 paired-device-state의
-// complete-snapshot revision 펜스가 담당한다. 따라서 먼저 더 새 revision의
-// 완전 스냅샷을 승인(ack)시킨 뒤 늦은 저장과 구 snapshot을 주입한다.
 (async()=>{const browser=await chromium.launch({headless:true});try{for(const remove of [false,true]){const page=await browser.newPage();page.setDefaultTimeout(4000);try{
  await page.goto(`file://${process.env.UI_TEST_DIR||'/tmp/leftcar-task4-ui'}/pairing-grants.html?review=1`);
  await page.getByText('승인 대기',{exact:true}).waitFor();

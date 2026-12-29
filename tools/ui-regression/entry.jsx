@@ -7,7 +7,6 @@ import {
   useClipboardShare,
 } from "../../apps/host-desktop/src/Privacy";
 
-// Control only the Tauri transport; all hook and dialog behavior is production.
 const pending = new Map();
 Object.assign(window, {
   pendingCount(command) { return pending.get(command)?.length ?? 0; },

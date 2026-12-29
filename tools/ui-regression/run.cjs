@@ -43,7 +43,6 @@ const assert = require("node:assert/strict");
       await page.evaluate(() => window.settle("get_privacy_settings", true));
       await page.waitForFunction(() => window.settings.curtainPending === false);
       await page.locator("#curtain-toggle").click();
-      // The curtain remains confirmed on until the disable command succeeds.
       assert.equal(await page.locator("#curtain").textContent(), "true");
       await page.evaluate(() => window.settle("set_privacy_curtain", null));
       await page.waitForFunction(() => window.settings.privacyCurtain === false);
@@ -116,7 +115,6 @@ const assert = require("node:assert/strict");
         await page.goto(
           `file://${process.env.UI_TEST_DIR || "/tmp/leftcar-task4-ui"}/index.html?dashboard`,
         );
-        // 설정 토글은 대시보드 본문이 아니라 Host Settings 모달 안에 산다.
         await page
           .getByRole("button", { name: "Host Settings", exact: true })
           .click();
@@ -163,7 +161,6 @@ const assert = require("node:assert/strict");
             .getAttribute("aria-checked"),
           "true",
         );
-        // 모달 밖 대시보드 버튼(Help·페어링)은 설정 모달을 닫은 뒤 누른다.
         await page.keyboard.press("Escape");
         await page.getByRole("button", { name: "Help", exact: true }).click();
         assert.equal(
@@ -175,7 +172,6 @@ const assert = require("node:assert/strict");
         await page.keyboard.press("Escape");
         await page.evaluate(() => window.settle("list_paired_device_state", { revision: 0, devices: [] }));
     await page.evaluate(() => {
-      // Pairing waits for a first status answer, so give the dashboard one.
       for (const [command, value] of Object.entries({
         get_status: { sessions: [] }, get_input_permission: true, get_screen_permission: true,
         get_host_platform: 'macos', get_control_port: 7777, get_lan_ip: '192.168.0.42', list_input_requests: [],

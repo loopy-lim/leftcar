@@ -30,8 +30,6 @@ export default function Indicator() {
       polling = true;
       setLanguage(indicatorLanguage());
       try {
-        // 배지 스위치가 꺼져 있으면 세션 수와 무관하게 숨긴다 — 개인 기기
-        // 조합의 기본값이며, 설정은 settings.json에 영속된다.
         const badgeEnabled = await invoke<boolean>("get_streaming_badge");
         if (cancelled) return;
         if (!badgeEnabled) {
@@ -65,8 +63,6 @@ export default function Indicator() {
   }, []);
 
   if (connectedCount === 0) {
-    // 숨김 상태(창 자체가 hide)지만 캡처에 찌꺼기가 남지 않도록 아무것도
-    // 렌더링하지 않는다.
     return null;
   }
 

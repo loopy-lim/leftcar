@@ -24,8 +24,6 @@ export function IdleStudioView({
     connected: [t.host.idleConnectedTitle, t.host.idleConnectedDesc],
   }[deviceState];
   const DeviceIcon = deviceState === "connected" ? MonitorCheck : Laptop;
-  // Pairing is the only action this window starts itself: a viewer opens the
-  // screen to share, so a paired computer waits instead of offering "share".
   const pairingAction =
     deviceState === "unpaired" ? "primary" : deviceState === "paired" || deviceState === "connected" ? "secondary" : null;
   return (

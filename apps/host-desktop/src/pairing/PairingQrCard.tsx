@@ -39,7 +39,6 @@ function PairingIdleCard({
   "expired" | "starting" | "cancelling" | "t" | "onStartPairing"
 >) {
   const Icon = expired ? Clock : QrCode;
-  // The panel around it is already the one outlined surface; content sits directly on it.
   return (
     <View style={{ alignItems: "center", gap: 12, paddingVertical: 16 }}>
       <Icon size={24} className="text-muted-foreground" />

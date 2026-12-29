@@ -23,8 +23,6 @@ type IdleWorkspaceProps = Pick<
 > & { decideFirst: boolean };
 
 function IdleWorkspace({ status, deviceState, t, onOpenPairing, decideFirst }: IdleWorkspaceProps) {
-  // Screen recording is asked for once a paired viewer can open a screen, not
-  // while the computer is still being paired or the device list is still unknown.
   const screenPermissionRequired =
     status.ready && status.platform === "macos" && !status.screenPermission &&
     (deviceState === "paired" || deviceState === "connected");

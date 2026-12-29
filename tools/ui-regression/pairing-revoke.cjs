@@ -1,7 +1,4 @@
 const {chromium}=require('playwright-core');const assert=require('node:assert/strict');
-// 신 UI 계약: 행 요약(승인 대기/화면 N개/화면 권한 없음)으로 대기를 확인하고,
-// 단일 삭제·전체 삭제 모두 RevokeConfirmDialog의 "삭제" 확인을 거친다.
-// revoke의 persistenceErrors는 role=alert 배너에 그대로 노출된다.
 (async()=>{const browser=await chromium.launch({headless:true});let failures=0;
 try {for(const all of [false,true])for(const fail of [true,false]){const page=await browser.newPage();try{
  await page.goto(`file://${process.env.UI_TEST_DIR||'/tmp/leftcar-task4-ui'}/pairing-grants.html`);

@@ -25,8 +25,6 @@ export default function Modal({
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previouslyFocused = useRef<Element | null>(null);
-  // onClose는 호출부에서 매번 새 화살표라 구독 효과의 의존성에서 뺀다 —
-  // 항상 최신 콜백만 보면 되므로 재구독도 필요 없다.
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -74,8 +72,6 @@ export default function Modal({
       aria-labelledby={labelledBy}
       aria-label={ariaLabel}
       onCancel={(event) => {
-        // 브라우저 자체 닫힘을 막고 닫기 여부를 React 상태에 남긴다 — busy
-        // 중이라 닫으면 안 되는 모달(종료 확인)은 onClose에서 골라 낸다.
         event.preventDefault();
         event.stopPropagation();
         if (event.target !== event.currentTarget) return;

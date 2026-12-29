@@ -1,7 +1,4 @@
 const {chromium}=require('playwright-core');const assert=require('node:assert/strict');
-// 신 UI 계약: reviewRequired 행만 "화면 허용"(set_source_grants) 버튼을
-// 노출하고, 요약은 승인 대기/화면 N개/화면 권한 없음으로 표현된다.
-// 구 UI의 "화면 접근 모두 제거" 버튼과 "화면 접근: N" 카운터는 제거됐다.
 (async()=>{const browser=await chromium.launch({headless:true});let failures=0;
 try{for(const retry of [false,true]) {const page=await browser.newPage();page.setDefaultTimeout(4000);try{
  await page.goto(`file://${process.env.UI_TEST_DIR||'/tmp/leftcar-task4-ui'}/pairing-grants.html?review=1`);

@@ -124,8 +124,6 @@ function HostStatusError({
 > &
   SettingsLauncher) {
   if (!error) return null;
-  // A status query that fails on a permission is exactly when the shortcut is
-  // needed, so it must not depend on a successful status.
   const canOpenSettings = platform === "macos";
   return (
     <Notice
