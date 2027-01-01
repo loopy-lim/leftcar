@@ -286,6 +286,69 @@ struct EncodePolicyTests {
         precondition(adaptiveQualityBitrateScale(qualityHint: 0.25) == 0.55)
         precondition(adaptiveQualityBitrateScale(qualityHint: 0.5) == 1.0)
         precondition(adaptiveQualityBitrateScale(qualityHint: 0.375) == 0.775)
+        precondition(
+            initialAverageBitrate(
+                width: 1_920, height: 1_080, fps: 60,
+                contentMode: .interactive, activeCount: 1, remoteLink: false
+            ) > 8_000_000
+        )
+        precondition(
+            initialAverageBitrate(
+                width: 1_920, height: 1_080, fps: 60,
+                contentMode: .interactive, activeCount: 1, remoteLink: true
+            ) == 8_000_000
+        )
+        precondition(
+            initialAverageBitrate(
+                width: 3_840, height: 2_160, fps: 60,
+                contentMode: .video, activeCount: 1, remoteLink: true
+            ) == 8_000_000
+        )
+        precondition(
+            initialAverageBitrate(
+                width: 1_280, height: 720, fps: 30,
+                contentMode: .interactive, activeCount: 1, remoteLink: true
+            ) > 3_000_000
+        )
+        precondition(
+            initialAverageBitrate(
+                width: 1_920, height: 1_080, fps: 60,
+                contentMode: .interactive, activeCount: 1,
+                remoteLink: false, rememberedCeiling: 5_000_000
+            ) == 6_000_000
+        )
+        precondition(
+            initialAverageBitrate(
+                width: 1_920, height: 1_080, fps: 60,
+                contentMode: .interactive, activeCount: 1,
+                remoteLink: true, rememberedCeiling: 5_000_000
+            ) == 5_000_000
+        )
+        precondition(
+            !adaptiveDelayWorsened(currentMs: 50, history: [], minimumFloorMs: 50)
+        )
+        precondition(
+            !adaptiveDelayWorsened(currentMs: 49, history: [20], minimumFloorMs: 50)
+        )
+        precondition(
+            adaptiveDelayWorsened(currentMs: 50, history: [20], minimumFloorMs: 50)
+        )
+        precondition(
+            !adaptiveDelayWorsened(currentMs: 140, history: [100], minimumFloorMs: 50)
+        )
+        precondition(
+            adaptiveDelayWorsened(currentMs: 150, history: [100], minimumFloorMs: 50)
+        )
+        precondition(
+            !adaptiveDelayWorsened(currentMs: UInt16.max, history: [100], minimumFloorMs: 50)
+        )
+        var delayHistory: [UInt16] = []
+        recordAdaptiveDelaySample(UInt16.max, history: &delayHistory)
+        precondition(delayHistory.isEmpty)
+        for sample in UInt16(1)...UInt16(8) {
+            recordAdaptiveDelaySample(sample, history: &delayHistory)
+        }
+        precondition(delayHistory == [3, 4, 5, 6, 7, 8])
         // Delta AUs get a size-aware budget: at least two frame budgets
         // (33_334us at 60fps) and, for larger AUs, twice their legitimate
         // pacing floor (4ms per burst range) plus 20ms slack. A flat budget
@@ -295,6 +358,23 @@ struct EncodePolicyTests {
         precondition(udpAccessUnitSendDeadlineUs(isKeyframe: false, fps: 60, dataFragmentCount: 43, burstDatagrams: 4) == 108_000)
         precondition(udpAccessUnitSendDeadlineUs(isKeyframe: false, fps: 1, dataFragmentCount: 1, burstDatagrams: 8) == 2_000_000)
         precondition(udpAccessUnitSendDeadlineUs(isKeyframe: true, fps: 60, dataFragmentCount: 43, burstDatagrams: 4) == 750_000)
+        precondition(
+            udpAccessUnitSendDeadlineUs(
+                isKeyframe: true, fps: 60, dataFragmentCount: 84, burstDatagrams: 4,
+                remoteLink: true, targetBitrate: 3_000_000, accessUnitBytes: 100 * 1_024
+            ) > 750_000
+        )
+        precondition(
+            udpDatagramIntervalUs(
+                bytes: 1_200, isKeyframe: false, accessUnitBytes: 26 * 1_024,
+                targetBitrate: 4_500_000, fps: 60, dataFragmentCount: 20,
+                selectedParity: 2, remoteLink: true
+            ) > udpDatagramIntervalUs(
+                bytes: 1_200, isKeyframe: false, accessUnitBytes: 26 * 1_024,
+                targetBitrate: 4_500_000, fps: 60, dataFragmentCount: 20,
+                selectedParity: 2
+            )
+        )
         // Congestion-cut memory: a cut from 31Mbps parks the raise ceiling at
         // 90% of the failing level; 8 clean windows relax it by 10% at a
         // time, capped by the policy ceiling.

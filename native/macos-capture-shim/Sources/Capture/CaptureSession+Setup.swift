@@ -239,28 +239,15 @@ extension CaptureSession {
                 at: DispatchTime.now().uptimeNanoseconds
             )
         )
-        // The 2× local-LAN multiplier pushes an on-target AU at ~2.5× its wire
-        // rate (frame-budget 1.25× × 2). Against the 64KiB send buffer that
-        // overflows whenever the link drains below roughly 65Mbps, so a 4K
-        // video AU (≈100KB) aborted on every send even on a link that carried
-        // its 48Mbps average fine — each abort requested an IDR and the
-        // recovery storm followed. While the link is degraded (10s after an
-        // abort or a >8ms sendto) deltas pace at the wire rate instead: the AU
-        // then spans at most one frame budget, which the size-aware send
-        // deadline already allows, and the overflow threshold drops to ≈26Mbps.
+        let remoteLink = isRemoteMediaPeer
         let pacingRateMultiplier = linkDegraded
             ? 1
             : udpPacingRateMultiplier(
                 profile: appliedUdpStability.profile,
                 burstDatagrams: effectiveBurstDatagrams,
-                localLan: isLocalLanPeer(
-                    ipv4HostOrder: UInt32(bigEndian: targetAddr.sin_addr.s_addr)
-                )
+                localLan: !remoteLink
             )
         stateLock.unlock()
-        // Pace at the configured media rate, with a small floor to avoid
-        // recreating a burst for tiny tail fragments. The deadline is shared
-        // by all AUs because each access unit is drained on one serial queue.
         let intervalUs = udpDatagramIntervalUs(
             bytes: bytes,
             isKeyframe: isKeyframe,
@@ -272,7 +259,8 @@ extension CaptureSession {
             selectedParity: selectedParity,
             pacingRateMultiplier: pacingRateMultiplier,
             framePacingBitrate: framePacingBitrate,
-            linkDegraded: linkDegraded
+            linkDegraded: linkDegraded,
+            remoteLink: remoteLink
         )
         let now = DispatchTime.now().uptimeNanoseconds
         let deadline = max(now, nextUdpSendNs)

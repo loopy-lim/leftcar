@@ -134,6 +134,9 @@ final class CaptureSession {
      let targetAddr: sockaddr_in
      let targetPort: UInt16
      let targetLabel: String
+     var isRemoteMediaPeer: Bool {
+        !isLocalLanPeer(ipv4HostOrder: UInt32(bigEndian: targetAddr.sin_addr.s_addr))
+    }
      let outWidth: UInt32
      let outHeight: UInt32
      let fps: UInt32
@@ -388,13 +391,10 @@ final class CaptureSession {
      var receiverHeartbeatNs: UInt64 = 0
      var receiverRenderedFps: UInt32?
      var lastAdaptedReceiverLoss: UInt64 = 0
-    // Latency baseline of the previous adaptation window. A viewer whose
-    // Wi-Fi power-save keeps RTT/wire latency above the high thresholds
-    // (observed ~200ms on a headset) reports high latency in EVERY window;
-    // comparing against the previous window distinguishes that steady
-    // baseline from congestion that a bitrate cut could actually relieve.
-     var lastAdaptedRttMs: UInt16 = .max
-     var lastAdaptedWireMs: UInt16 = .max
+    // Recent RTT/wire samples define the path baseline. A steady high
+    // baseline is not congestion; delay above the recent minimum is.
+     var recentAdaptedRttMs: [UInt16] = []
+     var recentAdaptedWireMs: [UInt16] = []
      var stableBitrateWindows = 0
     // Congestion-cut memory: a confirmed cut records ~90% of the bitrate that
     // was active when the link collapsed. Raises climb back toward that level

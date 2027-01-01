@@ -415,6 +415,7 @@ extension CaptureSession {
         let renderedFps = message.count >= 34
             ? UInt32(readUInt16BE(message, at: 32))
             : 0
+        let observedRenderedFps = message.count >= 34 ? renderedFps : nil
         let loss = UInt64(frameGaps)
             + UInt64(inputDrops)
             + UInt64(incompleteAUs)
@@ -458,7 +459,7 @@ extension CaptureSession {
         receiverOutputBurstDiscards = message.count >= 32
             ? readUInt32BE(message, at: 28)
             : 0
-        receiverRenderedFps = renderedFps > 0 ? renderedFps : nil
+        receiverRenderedFps = observedRenderedFps
         if feedbackV2 {
             receiverMediaDatagrams = max(receiverMediaDatagrams, mediaDatagrams)
             receiverDataDatagrams = max(receiverDataDatagrams, dataDatagrams)

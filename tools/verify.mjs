@@ -42,7 +42,11 @@ export function verify(scope='all', { platform = process.platform, diagnose: doc
     run('cargo',['clippy','--manifest-path','apps/host-desktop/src-tauri/Cargo.toml','--all-targets','--locked','--','-D','warnings']);
     if(platform==='darwin') {
       const dir=mkdtempSync(join(tmpdir(),'leftcar-verify-'));
-      for(const mode of ['policy-test','retransmit-ring-test','split-test'])run('zsh',['tools/build-macos-capture-shim.zsh',mode,join(dir,mode)]);
+      for(const mode of ['policy-test','retransmit-ring-test','split-test']) {
+        const binary=join(dir,mode);
+        run('zsh',['tools/build-macos-capture-shim.zsh',mode,binary]);
+        run(binary);
+      }
       run('zsh',['tools/build-macos-capture-shim.zsh','split-policy-test',join(dir,'split-policy-test')]);
       run(join(dir,'split-policy-test'));
       run('zsh',['tools/build-macos-capture-shim.zsh','retransmit-policy-test',join(dir,'retransmit-policy-test')]);
@@ -51,7 +55,7 @@ export function verify(scope='all', { platform = process.platform, diagnose: doc
       run('zsh',['tools/build-macos-capture-shim.zsh','audio-ownership-test',join(dir,'audio-ownership-test')]);
       run(join(dir,'audio-ownership-test'));
       for (const mode of ['tcp-connection-test','terminal-notice-test','input-heartbeat-test',
-        'udp-packet-size-test','peer-congestion-test','congestion-cut-test','udp-frame-budget-test','pacing-clock-test']) {
+        'udp-packet-size-test','peer-congestion-test','congestion-cut-test','recovery-pacing-test','udp-frame-budget-test','pacing-clock-test']) {
         const binary=join(dir,mode);
         run('zsh',['tools/build-macos-capture-shim.zsh',mode,binary]);
         run(binary);

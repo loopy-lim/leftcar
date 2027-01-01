@@ -15,6 +15,7 @@ import Darwin
                 mediaKey: Data(repeating: 7, count: 32))
             let fragmentBytes = udpMediaPlaintextLimit(
                 ipv4HostOrder: UInt32(bigEndian: target.sin_addr.s_addr)) - 33
+            precondition(session.isRemoteMediaPeer == address.hasPrefix("100."))
             // Include singleton tails (8n+1 fragments), a partial FEC group,
             // and high-motion sizes seen in the device trace.
             for size in [16_000, fragmentBytes * 8 + 1, 59_455, 110_227] {

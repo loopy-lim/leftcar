@@ -73,55 +73,31 @@ extension CaptureSession {
         } else {
             newReceiverLoss = 0
         }
-        // Latency only counts as congestion while it is WORSENING. A steady
-        // high RTT/wire baseline (Wi-Fi power-save viewers sit there for the
-        // whole session) previously voted congested in every window, so
-        // `stableBitrateWindows` never reached eight and the bitrate could
-        // never rise again after one cut — the stream degraded monotonically
-        // over a long session while every cut made latency no better.
         let latencyWorsening: Bool
         if feedbackFresh, !recoveryBurstGrace {
-            let rttKnown = receiverRttMs != .max
-            let wireKnown = receiverWireMs != .max
-            let rttWorse = rttKnown
-                && lastAdaptedRttMs != .max
-                && receiverRttMs >= 50
-                && Int(receiverRttMs) - Int(lastAdaptedRttMs) >= 30
-            let wireWorse = wireKnown
-                && lastAdaptedWireMs != .max
-                && receiverWireMs >= 40
-                && Int(receiverWireMs) - Int(lastAdaptedWireMs) >= 30
+            let rttWorse = adaptiveDelayWorsened(
+                currentMs: receiverRttMs,
+                history: recentAdaptedRttMs,
+                minimumFloorMs: 50
+            )
+            let wireWorse = adaptiveDelayWorsened(
+                currentMs: receiverWireMs,
+                history: recentAdaptedWireMs,
+                minimumFloorMs: 40
+            )
             latencyWorsening = rttWorse || wireWorse
         } else {
             latencyWorsening = false
         }
         if feedbackFresh {
-            lastAdaptedRttMs = receiverRttMs
-            lastAdaptedWireMs = receiverWireMs
+            recordAdaptiveDelaySample(receiverRttMs, history: &recentAdaptedRttMs)
+            recordAdaptiveDelaySample(receiverWireMs, history: &recentAdaptedWireMs)
         }
-        // A viewer that keeps its control feedback flowing but reports ZERO
-        // rendered frames is stalled on its own side (app foregrounding,
-        // surface recreation — observed 3-8s on a headset). Frames dropped
-        // while nothing is being rendered are the stall's consequence, not
-        // link congestion; letting them vote cut the bitrate after every app
-        // access even though RTT and loss were clean.
-        let viewerRenderStalled = feedbackFresh && receiverRenderedFps == nil
-        // Recovery-adjacent drops must not vote as congestion. Inside the
-        // post-recovery grace the encode gate holds deltas (capture-frame
-        // replacements → captureQueueDropped) and the IDR burst drains for
-        // tens of ms (queue chain discards) — machinery churn, not link
-        // saturation. Letting it vote cut after every recovery, and every cut
-        // lengthened the next recovery's drain at the lower rate: the
-        // measured self-feeding collapse took 28.7Mbps down to the 3Mbps
-        // survival floor on an otherwise idle 2.4Gbps Wi-Fi 6 link and kept
-        // the receiver oscillating 0–56fps (2026-09-17 XR). Genuine sustained
-        // overload with no recovery in flight still votes.
-        let ownCongested = !viewerRenderStalled
-            && (!recoveryBurstGrace
-                && (newDrops > 0
-                    || lastSendBlockUs > 8_000
-                    || newReceiverLoss > 0)
-                || latencyWorsening)
+        let viewerRenderStalled = feedbackFresh && receiverRenderedFps == 0
+        let receiverLossVote = feedbackFresh && !recoveryBurstGrace && newReceiverLoss > 0
+        let localBackpressureVote = !viewerRenderStalled && !recoveryBurstGrace
+            && (newDrops > 0 || lastSendBlockUs > 8_000)
+        let ownCongested = receiverLossVote || localBackpressureVote || latencyWorsening
         // R4: a congestion mark broadcast by another session on the shared
         // link contributes exactly ONE vote, weighted like any local detector
         // and governed by the same two-consecutive-windows rule, so a single
@@ -130,7 +106,8 @@ extension CaptureSession {
         let congested = ownCongested || peerCongested || hardCongestion
         let current = currentAverageBitrate
         let qualityHintForBitrate = manualQualityHint ?? currentQualityHint
-        let highMotion = adaptiveMotionState.mode(at: nowNs) == .video
+        let highMotion = !isRemoteMediaPeer
+            && adaptiveMotionState.mode(at: nowNs) == .video
         // R5: ramp eligibility is snapshotted before this window mutates the
         // ramp state; an eligible window spends one of the at-most-three
         // accelerated raises.

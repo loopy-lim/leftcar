@@ -72,11 +72,10 @@ const COMPLETION_REORDER_WAIT: Duration = Duration::from_millis(8);
 const MAX_COMPLETED_REORDER: usize = 3;
 /// While a NACK retransmit hold keeps the reorder window open, the
 /// subsequent-AU count flush in `push_at` is suspended and the pending queue
-/// may grow past MAX_COMPLETED_REORDER — but only to this hard cap, beyond
-/// which delivery proceeds anyway. The hold itself is bounded (<= 25ms), so
-/// at normal frame rates only a few extra AUs accumulate; the cap bounds
-/// memory and latency even if the NACK ticks stop entirely.
-const MAX_HELD_REORDER: usize = MAX_COMPLETED_REORDER * 2;
+/// may grow past MAX_COMPLETED_REORDER up to this hard cap, beyond which
+/// delivery proceeds anyway. The hold itself is bounded by the NACK grace,
+/// so the cap bounds memory and latency even if the NACK ticks stop entirely.
+const MAX_HELD_REORDER: usize = 48;
 pub const BASE_STALE_FRAME_BUDGET_MS: u64 = 80;
 pub const RECOVERY_REQUEST_COOLDOWN: Duration = Duration::from_millis(250);
 /// Number of consecutive over-budget delta frames that used to trigger
@@ -689,6 +688,12 @@ impl CompletedFrameSequencer {
         reassembler: &FrameReassembler,
         now: Instant,
     ) -> Vec<ReassembledFrame> {
+        if is_keyframe(&frame.au, self.codec) {
+            let ready = self.push_at(frame, now);
+            self.nack_reservation = None;
+            self.hold_until = None;
+            return ready;
+        }
         if let (Some(grace), Some(last)) = (self.completion_nack_grace, self.last_delivered) {
             let distance = frame.id.wrapping_sub(last);
             let hole = last.wrapping_add(1);
@@ -759,6 +764,15 @@ impl CompletedFrameSequencer {
         let distance = frame.id.wrapping_sub(last);
         if distance == 0 || distance > i16::MAX as u16 {
             return Vec::new();
+        }
+        if is_keyframe(&frame.au, self.codec) && distance > 1 {
+            self.pending.clear();
+            self.hold_until = None;
+            self.nack_reservation = None;
+            self.last_delivered = Some(frame.id);
+            let mut ready = vec![frame];
+            self.drain_contiguous(&mut ready);
+            return ready;
         }
         self.pending.entry(frame.id).or_insert((now, frame));
 
@@ -1151,16 +1165,11 @@ impl FrameReassembler {
 /// How long the resequencer holds its reorder window open for a retransmit
 /// after a NACK was sent. 2×RTT covers request + retransmit on the same
 /// link; the floor matches the existing 8ms reorder window, so an unmeasured
-/// RTT changes nothing. The 120ms cap still bounds the added freeze latency
-/// when the retransmit never arrives (versus today's 150-400ms gap freeze)
-/// while remaining reachable: the previous 25ms cap sat below the measured
-/// RTT of jittery XR-class Wi-Fi (15-96ms), so the one NACK the receiver
-/// managed to send per session could never be answered inside the grace
-/// (2026-09-17 XR trace: "nacks sent=1 healed=0" every session, then the
-/// expiry fell through to the IDR recovery storm).
+/// RTT changes nothing. The ceiling must cover high-latency remote paths: a
+/// 120ms cap made every NACK on an RTT above ~60ms expire into freeze + IDR.
 pub fn nack_grace_duration(network_rtt_ms: Option<u64>) -> Duration {
     let rtt = network_rtt_ms.unwrap_or(0);
-    Duration::from_millis(rtt.saturating_mul(2).saturating_add(5).clamp(8, 120))
+    Duration::from_millis(rtt.saturating_mul(2).saturating_add(5).clamp(8, 500))
 }
 
 /// Encode one NACK request body (to be AEAD-sealed by the caller like any
@@ -2383,10 +2392,12 @@ mod tests {
         assert_eq!(nack_grace_duration(Some(0)), Duration::from_millis(8));
         assert_eq!(nack_grace_duration(Some(2)), Duration::from_millis(9));
         assert_eq!(nack_grace_duration(Some(5)), Duration::from_millis(15));
-        assert_eq!(nack_grace_duration(Some(100)), Duration::from_millis(120));
+        assert_eq!(nack_grace_duration(Some(100)), Duration::from_millis(205));
+        assert_eq!(nack_grace_duration(Some(200)), Duration::from_millis(405));
+        assert_eq!(nack_grace_duration(Some(250)), Duration::from_millis(500));
         assert_eq!(
             nack_grace_duration(Some(u64::MAX)),
-            Duration::from_millis(120)
+            Duration::from_millis(500)
         );
     }
 
@@ -2529,6 +2540,41 @@ mod tests {
     }
 
     #[test]
+    fn high_rtt_loss_heals_inside_the_extended_grace_without_a_freeze() {
+        let mut fixture = NackFixture::new();
+        fixture.sequencer.configure_nack_grace(true, Some(200));
+        let mut requester = NackRequester::default();
+        let mut sent = Vec::new();
+        let outcome = tick_nack_requester(
+            &mut requester,
+            &mut fixture.sequencer,
+            &fixture.reassembler,
+            false,
+            Some(200),
+            fixture.start,
+            |body| sent.push(body.to_vec()),
+        );
+        assert_eq!(outcome.sent_messages, 1);
+        assert!(fixture
+            .sequencer
+            .drain_expired_at(fixture.start + Duration::from_millis(100))
+            .is_empty());
+        let repaired = fixture
+            .reassembler
+            .push(parse_fragment(&datagram(0, 2, 11, 1, 2, 3, b"a")).unwrap())
+            .unwrap();
+        let ready = fixture.sequencer.push_reassembled_at(
+            repaired,
+            &fixture.reassembler,
+            fixture.start + Duration::from_millis(250),
+        );
+        assert_eq!(
+            ready.iter().map(|frame| frame.id).collect::<Vec<_>>(),
+            vec![11, 12]
+        );
+    }
+
+    #[test]
     fn nack_whole_au_burst_probes_then_requests_precisely() {
         let mut fixture = NackFixture::new();
         fixture.sequencer.configure_nack_grace(true, Some(100));
@@ -2640,7 +2686,7 @@ mod tests {
         // Nothing arrived. Ticks inside the grace stay silent; past the
         // deadline the hole hands back to the unchanged loss path and the
         // requester never fires for this AU again.
-        for offset in [4u64, 60, 119] {
+        for offset in [4u64, 100, 204] {
             let outcome = tick_nack_requester(
                 &mut requester,
                 &mut fixture.sequencer,
@@ -2658,10 +2704,52 @@ mod tests {
             &fixture.reassembler,
             false,
             Some(100),
-            fixture.start + Duration::from_millis(130),
+            fixture.start + Duration::from_millis(210),
             |_| {},
         );
         assert_eq!(outcome.sent_messages, 0);
+    }
+
+    #[test]
+    fn keyframe_after_a_hole_delivers_immediately_and_clears_the_hold() {
+        fn frame(id: u16, nal: u8) -> ReassembledFrame {
+            ReassembledFrame {
+                id,
+                capture_wall_ms: None,
+                encode_wall_ms: None,
+                send_wall_ms: 0,
+                au: vec![0, 0, 0, 1, nal],
+            }
+        }
+
+        let start = Instant::now();
+        let mut sequencer = CompletedFrameSequencer::default();
+        sequencer.establish_epoch(10);
+        sequencer.configure_nack_grace(true, Some(200));
+        assert!(sequencer.push_at(frame(12, 0x41), start).is_empty());
+        assert_eq!(sequencer.blocked_hole(), Some(11));
+        let ready = sequencer.push_at(frame(13, 0x65), start + Duration::from_millis(1));
+        assert_eq!(ready.iter().map(|frame| frame.id).collect::<Vec<_>>(), [13]);
+        assert!(sequencer.pending.is_empty());
+        assert_eq!(sequencer.blocked_hole(), None);
+        assert!(sequencer
+            .drain_expired_at(start + Duration::from_millis(500))
+            .is_empty());
+
+        let mut filling = CompletedFrameSequencer::default();
+        filling.establish_epoch(20);
+        filling.configure_nack_grace(true, Some(200));
+        assert!(filling.push_at(frame(22, 0x41), start).is_empty());
+        let ready = filling.push_at(frame(21, 0x65), start);
+        assert_eq!(
+            ready.iter().map(|frame| frame.id).collect::<Vec<_>>(),
+            [21, 22]
+        );
+        assert!(filling.pending.is_empty());
+        assert_eq!(filling.blocked_hole(), None);
+        assert!(filling
+            .drain_expired_at(start + Duration::from_millis(500))
+            .is_empty());
     }
 
     #[test]
@@ -2732,7 +2820,8 @@ mod tests {
     fn nack_completion_boundary_hard_cap_without_any_tick() {
         let mut fixture = NackFixture::new();
         fixture.sequencer.configure_nack_grace(true, Some(100));
-        for id in [13, 14, 15, 16] {
+        let last = 12 + MAX_HELD_REORDER as u16 - 1;
+        for id in 13..last {
             assert!(push_nack_test_au(
                 &mut fixture.sequencer,
                 &mut fixture.reassembler,
@@ -2744,12 +2833,12 @@ mod tests {
         let ready = push_nack_test_au(
             &mut fixture.sequencer,
             &mut fixture.reassembler,
-            17,
+            last,
             fixture.start,
         );
         assert_eq!(
             ready.iter().map(|f| f.id).collect::<Vec<_>>(),
-            vec![12, 13, 14, 15, 16, 17]
+            (12u16..=last).collect::<Vec<_>>()
         );
     }
 
@@ -2991,8 +3080,9 @@ mod tests {
             |_| {},
         );
 
+        let last = 12 + MAX_HELD_REORDER as u16 - 1;
         let mut delivered = Vec::new();
-        for (offset, id) in (13u16..=17).enumerate() {
+        for id in 13u16..last {
             let frame = fixture
                 .reassembler
                 .push(parse_fragment(&datagram(0, 1, id, 1, 2, 3, b"x")).unwrap())
@@ -3000,15 +3090,27 @@ mod tests {
             delivered.extend(
                 fixture
                     .sequencer
-                    .push_at(frame, fixture.start + Duration::from_millis(offset as u64))
+                    .push_at(frame, fixture.start)
                     .iter()
                     .map(|frame| frame.id),
             );
-            assert!(fixture.sequencer.pending.len() <= MAX_HELD_REORDER);
+            assert!(fixture.sequencer.pending.len() < MAX_HELD_REORDER);
         }
-        // The queue reached the cap (6) at +4ms — mid-grace, well before the
-        // 11ms deadline — and flushed as one ordered run.
-        assert_eq!(delivered, (12u16..=17).collect::<Vec<_>>());
+        assert!(delivered.is_empty());
+        assert_eq!(fixture.sequencer.pending.len(), MAX_HELD_REORDER - 1);
+
+        let overflow = fixture
+            .reassembler
+            .push(parse_fragment(&datagram(0, 1, last, 1, 2, 3, b"x")).unwrap())
+            .unwrap();
+        delivered.extend(
+            fixture
+                .sequencer
+                .push_at(overflow, fixture.start)
+                .iter()
+                .map(|frame| frame.id),
+        );
+        assert_eq!(delivered, (12u16..=last).collect::<Vec<_>>());
         assert!(fixture.sequencer.pending.is_empty());
     }
 

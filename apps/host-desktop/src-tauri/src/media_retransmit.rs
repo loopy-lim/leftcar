@@ -1,7 +1,7 @@
 //! Per-session store of recently sent media datagrams for the viewer's
 //! selective-retransmit (`NAK`) requests. Mirrors the macOS
 //! `MediaRetransmitRing`: at most 32 access units (more than any viewer
-//! grace window holds), a 250 ms maximum age and a byte cap. The viewer
+//! grace window holds), a 500 ms maximum age and a byte cap. The viewer
 //! requests a fragment once per access unit and holds its reorder window for
 //! 2×RTT; an answered request heals the hole without a freeze or an IDR.
 //!
@@ -18,7 +18,7 @@ use crate::wire::MAX_DATAGRAM;
 /// Whole frames retained per side by the macOS ring: 533 ms at 60 fps.
 pub(crate) const MAX_ACCESS_UNITS: usize = 32;
 /// Older fragments can no longer arrive inside any viewer grace window.
-pub(crate) const MAX_AGE: Duration = Duration::from_millis(250);
+pub(crate) const MAX_AGE: Duration = Duration::from_millis(500);
 const MAX_RETAINED_BYTES: usize = 6 * 1024 * 1024;
 /// One AU is retransmitted at most this many times: a duplicate or replayed
 /// request cannot turn into unbounded amplification.
