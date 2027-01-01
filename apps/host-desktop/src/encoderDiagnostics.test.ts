@@ -89,6 +89,25 @@ describe("encoder diagnostics", () => {
     });
   });
 
+  it("labels the Linux VAAPI hardware encoder", () => {
+    expect(
+      encoderDiagnosticsView({
+        ...session,
+        encoderMode: "vaapi",
+        encoderID: "vaapi",
+        encoderPreset: "lowLatency",
+        encoderProfile: "constrained_baseline",
+        encoderAppliedProperties: [],
+        encoderUnsupportedProperties: [],
+        encoderRejectedProperties: [],
+      }),
+    ).toMatchObject({
+      path: "VAAPI · 하드웨어",
+      identity: "vaapi",
+      configuration: "lowLatency · constrained_baseline",
+    });
+  });
+
   it("shows the applied adaptive QP profile and true encoder pressure", () => {
     expect(encoderDiagnosticsView(adaptiveSession)).toMatchObject({
       experiment: "적응형 QP",

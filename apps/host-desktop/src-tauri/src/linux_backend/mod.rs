@@ -1,5 +1,6 @@
-//! Linux Host backend: wlr-screencopy capture + H.264 via hardware NVENC
-//! (software openh264 fallback) + wlr virtual pointer/keyboard injection,
+//! Linux Host backend: wlr-screencopy capture + H.264/HEVC via hardware
+//! NVENC or H.264 via hardware VAAPI (software openh264 fallback) + wlr
+//! virtual pointer/keyboard injection,
 //! wired into the shared control and media planes. The session shape mirrors
 //! `windows_backend` (two OS threads per session: input receiver,
 //! capture→encode→send worker).
@@ -8,6 +9,7 @@ mod convert;
 mod encoder;
 mod input;
 mod nvenc;
+mod vaapi;
 mod wayland;
 
 use std::collections::HashMap;
@@ -130,7 +132,7 @@ impl CaptureBackend for LinuxBackend {
         vec![CaptureBackendInfo {
             id: CAPTURE_BACKEND_ID.into(),
             label: "wlroots Screencopy".into(),
-            hint: "권장 · Wayland 화면 복사 + NVENC 하드웨어 HEVC/H.264(소프트웨어 폴백)".into(),
+            hint: "권장 · Wayland 화면 복사 + NVENC/VAAPI 하드웨어 인코딩(소프트웨어 폴백)".into(),
         }]
     }
 
@@ -1865,15 +1867,15 @@ mod recovery_smoke {
         assert_eq!(
             started.encoder_hardware_accelerated,
             Some(true),
-            "NVENC expected on this machine"
+            "hardware encoder expected on this machine: {started:?}"
         );
         let initial_bitrate = started.current_bitrate;
         let seen = snapshot();
         let hevc = hevc(&seen);
-        assert!(
-            hevc == (started.encoder_id == "nvenc-hevc"),
-            "config packet codec {} vs encoder id {}",
+        assert_eq!(
             seen.codec,
+            if hevc { 2 } else { 1 },
+            "config packet codec disagrees with the access unit shape for {}",
             started.encoder_id
         );
         assert!(seen.config_packets >= 1, "no configuration packet");

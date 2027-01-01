@@ -1,10 +1,11 @@
 //! Linux Host video encoders behind a small trait. The software fallback is
 //! H.264 through the system libopenh264 and its stable C vtable API, loaded
-//! with libloading like the macOS capture shim. The hardware path lives in
-//! [`super::nvenc`] (H.264 or HEVC); the session selects at start (see
-//! [`create_video_encoder`]) and reports what it picked through session
-//! stats. No build-script codegen and no new crate dependencies; the
-//! libraries are runtime requirements (Arch `openh264`, `nvidia-utils`).
+//! with libloading like the macOS capture shim. Hardware paths are
+//! [`super::nvenc`] (H.264 or HEVC) and [`super::vaapi`] (H.264 on AMD/Intel
+//! via libva); the session selects at start (see [`create_video_encoder`])
+//! and reports what it picked through session stats. No build-script codegen
+//! and no new crate dependencies; the libraries are runtime requirements
+//! (Arch `openh264`, `nvidia-utils`, `libva`).
 //!
 //! Contract with the shared media path: one Annex-B access unit per output,
 //! no B-frames, parameter sets available up front, a real IDR (random-access
@@ -283,7 +284,7 @@ pub(crate) trait VideoEncoder: Send {
 }
 
 /// `LEFTCAR_LINUX_ENCODER` values. Auto is the dashboard-facing default:
-/// hardware when the machine has NVENC, software otherwise.
+/// hardware when the machine has NVENC or VAAPI, software otherwise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EncoderPreference {
     Auto,
@@ -294,6 +295,8 @@ pub(crate) enum EncoderPreference {
 /// `LEFTCAR_LINUX_CODEC` values. Auto mirrors the macOS policy: HEVC first on
 /// NVENC (about 30% fewer bits for the same picture on the same wire), H.264
 /// when the hardware session refuses it or the software encoder is selected.
+/// VAAPI currently encodes H.264; an explicit HEVC request falls through to
+/// the other hardware backend and then openh264 in Auto mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CodecPreference {
     Auto,
@@ -351,12 +354,13 @@ pub(crate) struct EncoderRequest {
 pub(crate) struct EncoderSelection {
     pub encoder: Box<dyn VideoEncoder>,
     pub meta: EncoderMeta,
-    /// Set when Auto wanted NVENC but had to fall back; surfaced in the
+    /// Set when Auto wanted hardware but had to fall back; surfaced in the
     /// selection log line and unit-tested via the injected factory.
     pub fallback_reason: Option<String>,
 }
 
-type NvencFactory = dyn Fn(EncoderRequest) -> Result<Box<dyn VideoEncoder>, String> + Send + Sync;
+type HardwareFactory =
+    dyn Fn(EncoderRequest) -> Result<Box<dyn VideoEncoder>, String> + Send + Sync;
 
 /// Build the session encoder with the `LEFTCAR_LINUX_ENCODER`,
 /// `LEFTCAR_LINUX_CODEC` and `LEFTCAR_LINUX_INTRA_REFRESH` overrides.
@@ -377,7 +381,7 @@ pub(crate) fn create_video_encoder(
             std::env::var("LEFTCAR_LINUX_INTRA_REFRESH").ok().as_deref(),
         )?,
     };
-    create_video_encoder_with(preference, request, &nvenc_factory)
+    create_video_encoder_with(preference, request, &hardware_factory)
 }
 
 /// NVENC's HEVC rate control leaves an IDR unconstrained (measured 0.9 MB at
@@ -428,26 +432,46 @@ fn nvenc_factory(request: EncoderRequest) -> Result<Box<dyn VideoEncoder>, Strin
     }
 }
 
-/// Testable core of [`create_video_encoder`]: `nvenc_factory` is injectable
-/// so the Auto fallback is provable on machines without (or with broken)
-/// NVENC. A runtime encode failure never swaps codecs mid-stream — the
-/// session error path handles it — only selection-time failure falls back.
+fn vaapi_factory(request: EncoderRequest) -> Result<Box<dyn VideoEncoder>, String> {
+    match request.codec {
+        CodecPreference::Hevc => Err("VAAPI HEVC encoding is not implemented".into()),
+        CodecPreference::H264 | CodecPreference::Auto => super::vaapi::VaapiEncoder::new(
+            request.width,
+            request.height,
+            request.fps,
+            request.bitrate,
+        )
+        .map(|encoder| Box::new(encoder) as Box<dyn VideoEncoder>),
+    }
+}
+
+fn hardware_factory(request: EncoderRequest) -> Result<Box<dyn VideoEncoder>, String> {
+    nvenc_factory(request).or_else(|nvenc_error| {
+        vaapi_factory(request).map_err(|vaapi_error| format!("{nvenc_error}; {vaapi_error}"))
+    })
+}
+
+/// Testable core of [`create_video_encoder`]: the hardware factory is
+/// injectable so the Auto fallback is provable on machines without (or with
+/// broken) hardware encoders. A runtime encode failure never swaps codecs
+/// mid-stream — the session error path handles it — only selection-time
+/// failure falls back.
 pub(crate) fn create_video_encoder_with(
     preference: EncoderPreference,
     request: EncoderRequest,
-    nvenc_factory: &NvencFactory,
+    hardware_factory: &HardwareFactory,
 ) -> Result<EncoderSelection, String> {
     match preference {
         EncoderPreference::Software => openh264_selection(&request, None),
         EncoderPreference::Hardware => {
-            let encoder = nvenc_factory(request)?;
+            let encoder = hardware_factory(request)?;
             Ok(EncoderSelection {
                 meta: encoder.meta(),
                 encoder,
                 fallback_reason: None,
             })
         }
-        EncoderPreference::Auto => match nvenc_factory(request) {
+        EncoderPreference::Auto => match hardware_factory(request) {
             Ok(encoder) => Ok(EncoderSelection {
                 meta: encoder.meta(),
                 encoder,

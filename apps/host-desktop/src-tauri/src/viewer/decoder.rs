@@ -1,5 +1,7 @@
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 mod nvdec;
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+mod vaapi;
 use super::msg;
 use std::{
     sync::{
@@ -11,15 +13,22 @@ use std::{
 use viewer_decoder::OpenH264Decoder;
 use viewer_desktop::{AccessUnit, DecodedFrame, DecoderConfig, FrameDecoder};
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
-fn prefer_nvdec<T>(
-    hardware: impl FnOnce() -> Result<T, viewer_decoder::DesktopDecodeError>,
-    software: impl FnOnce() -> Result<T, viewer_decoder::DesktopDecodeError>,
-) -> Result<(&'static str, T), viewer_decoder::DesktopDecodeError> {
-    match hardware() {
-        Ok(d) => Ok(("NVDEC", d)),
-        Err(reason) => {
-            eprintln!("leftcar-viewer: NVDEC unavailable ({reason}); using OpenH264");
-            software().map(|d| ("OpenH264", d))
+fn prefer_hardware(
+    nvdec: impl FnOnce() -> Result<Box<dyn FrameDecoder>, viewer_decoder::DesktopDecodeError>,
+    vaapi: impl FnOnce() -> Result<Box<dyn FrameDecoder>, viewer_decoder::DesktopDecodeError>,
+    software: impl FnOnce() -> Result<Box<dyn FrameDecoder>, viewer_decoder::DesktopDecodeError>,
+) -> Result<(&'static str, Box<dyn FrameDecoder>), viewer_decoder::DesktopDecodeError> {
+    let nvdec_error = match nvdec() {
+        Ok(decoder) => return Ok(("NVDEC", decoder)),
+        Err(error) => error,
+    };
+    match vaapi() {
+        Ok(decoder) => Ok(("VAAPI", decoder)),
+        Err(vaapi_error) => {
+            eprintln!(
+                "leftcar-viewer: NVDEC unavailable ({nvdec_error}); VAAPI unavailable ({vaapi_error}); using OpenH264"
+            );
+            software().map(|decoder| ("OpenH264", decoder))
         }
     }
 }
@@ -28,8 +37,9 @@ fn open_decoder(
     let software = || OpenH264Decoder::open().map(|d| Box::new(d) as Box<dyn FrameDecoder>);
     #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
     {
-        prefer_nvdec(
+        prefer_hardware(
             || viewer_decoder::NvdecDecoder::open().map(|d| Box::new(nvdec::Nvdec(d)) as _),
+            || viewer_decoder::VaapiDecoder::open().map(|d| Box::new(vaapi::Vaapi(d)) as _),
             software,
         )
     }
@@ -146,11 +156,11 @@ pub struct Metrics {
     name: &'static str,
 }
 impl Metrics {
-    pub fn name(&self) -> &'static str {
+    pub fn name(&self) -> String {
         if self.fell_back.load(Ordering::Relaxed) {
-            "NVDEC → OpenH264"
+            format!("{} → OpenH264", self.name)
         } else {
-            self.name
+            self.name.to_string()
         }
     }
 }
@@ -164,7 +174,7 @@ pub fn open() -> Result<(Metrics, Box<dyn FrameDecoder>), String> {
         decoder,
         micros: metrics.micros.clone(),
     });
-    let decoder: Box<dyn FrameDecoder> = if name == "NVDEC" {
+    let decoder: Box<dyn FrameDecoder> = if matches!(name, "NVDEC" | "VAAPI") {
         Box::new(GuardedDecoder {
             decoder: timed,
             micros: metrics.micros.clone(),

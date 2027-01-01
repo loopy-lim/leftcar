@@ -257,3 +257,203 @@ fn missing_library_is_reported() {
         Err(DesktopDecodeError::LibraryUnavailable(_))
     ));
 }
+
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+#[test]
+fn vaapi_round_trip_matches_yuv_and_pts() {
+    let Some(mut reference) = decoder() else {
+        return;
+    };
+    let mut vaapi = match super::VaapiDecoder::open() {
+        Ok(decoder) => decoder,
+        Err(error) => {
+            eprintln!("VAAPI unavailable; skipping: {error}");
+            return;
+        }
+    };
+    let levels = [43, 88, 133, 200, 77];
+    let aus = encoded(&reference.library, 96, 72, &levels);
+    for (index, (au, level)) in aus.iter().zip(levels).enumerate() {
+        let pts = -17 + index as i64 * 73_511;
+        let expected = reference.decode(au, pts).unwrap();
+        assert_eq!(expected.len(), 1);
+        let frames = vaapi.decode(au, pts).unwrap();
+        assert_eq!(frames.len(), 1, "frame {index}");
+        let got = &frames[0];
+        let want = &expected[0];
+        assert_eq!(
+            (got.width, got.height, got.pts_us),
+            (want.width, want.height, want.pts_us)
+        );
+        assert_eq!(
+            (got.y_stride, got.u_stride, got.v_stride),
+            (want.y_stride, want.u_stride, want.v_stride)
+        );
+        for (plane, expected_plane) in [(&got.y, &want.y), (&got.u, &want.u), (&got.v, &want.v)] {
+            assert_eq!(plane.len(), expected_plane.len());
+            let max_diff = plane
+                .iter()
+                .zip(expected_plane)
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap_or(0);
+            assert!(
+                max_diff <= 2,
+                "frame {index} level {level}: max diff {max_diff}"
+            );
+        }
+        assert!(got.y.iter().all(|&sample| sample.abs_diff(level) <= 4));
+    }
+    vaapi.flush().unwrap();
+    let frames = vaapi.decode(&aus[0], 999).unwrap();
+    assert_eq!(frames.len(), 1);
+    assert_eq!(frames[0].pts_us, 999);
+}
+
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+#[test]
+fn vaapi_handles_resolution_change_at_idr() {
+    let Some(mut reference) = decoder() else {
+        return;
+    };
+    let Ok(mut vaapi) = super::VaapiDecoder::open() else {
+        return;
+    };
+    for (w, h) in [(64, 64), (128, 96)] {
+        let aus = encoded(&reference.library, w, h, &[70, 100]);
+        for (index, au) in aus.iter().enumerate() {
+            let pts = w as i64 + index as i64;
+            let expected = reference.decode(au, pts).unwrap();
+            let frames = vaapi.decode(au, pts).unwrap();
+            assert_eq!(frames.len(), 1);
+            assert_eq!(
+                (frames[0].width, frames[0].height),
+                (expected[0].width, expected[0].height)
+            );
+            assert_eq!(frames[0].y.len(), expected[0].y.len());
+        }
+    }
+}
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+#[test]
+fn vaapi_decodes_high_profile_cabac_fixture() {
+    let Ok(mut decoder) = super::VaapiDecoder::open() else {
+        return;
+    };
+    let bytes = include_bytes!("../../tests/fixtures/vaapi-high-64x64.264");
+    let mut aus: Vec<Vec<u8>> = Vec::new();
+    let mut current = Vec::new();
+    let mut has_slice = false;
+    for nal in split_annexb(bytes) {
+        let kind = nal.bytes[0] & 0x1f;
+        let slice = matches!(kind, 1 | 5);
+        if slice && has_slice {
+            aus.push(std::mem::take(&mut current));
+            has_slice = false;
+        }
+        current.extend_from_slice(&[0, 0, 0, 1]);
+        current.extend_from_slice(nal.bytes);
+        if slice {
+            has_slice = true;
+        }
+    }
+    if !current.is_empty() {
+        aus.push(current);
+    }
+    assert_eq!(aus.len(), 3);
+    let mut frames = 0;
+    for (index, au) in aus.iter().enumerate() {
+        for frame in decoder.decode(au, index as i64).unwrap() {
+            assert_eq!((frame.width, frame.height), (64, 64));
+            if index == 0 && frames == 0 {
+                assert!(frame.y.iter().all(|&v| v.abs_diff(81) <= 6));
+                assert!(frame.u.iter().all(|&v| v.abs_diff(90) <= 6));
+                assert!(frame.v.iter().all(|&v| v.abs_diff(240) <= 6));
+            }
+            frames += 1;
+        }
+    }
+    assert_eq!(frames, 3);
+}
+
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+#[test]
+fn vaapi_decodes_hevc_fixture() {
+    let Ok(mut decoder) = super::VaapiDecoder::open() else {
+        return;
+    };
+    if !decoder.supports(VideoCodec::Hevc) {
+        return;
+    }
+    const HEVC: &[u8] = include_bytes!("../../tests/fixtures/nvdec-320x240.265");
+    const HEVC_AUS: [usize; 10] = [10223, 3837, 4136, 3614, 3673, 3709, 4003, 3505, 3595, 3371];
+    let mut stream = HEVC;
+    for (index, size) in HEVC_AUS.into_iter().enumerate() {
+        let (au, rest) = stream.split_at(size);
+        stream = rest;
+        let frames = decoder.decode(au, index as i64).unwrap();
+        assert_eq!(frames.len(), 1, "AU {index}");
+        let frame = &frames[0];
+        assert_eq!((frame.width, frame.height), (320, 240));
+        assert_eq!(frame.pts_us, index as i64);
+        assert_eq!(frame.y.len(), 320 * 240);
+        if index == 0 {
+            for (x, expected) in [(320 / 12, [81u8, 90, 240]), (320 * 5 / 12, [210, 16, 146])] {
+                let luma = (240 / 2) * 320 + x;
+                let uv = (240 / 4) * 160 + x / 2;
+                let sample = [frame.y[luma], frame.u[uv], frame.v[uv]];
+                assert!(
+                    sample
+                        .into_iter()
+                        .zip(expected)
+                        .all(|(a, b)| a.abs_diff(b) <= 5),
+                    "sample {sample:?} != {expected:?}"
+                );
+            }
+        }
+    }
+    assert!(stream.is_empty());
+}
+
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+#[test]
+fn vaapi_decodes_x265_wpp_fixture() {
+    let Ok(mut decoder) = super::VaapiDecoder::open() else {
+        return;
+    };
+    if !decoder.supports(VideoCodec::Hevc) {
+        return;
+    }
+    let bytes = include_bytes!("../../tests/fixtures/vaapi-x265-wpp.265");
+    let mut aus: Vec<Vec<u8>> = Vec::new();
+    let mut current = Vec::new();
+    let mut has_slice = false;
+    for nal in split_annexb(bytes) {
+        let kind = (nal.bytes[0] >> 1) & 0x3f;
+        let slice = kind <= 31;
+        if slice && has_slice {
+            aus.push(std::mem::take(&mut current));
+            has_slice = false;
+        }
+        current.extend_from_slice(&[0, 0, 0, 1]);
+        current.extend_from_slice(nal.bytes);
+        if slice {
+            has_slice = true;
+        }
+    }
+    if !current.is_empty() {
+        aus.push(current);
+    }
+    assert_eq!(aus.len(), 4);
+    for (index, au) in aus.iter().enumerate() {
+        let frames = decoder.decode(au, index as i64).unwrap();
+        assert_eq!(frames.len(), 1, "AU {index}");
+        let frame = &frames[0];
+        assert_eq!((frame.width, frame.height), (128, 96));
+        if index == 0 {
+            assert!(frame.y.iter().all(|&v| v.abs_diff(41) <= 6));
+            assert!(frame.u.iter().all(|&v| v.abs_diff(240) <= 6));
+            assert!(frame.v.iter().all(|&v| v.abs_diff(110) <= 6));
+        }
+    }
+}

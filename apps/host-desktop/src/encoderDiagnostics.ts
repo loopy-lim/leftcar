@@ -77,6 +77,8 @@ function encoderModeLabel(mode: SessionRow["encoderMode"], t: InspectorStrings):
       return "RTVC";
     case "nvenc":
       return "NVENC";
+    case "vaapi":
+      return "VAAPI";
     default:
       return t.encoderModeUnknown;
   }

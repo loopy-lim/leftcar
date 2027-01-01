@@ -4,7 +4,11 @@ mod nvdec;
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 mod nvdec_ffi;
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+mod vaapi;
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 pub use nvdec::NvdecDecoder;
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+pub use vaapi::VaapiDecoder;
 #[cfg(test)]
 mod tests;
 
