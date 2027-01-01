@@ -138,6 +138,41 @@ struct VaSliceParameterH264 {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy)]
+struct VaSurfaceAttrib {
+    type_: u32,
+    flags: u32,
+    value: [u32; 4],
+}
+
+const VA_SURFACE_ATTRIB_PIXEL_FORMAT: u32 = 1;
+const VA_SURFACE_ATTRIB_MEMORY_TYPE: u32 = 6;
+const VA_SURFACE_ATTRIB_SETTABLE: u32 = 2;
+const VA_GENERIC_VALUE_TYPE_INT: u32 = 1;
+const VA_FOURCC_NV12: u32 = 0x3231_564e;
+const VA_SURFACE_ATTRIB_MEM_TYPE_VA: u32 = 1;
+
+fn surface_attribs() -> [VaSurfaceAttrib; 2] {
+    [
+        VaSurfaceAttrib {
+            type_: VA_SURFACE_ATTRIB_PIXEL_FORMAT,
+            flags: VA_SURFACE_ATTRIB_SETTABLE,
+            value: [VA_GENERIC_VALUE_TYPE_INT, 0, VA_FOURCC_NV12, 0],
+        },
+        VaSurfaceAttrib {
+            type_: VA_SURFACE_ATTRIB_MEMORY_TYPE,
+            flags: VA_SURFACE_ATTRIB_SETTABLE,
+            value: [
+                VA_GENERIC_VALUE_TYPE_INT,
+                0,
+                VA_SURFACE_ATTRIB_MEM_TYPE_VA,
+                0,
+            ],
+        },
+    ]
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct VaImageFormat {
     fourcc: u32,
@@ -2218,6 +2253,7 @@ impl VaapiDecoder {
             .clamp(1, 16);
         let surface_count = (reference_slots + 2).min(18);
         let mut surfaces = vec![0u32; surface_count];
+        let mut attribs = surface_attribs();
         let status = unsafe {
             (api.fns.create_surfaces)(
                 self.display,
@@ -2226,8 +2262,8 @@ impl VaapiDecoder {
                 coded_height,
                 surfaces.as_mut_ptr(),
                 surfaces.len() as c_uint,
-                ptr::null_mut(),
-                0,
+                attribs.as_mut_ptr().cast(),
+                attribs.len() as c_uint,
             )
         };
         if status != SUCCESS {
@@ -2618,6 +2654,7 @@ impl VaapiDecoder {
             .clamp(2, 15);
         let surface_count = (reference_slots + 2).min(17);
         let mut surfaces = vec![0u32; surface_count];
+        let mut attribs = surface_attribs();
         let status = unsafe {
             (api.fns.create_surfaces)(
                 self.display,
@@ -2626,8 +2663,8 @@ impl VaapiDecoder {
                 coded_height,
                 surfaces.as_mut_ptr(),
                 surfaces.len() as c_uint,
-                ptr::null_mut(),
-                0,
+                attribs.as_mut_ptr().cast(),
+                attribs.len() as c_uint,
             )
         };
         if status != SUCCESS {

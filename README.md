@@ -24,7 +24,7 @@ Android의 현재 Viewer 패키지는 `leftcar.ll3.kr`이다. 이전 `dev.leftca
 
 macOS·Windows에서 원격 화면을 보려면 OpenH264가 필요하다(macOS: `brew install openh264`, Windows: `openh264.dll` 또는 `libopenh264.dll`을 앱 실행 파일과 같은 폴더에 설치).
 
-Linux Host는 NVIDIA NVENC 하드웨어 인코더를 쓰고, 없으면 OpenH264 소프트웨어로 대체한다. 소프트웨어 경로에는 시스템 `openh264`가 필요하다.
+Linux Host는 NVIDIA NVENC(HEVC/H.264) 또는 AMD/Intel VAAPI(H.264) 하드웨어 인코더를 쓰고, 없으면 OpenH264 소프트웨어로 대체한다. 소프트웨어 경로에는 시스템 `openh264`가 필요하다.
 
 v0.1.16의 Linux Host는 H.264만 보낸다. 현재 소스는 HEVC를 먼저 시도하고, 뷰어의 재전송 요청에 답하고, 손실과 지연에 따라 비트레이트를 조절한다. 이 변경은 아직 실제 Android 기기로 받아 보지 않았다([연구 기록](docs/research/2026-12-05-linux-media-recovery-adaptive.md)).
 

@@ -306,7 +306,6 @@ struct VaFns {
     render_picture:
         unsafe extern "C" fn(VaDisplay, VaContextId, *mut VaBufferId, c_int) -> VaStatus,
     end_picture: unsafe extern "C" fn(VaDisplay, VaContextId) -> VaStatus,
-    sync_surface: unsafe extern "C" fn(VaDisplay, VaSurfaceId) -> VaStatus,
     sync_buffer: unsafe extern "C" fn(VaDisplay, VaBufferId, u64) -> VaStatus,
     error_str: unsafe extern "C" fn(VaStatus) -> *const std::os::raw::c_char,
 }
@@ -352,7 +351,6 @@ impl VaApi {
             begin_picture: symbol(&va, b"vaBeginPicture\0")?,
             render_picture: symbol(&va, b"vaRenderPicture\0")?,
             end_picture: symbol(&va, b"vaEndPicture\0")?,
-            sync_surface: symbol(&va, b"vaSyncSurface\0")?,
             sync_buffer: symbol(&va, b"vaSyncBuffer\0")?,
             error_str: symbol(&va, b"vaErrorStr\0")?,
         };
@@ -519,7 +517,7 @@ pub(crate) struct VaapiEncoder {
     display: VaDisplay,
     config_id: VaConfigId,
     context_id: VaContextId,
-    surfaces: [VaSurfaceId; 2],
+    surfaces: [VaSurfaceId; 3],
     image: VaImage,
     width: u32,
     height: u32,
@@ -620,7 +618,7 @@ impl VaapiEncoder {
             cleanup_display(&api, display);
             return Err(format!("{}: {error}", path.display()));
         }
-        let mut surfaces = [0u32; 2];
+        let mut surfaces = [0u32; 3];
         if let Err(error) = api.check(
             unsafe {
                 (api.fns.create_surfaces)(
@@ -885,8 +883,9 @@ impl VaapiEncoder {
             self.nv12.resize(expected, 0);
         }
         convert::bgra_to_nv12(&mut self.nv12, self.width, self.width, self.height, source);
-        let surface = self.surfaces[self.next_surface];
-        self.upload(surface)?;
+        let input_surface = self.surfaces[0];
+        self.upload(input_surface)?;
+        let picture_surface = self.surfaces[1 + self.next_surface];
         let coded_size = (self.width * self.height * 2) as usize + 65_536;
         let coded = self.create_buffer_raw(VA_ENC_CODED_BUFFER, coded_size)?;
 
@@ -925,7 +924,7 @@ impl VaapiEncoder {
         }
 
         let current_pic = VaPictureH264 {
-            picture_id: surface,
+            picture_id: picture_surface,
             frame_idx: self.frame_idx,
             flags: 0,
             top_field_order_cnt: self.poc,
@@ -997,7 +996,9 @@ impl VaapiEncoder {
             created.push(fr_id);
             let mut buffers = [seq_id, pic_id, slice_id, rc_id, fr_id];
             self.api.check(
-                unsafe { (self.api.fns.begin_picture)(self.display, self.context_id, surface) },
+                unsafe {
+                    (self.api.fns.begin_picture)(self.display, self.context_id, input_surface)
+                },
                 "vaBeginPicture",
             )?;
             self.api.check(
@@ -1014,10 +1015,6 @@ impl VaapiEncoder {
             self.api.check(
                 unsafe { (self.api.fns.end_picture)(self.display, self.context_id) },
                 "vaEndPicture",
-            )?;
-            self.api.check(
-                unsafe { (self.api.fns.sync_surface)(self.display, surface) },
-                "vaSyncSurface",
             )?;
             self.api.check(
                 unsafe { (self.api.fns.sync_buffer)(self.display, coded, 1_000_000_000) },
@@ -1069,7 +1066,7 @@ impl VaapiEncoder {
         }
 
         self.reference = Some(VaPictureH264 {
-            picture_id: surface,
+            picture_id: picture_surface,
             frame_idx: self.frame_idx,
             flags: VA_PICTURE_H264_SHORT_TERM_REFERENCE,
             top_field_order_cnt: self.poc,
@@ -1242,6 +1239,92 @@ mod tests {
             assert_eq!(frames.len(), 1, "frame {index}");
             assert_eq!((frames[0].width, frames[0].height), (width, height));
             assert_eq!(frames[0].pts_us, index as i64);
+        }
+    }
+
+    #[test]
+    fn vaapi_round_trip_keeps_reference_chain_pixels() {
+        let (width, height) = (320u32, 240u32);
+        let mut encoder = match VaapiEncoder::new(width, height, 60, 2_000_000) {
+            Ok(encoder) => encoder,
+            Err(error) => {
+                println!("VAAPI unavailable; skipping: {error}");
+                return;
+            }
+        };
+        let Ok(mut reference) = viewer_decoder::OpenH264Decoder::open() else {
+            println!("OpenH264 unavailable; skipping");
+            return;
+        };
+        let frames = [
+            (255u8, 0u8, 0u8),
+            (0, 255, 0),
+            (0, 0, 255),
+            (220, 200, 180),
+            (30, 60, 90),
+            (255, 255, 255),
+            (0, 0, 0),
+        ];
+        let mut bgra = vec![0u8; (width * height * 4) as usize];
+        for (index, &(b, g, r)) in frames.iter().enumerate() {
+            for pixel in bgra.as_chunks_mut::<4>().0 {
+                pixel[0] = b;
+                pixel[1] = g;
+                pixel[2] = r;
+                pixel[3] = 255;
+            }
+            if index == 4 {
+                encoder.force_keyframe().unwrap();
+            }
+            let source = BgraFrame::new(&bgra, width, height, width * 4).unwrap();
+            let au = encoder.encode(&source).expect("encode");
+            let pts = index as i64 * 16_666;
+            let expected = reference.decode(&au.data, pts).expect("decode");
+            assert_eq!(expected.len(), 1, "frame {index}");
+            assert_eq!((expected[0].width, expected[0].height), (width, height));
+            let expected_y =
+                (((66 * r as i32 + 129 * g as i32 + 25 * b as i32 + 128) >> 8) + 16) as u8;
+            let expected_u =
+                (((-38 * r as i32 - 74 * g as i32 + 112 * b as i32 + 128) >> 8) + 128) as u8;
+            let expected_v =
+                (((112 * r as i32 - 94 * g as i32 - 18 * b as i32 + 128) >> 8) + 128) as u8;
+            for (plane, want) in [
+                (&expected[0].y, expected_y),
+                (&expected[0].u, expected_u),
+                (&expected[0].v, expected_v),
+            ] {
+                let max = plane
+                    .iter()
+                    .map(|sample| sample.abs_diff(want))
+                    .max()
+                    .unwrap_or(0);
+                assert!(
+                    max <= 10,
+                    "frame {index} color ({b},{g},{r}) want {want} max diff {max}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn vaapi_encodes_across_frame_number_wrap() {
+        let (width, height) = (320u32, 240u32);
+        let mut encoder = match VaapiEncoder::new(width, height, 60, 1_000_000) {
+            Ok(encoder) => encoder,
+            Err(error) => {
+                println!("VAAPI unavailable; skipping: {error}");
+                return;
+            }
+        };
+        let bgra = vec![120u8; (width * height * 4) as usize];
+        for index in 0..290u32 {
+            if index == 0 || index == 270 {
+                encoder.force_keyframe().unwrap();
+            }
+            let source = BgraFrame::new(&bgra, width, height, width * 4).unwrap();
+            let au = encoder.encode(&source).expect("encode");
+            assert!(!au.data.is_empty(), "frame {index} produced no AU");
+            assert_eq!(au.keyframe, index == 0 || index == 270);
         }
     }
 }
