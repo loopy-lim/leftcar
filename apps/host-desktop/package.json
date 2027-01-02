@@ -7,7 +7,12 @@
     "dev": "vite",
     "build": "bun run --cwd ../.. check:react-runtime && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "unikit:doctor": "bun ../../tools/unikit-host.mjs doctor",
+    "unikit:dev": "bun ../../tools/unikit-host.mjs dev",
+    "unikit:build": "bun ../../tools/unikit-host.mjs build",
+    "unikit:run": "bun ../../tools/unikit-host.mjs run",
+    "unikit:package": "bun ../../tools/unikit-host.mjs package"
   },
   "dependencies": {
     "@leftcar/ui-tokens": "workspace:*",

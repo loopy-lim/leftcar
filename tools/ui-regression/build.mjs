@@ -150,6 +150,15 @@ const screens = await Bun.build({ entrypoints: [`${import.meta.dir}/viewer-scree
 if (!screens.success) throw new Error(screens.logs.join("\n"));
 await writeFile(`${outdir}/viewer-screens.html`, '<!doctype html><meta charset="utf-8"><div id="root"></div><script src="viewer-screens.js"></script>');
 
+const unikitHost = await Bun.build({ entrypoints: [`${import.meta.dir}/unikit-host.jsx`], outdir, target: "browser", format: "iife", plugins: [reactPlugin, {
+  name: "unikit-host-react-native-web",
+  setup(build) {
+    build.onResolve({ filter: /^react-native$/ }, () => ({ path: hostRequire.resolve("react-native-web") }));
+  },
+}] });
+if (!unikitHost.success) throw new Error(unikitHost.logs.join("\n"));
+await writeFile(`${outdir}/unikit-host.html`, '<!doctype html><meta charset="utf-8"><style>html,body,#root{height:100%;margin:0}#root{display:flex;flex-direction:column}</style><div id="root"></div><script src="unikit-host.js"></script>');
+
 for (const [file, style] of [
   ["index", "host"], ["host-csp", "host"], ["pairing-grants", "host"], ["extended-display", "host"],
   ["viewer-screens", "viewer"], ["extension-viewer", "viewer"], ["catalog", "viewer"], ["camera", "viewer"], ["host", "viewer"], ["hub-connect", "viewer"],
