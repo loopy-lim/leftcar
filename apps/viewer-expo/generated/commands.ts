@@ -6,8 +6,8 @@
 // DO NOT EDIT — changes will be overwritten and fail codegen --check.
 // ────────────────────────────────────────────────────────────
 
-import type { AddNumbersInput, AddNumbersOutput } from './types.js';
-import { createGeneratedFields2, invokeGenerated } from '@unikit-bridge/types';
+import type { AddNumbersInput, AddNumbersOutput, CheckDiscoveredHostInput, CheckDiscoveredHostOutput, PairingCodeInput, PairingCodeOutput } from './types.js';
+import { createGeneratedFields1, createGeneratedFields2, invokeGenerated } from '@unikit-bridge/types';
 import type { InvokeOptions as CoreInvokeOptions } from '@unikit-bridge/types';
 
 /**
@@ -31,3 +31,7 @@ export type InvokeOptions = CoreInvokeOptions;
  * The canonical H02 proof command: invoked through the real Rustra package invocation path, 20 + 22 must equal 42 (docs/08 H02 수용 기준).
  */
 export const addNumbers = createGeneratedFields2<AddNumbersInput, AddNumbersOutput>(1, 'addNumbers', "a", "b", 'addNumbers');
+
+export const checkDiscoveredHost = createGeneratedFields2<CheckDiscoveredHostInput, CheckDiscoveredHostOutput>(2, 'checkDiscoveredHost', "host", "port", 'checkDiscoveredHost');
+
+export const normalizePairingCode = createGeneratedFields1<PairingCodeInput, PairingCodeOutput>(3, 'normalizePairingCode', "code", 'normalizePairingCode');

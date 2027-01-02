@@ -22,7 +22,7 @@ final class MediaRetransmitBudget {
     struct Limits {
         var totalEnvelopeBytes = 6 * 1024 * 1024
         var accessUnitEnvelopeBytes = 2 * 1024 * 1024
-        var maxAgeNanoseconds: UInt64 = 250_000_000
+        var maxAgeNanoseconds: UInt64 = 500_000_000
         var accessUnits = 256
     }
     struct Statistics {
@@ -136,10 +136,10 @@ fileprivate final class RetransmitAccessUnit {
 /// cycle cannot be distinguished without a protocol generation field.
 final class MediaRetransmitRing {
     /// Per-side capacity is deliberately larger than any grace window so the
-    /// budget's 250ms max-age expiry, not FIFO depth, is the binding retention
+    /// budget's 500ms max-age expiry, not FIFO depth, is the binding retention
     /// limit: 32 AUs covers 266ms at 120fps (XR) and 533ms at 60fps. At 8 AUs
     /// a 120fps session could only serve NACKs for the newest 66ms — shorter
-    /// than the viewer's 8..120ms grace clamp.
+    /// than the viewer's 8..500ms grace clamp.
     static let maxAccessUnitsPerSide = 32
     // Packetizer's direct-LAN plaintext limit is udpMediaDatagramBytes=1400.
     // Enforce it here too, making missedRequestedBytesUpperBound truthful even

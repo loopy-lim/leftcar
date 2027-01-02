@@ -26,6 +26,7 @@
 | [USB 물리 검증](usb-physical-validation.md) | USB(AOAP) 연결을 실기기로 어떻게 검증하나 |
 | [키보드·마우스 공유 설정](input-sharing-setup.md) | Mac과 Android 사이의 입력 공유는 어떻게 설치하고 쓰나 |
 | [Linux 작업 공간](linux-workspace.md) | 물리 모니터를 쓰지 않는 별도 Linux 작업 공간은 어떻게 여나 |
+| [스트림 랩](../tools/stream-lab/README.md) | 기기 없이 Linux Host → Android Viewer 1080p60 스트림을 어떻게 돌리고 기준선을 남기나 |
 
 시작하는 분은 [지원 범위와 완료 기준](completion-and-support.md)과 [화면 안내](screen-guide/README.md)를 먼저 읽는다.
 
@@ -234,6 +235,7 @@
 | 2026-11-22 | [2026-11-22-udp-stability-auto-simplification.md](research/2026-11-22-udp-stability-auto-simplification.md) | GXR 34fps dip 원인 규명과 UDP 안정성 자동화 단순화 |
 | 2026-11-24 | [2026-11-24-host-4k-congestion-collapse.md](research/2026-11-24-host-4k-congestion-collapse.md) | Host 4K 혼잡 붕괴로 인한 세션 종료 진단 |
 | 2026-12-05 | [2026-12-05-linux-media-recovery-adaptive.md](research/2026-12-05-linux-media-recovery-adaptive.md) | Linux Host 미디어 경로: 복구·적응·코덱 개선 |
+| 2027-01-02 | [2027-01-02-stream-lab-1080p60-baseline.md](research/2027-01-02-stream-lab-1080p60-baseline.md) | 스트림 랩 1080p60 내부 기준선(에뮬레이터 수준) |
 
 ### 그 밖의 디렉터리
 

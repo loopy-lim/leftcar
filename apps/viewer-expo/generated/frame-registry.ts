@@ -6,9 +6,13 @@
 // DO NOT EDIT — changes will be overwritten and fail codegen --check.
 // ────────────────────────────────────────────────────────────
 
-import { addNumbersCodec } from './frame-codecs.js';
+import { addNumbersCodec, checkDiscoveredHostCodec, normalizePairingCodeCodec } from './frame-codecs.js';
 
 export const frameRegistry = new Map<string, import('@unikit-bridge/types').FrameCodec<any, any>>([
   // route: postcard
   ['addNumbers', addNumbersCodec],
+  // route: postcard
+  ['checkDiscoveredHost', checkDiscoveredHostCodec],
+  // route: postcard
+  ['normalizePairingCode', normalizePairingCodeCodec],
 ]);

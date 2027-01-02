@@ -1327,6 +1327,7 @@ dependencies = [
 name = "viewer-discovery"
 version = "0.1.0"
 dependencies = [
+ "domain",
  "mdns-sd",
 ]
 

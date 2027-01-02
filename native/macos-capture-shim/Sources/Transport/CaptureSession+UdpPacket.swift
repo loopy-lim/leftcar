@@ -210,7 +210,8 @@ extension CaptureSession {
             stateLock.lock()
             let targetBitrate = currentAverageBitrate
             stateLock.unlock()
-            let framePacingBudget = mediaTransport == .udp && !isKeyframe && tileSide == nil
+            let framePacingBudget = mediaTransport == .udp && !isKeyframe
+                && tileSide == nil && !isRemoteMediaPeer
                 ? UdpFramePacingBudget(
                     targetBitrate: targetBitrate, payloadBytes: prepared.payloadBytes,
                     plaintextBytes: transmissions.reduce(0) { $0 + $1.count },
@@ -235,7 +236,10 @@ extension CaptureSession {
                 isKeyframe: isKeyframe,
                 fps: fps,
                 dataFragmentCount: fragmentCount,
-                burstDatagrams: currentUdpBurstLimit()
+                burstDatagrams: currentUdpBurstLimit(),
+                remoteLink: isRemoteMediaPeer,
+                targetBitrate: targetBitrate,
+                accessUnitBytes: data.count
             )
             primary: for range in udpPacingBurstRanges(
                 datagramCount: transmissions.count,

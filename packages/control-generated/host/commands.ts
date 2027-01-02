@@ -1,5 +1,5 @@
-import type { AddNumbersInput, AddNumbersOutput } from './types.js';
-import { createGeneratedFields2, invokeGenerated } from '@unikit-bridge/rustra/types';
+import type { AddNumbersInput, AddNumbersOutput, CheckDiscoveredHostInput, CheckDiscoveredHostOutput, PairingCodeInput, PairingCodeOutput } from './types.js';
+import { createGeneratedFields2, invokeGenerated, invokeGeneratedFields1 } from '@unikit-bridge/rustra/types';
 import type { InvokeOptions as CoreInvokeOptions } from '@unikit-bridge/rustra/types';
 
 /**
@@ -20,4 +20,11 @@ import type { InvokeOptions as CoreInvokeOptions } from '@unikit-bridge/rustra/t
 export type InvokeOptions = CoreInvokeOptions;
 
 export const addNumbers = createGeneratedFields2<AddNumbersInput, AddNumbersOutput>(1, 'addNumbers', "a", "b", 'addNumbers');
+
+export const checkDiscoveredHost = createGeneratedFields2<CheckDiscoveredHostInput, CheckDiscoveredHostOutput>(2, 'checkDiscoveredHost', "host", "port", 'checkDiscoveredHost');
+
+export function normalizePairingCode(input: PairingCodeInput, options?: InvokeOptions): Promise<PairingCodeOutput> {
+  return invokeGeneratedFields1<PairingCodeOutput>(3, 'normalizePairingCode', input, input["code"], options);
+}
+normalizePairingCode.commandId = 'normalizePairingCode';
 

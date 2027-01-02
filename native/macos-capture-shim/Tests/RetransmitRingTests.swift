@@ -70,7 +70,7 @@ struct RetransmitRingTests {
         }
 
         // Oldest-AU FIFO eviction keeps the most recent maxAccessUnitsPerSide
-        // au ids per side. Depth never binds before the 250ms age budget.
+        // au ids per side. Depth never binds before the 500ms age budget.
         do {
             let ring = MediaRetransmitRing()
             let stored = MediaRetransmitRing.maxAccessUnitsPerSide + 2

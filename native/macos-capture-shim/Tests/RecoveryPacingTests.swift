@@ -28,6 +28,9 @@ import Foundation
         precondition(recoveryPacingBitrate(targetBitrate: 29_000_000, bytes: 40_000, fps: 60, linkDegraded: true) == 29_000_000)
         precondition(recoveryPacingBitrate(targetBitrate: 14_000_000, bytes: 4_800, fps: 60, linkDegraded: true) == 24_000_000)
 
-        print("RecoveryPacingTests: healthy burst window preserved, collapsed ceiling scaled, degraded ceiling clamped PASS")
+        precondition(recoveryPacingBitrate(targetBitrate: 7_700_000, bytes: 100 * 1_024, fps: 60, remoteLink: true) == 7_700_000)
+        precondition(recoveryPacingBitrate(targetBitrate: 2_000_000, bytes: 300 * 1_024, fps: 60, remoteLink: true) == 2_000_000)
+
+        print("RecoveryPacingTests: healthy burst window preserved, collapsed ceiling scaled, degraded ceiling clamped, remote paced at target PASS")
     }
 }

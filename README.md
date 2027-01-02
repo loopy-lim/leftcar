@@ -6,6 +6,12 @@ Leftcar는 컴퓨터 화면을 다른 기기에서 보고, 필요하면 키보�
 
 최신 공개 릴리스는 [v0.1.16](https://github.com/loopy-lim/leftcar/releases/tag/v0.1.16)(2026-12-07)이다.
 
+## 기존 설치에서 전환하기
+
+Android의 현재 Viewer 패키지는 `leftcar.ll3.kr`이다. 이전 `dev.leftcar.viewer` 설치와 앱 저장소를 공유하지 않으므로 자동 업데이트나 인증 토큰 복사는 불가능하다. 이전 앱을 지우기 전에 저장한 PC 주소와 포트를 확인해 두고, 현재 Viewer에서 PC를 추가한 뒤 Host에 표시된 새 코드로 페어링한다. 화면과 입력을 확인한 뒤 Host에서 이전 기기의 권한을 해제하고 이전 앱을 제거한다. 기존 Expo Viewer 사용자는 같은 패키지와 서명으로 업데이트한다.
+
+데스크톱은 처음 열 때 이전 Host와 Viewer의 저장 PC를 가져온다. 이미 저장된 주소와 인증 정보가 충돌하면 현재 설정을 우선한다. 주소나 호스트 키가 바뀐 PC는 Host에서 신원을 확인한 뒤 다시 페어링한다.
+
 ## 지원 범위
 
 | 역할 | 플랫폼 | 상태 |
@@ -14,9 +20,11 @@ Leftcar는 컴퓨터 화면을 다른 기기에서 보고, 필요하면 키보�
 | Host | Windows 10 1903 이상 x64 | 구현과 CI 빌드는 됐고 실기기 수용은 남아 있다. 설치 파일은 미서명이다 |
 | Host | Linux x64(Wayland: Hyprland, sway) | v0.1.16부터 미서명 프리뷰(deb, AppImage)로 배포한다. GNOME(Mutter)과 X11은 지원하지 않는다 |
 | Viewer | Android arm64 폰·태블릿 | 주 검증 대상. APK는 내부 디버그 키로 서명한다 |
-| Viewer | 데스크톱 앱에 내장 | Linux는 화면마다 창을 연다. macOS·Windows는 컴퓨터와 화면 목록까지만 보여 준다 |
+| Viewer | 데스크톱 앱에 내장 | Linux는 GTK로, macOS·Windows는 WebView 캔버스로 화면마다 창을 연다. macOS·Windows 재생은 실기기 검증 전이다 |
 
-Linux Host는 NVIDIA NVENC 하드웨어 인코더를 쓰고, 없으면 OpenH264 소프트웨어로 대체한다. 소프트웨어 경로에는 시스템 `openh264`가 필요하다.
+macOS·Windows에서 원격 화면을 보려면 OpenH264가 필요하다(macOS: `brew install openh264`, Windows: `openh264.dll` 또는 `libopenh264.dll`을 앱 실행 파일과 같은 폴더에 설치).
+
+Linux Host는 NVIDIA NVENC(HEVC/H.264) 또는 AMD/Intel VAAPI(H.264) 하드웨어 인코더를 쓰고, 없으면 OpenH264 소프트웨어로 대체한다. 소프트웨어 경로에는 시스템 `openh264`가 필요하다.
 
 v0.1.16의 Linux Host는 H.264만 보낸다. 현재 소스는 HEVC를 먼저 시도하고, 뷰어의 재전송 요청에 답하고, 손실과 지연에 따라 비트레이트를 조절한다. 이 변경은 아직 실제 Android 기기로 받아 보지 않았다([연구 기록](docs/research/2026-12-05-linux-media-recovery-adaptive.md)).
 
@@ -85,21 +93,19 @@ bun run test:ui                 # 브라우저 UI 회귀. 처음엔 `bun run set
 bun run unikit:generate         # Rust 계약에서 TS·C++·Kotlin 재생성
 bun run unikit:check
 cargo test --workspace --locked
-cargo test --manifest-path apps/host-desktop/core/Cargo.toml --locked
+cargo test --manifest-path apps/host-desktop/src-tauri/Cargo.toml --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-NSH 앱은 `bun run nsh:host:check`, `bun run nsh:host:test`, `bun run nsh:viewer:check`, `bun run nsh:viewer:test`로 검사한다. React Doctor는 NSH 앱을 검사하지 않는다. React·React Native·TSX 변경 시에는 저장소 규칙에 따라 `npx -y react-doctor@latest . --verbose`도 실행한다. 이 검사들은 실기기 영상 연결을 증명하지 않는다.
+React·React Native·TSX를 고치면 `npx -y react-doctor@latest . --verbose`로 100점을 받은 뒤 타입 검사와 테스트를 다시 돌린다. 이 검사들은 실기기 영상 연결을 증명하지 않는다.
 
 내부 빌드는 아래와 같다. 빌드는 저장소 밖에 manifest를 남기고, `bun run release:manifest -- verify <manifest>`로 산출물을 대조한다.
 
 ```text
-bun run nsh:host:build               # NSH 호스트와 leftcar-hostd·leftcar-cli
-bun run nsh:viewer:build             # NSH 뷰어 번들
 bun run build android-internal        # Android APK(내부 디버그 키)
 bun run build host-macos-internal     # macOS 앱(기본 ad-hoc 서명)
-bun run build host-linux-internal     # Linux deb와 AppImage. Host·내장 뷰어·leftcar-cli 포함
-bun tools/build.host-nsh.mjs dist/payload    # Windows용 NSH 앱과 도우미 (NSIS는 release.yml 참고)
+bun run build host-linux-internal     # Linux deb와 AppImage. Host·내장 뷰어·leftcar-cli·leftcar-hostd 포함
+bun run --cwd apps/host-desktop tauri build   # Windows NSIS 설치 파일(Windows에서)
 bun run dev:host:macos                # 설치본을 제자리에서 교체하는 macOS 개발 빌드
 ```
 
@@ -109,9 +115,8 @@ bun run dev:host:macos                # 설치본을 제자리에서 교체하�
 
 | 경로 | 내용 |
 | --- | --- |
-| `apps/host-nsh` | NSH 호스트와 데스크톱 뷰어. 로컬 관리는 `leftcar-hostd`, 원격 재생은 `viewer-desktop` 사용 |
-| `apps/viewer-nsh` | NSH Android 뷰어 |
-| `apps/host-desktop/core` | Rust 호스트 서비스 `leftcar-hostd`와 `leftcar-cli` |
+| `apps/host-desktop` | React Native Web으로 호스트 대시보드, 공유·승인, 페어링과 뷰어의 컴퓨터·디스플레이 목록을 표시한다. Rustra 생성 명령으로 코드와 검색 주소를 검사한다. Tauri 2가 창·트레이와 네이티브 IPC를 맡는다. `leftcar-cli`, `leftcar-hostd`도 포함한다. |
+| `native/leftcar-unikit` | Android의 React Native 화면에서 Rustra(UniKit JSI)로 검색 주소 정책을 호출한다. 영상과 입력은 별도 네이티브 경로를 쓴다 |
 | `apps/viewer-expo` | Expo·React Native Android Viewer |
 | `apps/relay-cloudflare` | Cloudflare Workers 제어 평면 릴레이 |
 | `crates/` | Rust 워크스페이스(계약, 세션, FEC, 디코더, 데스크톱 뷰어 엔진) |

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Leftcar
+GenericName=Screen Sharing
+GenericName[ko]=화면 공유
+Exec=leftcar-host-desktop
+StartupWMClass=leftcar-host-desktop
+Icon=leftcar-host-desktop
+Terminal=false
+Categories=Network;RemoteAccess;

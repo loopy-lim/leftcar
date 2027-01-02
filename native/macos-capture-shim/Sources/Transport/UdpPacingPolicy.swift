@@ -98,9 +98,11 @@ func recoveryPacingBitrate(
     targetBitrate: Int,
     bytes: Int,
     fps: UInt32,
-    linkDegraded: Bool = false
+    linkDegraded: Bool = false,
+    remoteLink: Bool = false
 ) -> Int {
     let measured = max(1, targetBitrate)
+    if remoteLink { return measured }
     let recoveryBudgetUs = max(frameBudgetUs(fps: fps) * 2, 25_000)
     let safeBytes = UInt64(max(1, bytes))
     let requiredBitrate = Int(
@@ -230,7 +232,8 @@ func udpDatagramIntervalUs(
     selectedParity: Int? = nil,
     pacingRateMultiplier: Int = 1,
     framePacingBitrate: Int? = nil,
-    linkDegraded: Bool = false
+    linkDegraded: Bool = false,
+    remoteLink: Bool = false
 ) -> UInt64 {
     let hasFragmentCount = dataFragmentCount > 0
     let fecScale = hasFragmentCount
@@ -262,9 +265,10 @@ func udpDatagramIntervalUs(
             targetBitrate: wireTargetBitrate,
             bytes: recoveryBytes,
             fps: fps,
-            linkDegraded: linkDegraded
+            linkDegraded: linkDegraded,
+            remoteLink: remoteLink
         )
-    } else if shouldUseHighMotionPacing(
+    } else if !remoteLink && shouldUseHighMotionPacing(
         accessUnitBytes: accessUnitBytes,
         targetBitrate: wireTargetBitrate,
         fps: fps,
@@ -289,7 +293,8 @@ func udpDatagramIntervalUs(
     let safeBitrate = multiplied.overflow ? UInt64.max : multiplied.partialValue
     let interval = (safeBytes * 8 * 1_000_000 + safeBitrate - 1) / safeBitrate
     let minimum: UInt64 = isKeyframe ? 50 : 100
-    return max(minimum, min(4_000, interval))
+    let maximum: UInt64 = remoteLink ? 20_000 : 4_000
+    return max(minimum, min(maximum, interval))
 }
 
 /// Wall-clock budget for sending one access unit over UDP.
@@ -316,8 +321,21 @@ func udpAccessUnitSendDeadlineUs(
     isKeyframe: Bool,
     fps: UInt32,
     dataFragmentCount: Int,
-    burstDatagrams: Int
+    burstDatagrams: Int,
+    remoteLink: Bool = false,
+    targetBitrate: Int = 0,
+    accessUnitBytes: Int = 0
 ) -> UInt64 {
+    if remoteLink, targetBitrate > 0, accessUnitBytes > 0 {
+        let wireBytes = Double(accessUnitBytes) * 1.4
+        let pacedUs = UInt64(
+            min(wireBytes * 8_000_000 / Double(targetBitrate), 8_000_000)
+        )
+        if isKeyframe {
+            return max(750_000, min(6_000_000, pacedUs * 2 + 250_000))
+        }
+        return max(frameBudgetUs(fps: fps) * 2, pacedUs * 2 + 20_000)
+    }
     if isKeyframe {
         return 750_000
     }

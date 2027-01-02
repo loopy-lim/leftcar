@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const apps = [
+  ["Leftcar Host", "../apps/host-desktop/package.json"],
   ["Leftcar Viewer (Expo)", "../apps/viewer-expo/package.json"],
 ];
 
@@ -37,4 +38,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("Expo React runtime versions are exact and compatible.");
+console.log("React runtime versions are exact and compatible (19.2.3).");

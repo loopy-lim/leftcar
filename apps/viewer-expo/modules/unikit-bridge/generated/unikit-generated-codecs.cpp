@@ -23,7 +23,7 @@ using namespace facebook::jsi;
 namespace jsi = facebook::jsi;
 namespace rc = unikit_bridge::codec;
 namespace unikit_bridge::generated {
-const char* compiled_contract_hash() { return "be754a50f3177d068356707641c86b80ebcaf7d08930823fe7afc46cc354cf37"; }
+const char* compiled_contract_hash() { return "7a9e666323d79376b540149c83b6e96507b2f6557f9537d377bb3c3a20613ddb"; }
 }
 
 // Each invocation owns its captured map values until canonical encoding finishes.
@@ -146,6 +146,8 @@ private:
 std::shared_ptr<const BoundCodecContext> make_bound_codec_context(Runtime& rt, uint16_t commandId) {
   switch (commandId) {
     case 1: return std::shared_ptr<const BoundCodecContext>(new BoundCodecContext(rt, commandId, {"a", "b"}, {"value"}));
+    case 2: return std::shared_ptr<const BoundCodecContext>(new BoundCodecContext(rt, commandId, {"host", "port"}, {"nearby"}));
+    case 3: return std::shared_ptr<const BoundCodecContext>(new BoundCodecContext(rt, commandId, {"code"}, {"digits"}));
     default: throw JSError(rt, "unikit: no bound codec for cmd_id " + std::to_string(commandId));
   }
 }
@@ -184,6 +186,67 @@ static jsi::Value decode_addNumbers(jsi::Runtime& rt, rc::Reader& r) {
   return decode_body_addNumbers(rt, resultObj, r, _properties.data());
 }
 
+static void encode_body_checkDiscoveredHost(jsi::Runtime& rt, const jsi::Object& argsObj, rc::Writer& w, const jsi::PropNameID* _properties) {
+  const auto& _prop_0 = _properties[0];
+  const auto& _prop_1 = _properties[1];
+  { auto _v = argsObj.getProperty(rt, _prop_0).getString(rt).utf8(rt); w.push_string(_v); }
+  w.push_uvar(unikit_u64(rt, argsObj.getProperty(rt, _prop_1), "port"));
+}
+static void encode_checkDiscoveredHost(jsi::Runtime& rt, const jsi::Value& args, rc::Writer& w) {
+  w.push_u8(2); w.push_u8(0); // cmd_id = 2 LE
+  auto argsObj = args.asObject(rt);
+  const std::array<jsi::PropNameID, 2> _properties{jsi::PropNameID::forAscii(rt, "host"), jsi::PropNameID::forAscii(rt, "port")};
+  encode_body_checkDiscoveredHost(rt, argsObj, w, _properties.data());
+}
+
+// (Tier 1 positional) 개별 인자 → 직접 인코딩. argsObj 경유 대비 JSI 프로퍼티 조회 2회 제거.
+static void encode_pos_checkDiscoveredHost(jsi::Runtime& rt, const jsi::Value* argv, size_t argc, rc::Writer& w) {
+  if (argc != 2) throw jsi::JSError(rt, "unikit: checkDiscoveredHost expects 2 positional argument(s), got " + std::to_string(argc));
+  w.push_u8(2); w.push_u8(0); // cmd_id = 2 LE
+  { auto _s = argv[0].asString(rt).utf8(rt); w.push_string(_s); }
+  w.push_uvar(unikit_u64(rt, argv[1], "port"));
+}
+
+static jsi::Value decode_body_checkDiscoveredHost(jsi::Runtime& rt, jsi::Object& resultObj, rc::Reader& r, const jsi::PropNameID* _properties) {
+  const auto& _prop_0 = _properties[0];
+  resultObj.setProperty(rt, _prop_0, r.read_bool());
+  return std::move(resultObj);
+}
+static jsi::Value decode_checkDiscoveredHost(jsi::Runtime& rt, rc::Reader& r) {
+  auto resultObj = jsi::Object(rt);
+  const std::array<jsi::PropNameID, 1> _properties{jsi::PropNameID::forAscii(rt, "nearby")};
+  return decode_body_checkDiscoveredHost(rt, resultObj, r, _properties.data());
+}
+
+static void encode_body_normalizePairingCode(jsi::Runtime& rt, const jsi::Object& argsObj, rc::Writer& w, const jsi::PropNameID* _properties) {
+  const auto& _prop_0 = _properties[0];
+  { auto _v = argsObj.getProperty(rt, _prop_0).getString(rt).utf8(rt); w.push_string(_v); }
+}
+static void encode_normalizePairingCode(jsi::Runtime& rt, const jsi::Value& args, rc::Writer& w) {
+  w.push_u8(3); w.push_u8(0); // cmd_id = 3 LE
+  auto argsObj = args.asObject(rt);
+  const std::array<jsi::PropNameID, 1> _properties{jsi::PropNameID::forAscii(rt, "code")};
+  encode_body_normalizePairingCode(rt, argsObj, w, _properties.data());
+}
+
+// (Tier 1 positional) 개별 인자 → 직접 인코딩. argsObj 경유 대비 JSI 프로퍼티 조회 1회 제거.
+static void encode_pos_normalizePairingCode(jsi::Runtime& rt, const jsi::Value* argv, size_t argc, rc::Writer& w) {
+  if (argc != 1) throw jsi::JSError(rt, "unikit: normalizePairingCode expects 1 positional argument(s), got " + std::to_string(argc));
+  w.push_u8(3); w.push_u8(0); // cmd_id = 3 LE
+  { auto _s = argv[0].asString(rt).utf8(rt); w.push_string(_s); }
+}
+
+static jsi::Value decode_body_normalizePairingCode(jsi::Runtime& rt, jsi::Object& resultObj, rc::Reader& r, const jsi::PropNameID* _properties) {
+  const auto& _prop_0 = _properties[0];
+  { auto _tag = r.read_u8(); if (_tag == 0) { resultObj.setProperty(rt, _prop_0, jsi::Value::null()); } else { { auto _s = r.read_string_view(); resultObj.setProperty(rt, _prop_0, jsi::String::createFromUtf8(rt, _s.data, _s.size)); } } }
+  return std::move(resultObj);
+}
+static jsi::Value decode_normalizePairingCode(jsi::Runtime& rt, rc::Reader& r) {
+  auto resultObj = jsi::Object(rt);
+  const std::array<jsi::PropNameID, 1> _properties{jsi::PropNameID::forAscii(rt, "digits")};
+  return decode_body_normalizePairingCode(rt, resultObj, r, _properties.data());
+}
+
 namespace unikit_bridge::generated {
 
 bool encode_bound(Runtime& rt, const BoundCodecContext& context, const Value& args, rc::Writer& w) {
@@ -192,6 +255,16 @@ bool encode_bound(Runtime& rt, const BoundCodecContext& context, const Value& ar
       w.push_u8(1); w.push_u8(0);
       auto argsObj = args.asObject(rt);
       encode_body_addNumbers(rt, argsObj, w, context.input.data()); return true;
+    }
+    case 2: {
+      w.push_u8(2); w.push_u8(0);
+      auto argsObj = args.asObject(rt);
+      encode_body_checkDiscoveredHost(rt, argsObj, w, context.input.data()); return true;
+    }
+    case 3: {
+      w.push_u8(3); w.push_u8(0);
+      auto argsObj = args.asObject(rt);
+      encode_body_normalizePairingCode(rt, argsObj, w, context.input.data()); return true;
     }
     default: return false;
   }
@@ -203,23 +276,37 @@ Value decode_bound(Runtime& rt, const BoundCodecContext& context, rc::Reader& r)
       auto resultObj = jsi::Object(rt);
       return decode_body_addNumbers(rt, resultObj, r, context.output.data());
     }
+    case 2: {
+      auto resultObj = jsi::Object(rt);
+      return decode_body_checkDiscoveredHost(rt, resultObj, r, context.output.data());
+    }
+    case 3: {
+      auto resultObj = jsi::Object(rt);
+      return decode_body_normalizePairingCode(rt, resultObj, r, context.output.data());
+    }
     default: throw JSError(rt, "unikit: no bound codec");
   }
 }
 
 bool encode_by_name(Runtime& rt, const std::string& name, const Value& args, rc::Writer& w) {
   if (name == "addNumbers") { encode_addNumbers(rt, args, w); return true; }
+  if (name == "checkDiscoveredHost") { encode_checkDiscoveredHost(rt, args, w); return true; }
+  if (name == "normalizePairingCode") { encode_normalizePairingCode(rt, args, w); return true; }
   return false; // 동적 명령 — JS 가 Tier 3 fallback 처리
 }
 
 Value decode_by_name(Runtime& rt, const std::string& name, rc::Reader& r) {
   if (name == "addNumbers") return decode_addNumbers(rt, r);
+  if (name == "checkDiscoveredHost") return decode_checkDiscoveredHost(rt, r);
+  if (name == "normalizePairingCode") return decode_normalizePairingCode(rt, r);
   throw JSError(rt, "unikit: no C++ codec for '" + name + "'");
 }
 
 bool encode_by_id(Runtime& rt, uint16_t cmd_id, const Value& args, rc::Writer& w) {
   switch (cmd_id) {
     case 1: encode_addNumbers(rt, args, w); return true;
+    case 2: encode_checkDiscoveredHost(rt, args, w); return true;
+    case 3: encode_normalizePairingCode(rt, args, w); return true;
     default: return false; // 동적/알 수 없는 cmd_id — JS 가 Tier 3 fallback 처리
   }
 }
@@ -227,18 +314,24 @@ bool encode_by_id(Runtime& rt, uint16_t cmd_id, const Value& args, rc::Writer& w
 Value decode_by_id(Runtime& rt, uint16_t cmd_id, rc::Reader& r) {
   switch (cmd_id) {
     case 1: return decode_addNumbers(rt, r);
+    case 2: return decode_checkDiscoveredHost(rt, r);
+    case 3: return decode_normalizePairingCode(rt, r);
     default: throw JSError(rt, "unikit: no C++ codec for cmd_id " + std::to_string(cmd_id));
   }
 }
 
 bool has_static_codec(const std::string& name) {
   if (name == "addNumbers") return true;
+  if (name == "checkDiscoveredHost") return true;
+  if (name == "normalizePairingCode") return true;
   return false;
 }
 
 bool has_static_codec_id(uint16_t cmd_id) {
   switch (cmd_id) {
     case 1: return true;
+    case 2: return true;
+    case 3: return true;
     default: return false;
   }
 }
@@ -246,6 +339,8 @@ bool has_static_codec_id(uint16_t cmd_id) {
 /// (Tier 1) positional 인자를 직접 인코딩 가능한 cmd_id 집합 — JS 폴백 판별용.
 bool has_pos_codec(uint16_t cmd_id) {
   if (cmd_id == 1) return true;
+  if (cmd_id == 2) return true;
+  if (cmd_id == 3) return true;
   return false;
 }
 
@@ -253,6 +348,8 @@ bool has_pos_codec(uint16_t cmd_id) {
 void encode_pos_by_id(jsi::Runtime& rt, uint16_t cmd_id, const jsi::Value* argv, size_t argc, rc::Writer& w) {
   switch (cmd_id) {
     case 1: encode_pos_addNumbers(rt, argv, argc, w); return;
+    case 2: encode_pos_checkDiscoveredHost(rt, argv, argc, w); return;
+    case 3: encode_pos_normalizePairingCode(rt, argv, argc, w); return;
     default: throw JSError(rt, "unikit: no positional codec for cmd_id " + std::to_string(cmd_id));
   }
 }

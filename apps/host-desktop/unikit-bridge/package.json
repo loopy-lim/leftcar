@@ -1,0 +1,14 @@
+{
+  "name": "leftcar-host-unikit",
+  "version": "0.1.0",
+  "private": true,
+  "unikitRustra": {
+    "platforms": ["linux-x64"],
+    "scope": "app",
+    "target": "@leftcar/host-desktop-unikit",
+    "versions": ["0.1.16"],
+    "module": "LeftcarHostBridge",
+    "cargo": "leftcar-host-unikit",
+    "adapter": "adapter.js"
+  }
+}

@@ -186,6 +186,7 @@ extension CaptureSession {
 
         stateLock.lock()
         let fd = sock
+        let currentBitrate = currentAverageBitrate
         stateLock.unlock()
         guard fd >= 0 else {
             stateLock.lock()
@@ -294,7 +295,10 @@ extension CaptureSession {
             isKeyframe: keyframe,
             fps: fps,
             dataFragmentCount: aggregateFragments,
-            burstDatagrams: burstLimit
+            burstDatagrams: burstLimit,
+            remoteLink: isRemoteMediaPeer,
+            targetBitrate: currentBitrate,
+            accessUnitBytes: aggregateBytes
         )
         sendLoop: for range in udpPacingBurstRanges(
             datagramCount: transmissions.count,

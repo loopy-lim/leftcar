@@ -1,0 +1,15 @@
+[package]
+name = "leftcar-network-lab"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace]
+
+[dependencies]
+fec-core = { path = "../../crates/fec-core" }
+leftcar_viewer = { package = "android-viewer", path = "../../native/android-viewer" }
+secure-channel = { path = "../../crates/secure-channel" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+viewer-decoder = { path = "../../crates/viewer-decoder" }

@@ -6,7 +6,8 @@
 //!
 //! A tiny H.264 test pattern generator is built in: `decode_harness --gen`
 //! writes a minimal SPS/PPS/IDR set that all Android AVC decoders accept.
-//! Real streams come from the host encoder over adb push.
+//! Real streams come from the host encoder over adb push. On Linux LP64,
+//! `--desktop-vaapi <file>` decodes through libva instead of OpenH264.
 
 #[cfg(target_os = "android")]
 use std::io::Read;
@@ -74,7 +75,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if frames == 0 { return Err("no decoded frames".into()); }
             Ok(())
         }
-        _ => Err("usage: decode_harness --desktop <input.264> | --desktop-nvdec <Annex-B file> (Linux LP64) | --gen".into()),
+        #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+        [flag, path] if flag == "--desktop-vaapi" => {
+            let data = std::fs::read(path)?;
+            let hevc = viewer_decoder::split_annexb(&data).iter().find_map(|n| match n.bytes {
+                [0x40 | 0x42, 1..=7, ..] => Some(true),
+                [header, ..] if header & 0x9f == 7 => Some(false),
+                _ => None,
+            }).ok_or("missing AVC SPS or HEVC VPS/SPS")?;
+            let mut decoder = viewer_decoder::VaapiDecoder::open()?;
+            desktop_decode(&data, hevc, |au, pts| decoder.decode(au, pts))
+        }
+        _ => Err("usage: decode_harness --desktop <input.264> | --desktop-nvdec <Annex-B file> | --desktop-vaapi <Annex-B file> (Linux LP64) | --gen".into()),
     }
 }
 

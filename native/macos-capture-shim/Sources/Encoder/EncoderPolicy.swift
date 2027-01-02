@@ -64,6 +64,38 @@ func videoBitrateBounds(width: UInt32, height: UInt32, activeCount: Int) -> Vide
     )
 }
 
+func initialAverageBitrate(
+    width: UInt32,
+    height: UInt32,
+    fps: UInt32,
+    contentMode: StreamContentMode,
+    activeCount: Int,
+    remoteLink: Bool,
+    rememberedCeiling: Int? = nil
+) -> Int {
+    let streamFactor = activeCount > 1 ? (1.0 / Double(activeCount) * 1.3) : 1.0
+    let idealBits = Double(width) * Double(height) * Double(fps) * 0.13 * streamFactor
+    var minimum: Int
+    var maximum: Int
+    if contentMode == .video {
+        let bounds = videoBitrateBounds(width: width, height: height, activeCount: activeCount)
+        minimum = bounds.minimum
+        maximum = bounds.maximum
+    } else {
+        minimum = activeCount > 1 ? 4_000_000 : 6_000_000
+        maximum = activeCount > 1 ? 24_000_000 : 60_000_000
+    }
+    if remoteLink {
+        minimum = min(minimum, activeCount > 1 ? 2_000_000 : 3_000_000)
+        maximum = min(maximum, 8_000_000)
+    }
+    var average = min(max(idealBits, Double(minimum)), Double(maximum))
+    if let rememberedCeiling, rememberedCeiling < Int(average) {
+        average = Double(max(rememberedCeiling, minimum))
+    }
+    return Int(average)
+}
+
 enum EncoderMode: String, Hashable {
     case ave
     case rtvc
@@ -465,6 +497,26 @@ func adaptiveCongestionCutTarget(
     }
     let survivalFloor = activeCount > 1 ? 2_000_000 : 3_000_000
     return max(min(survivalFloor, floorBitrate), cut)
+}
+
+func recordAdaptiveDelaySample(_ sample: UInt16, history: inout [UInt16], limit: Int = 6) {
+    guard sample != .max else { return }
+    history.append(sample)
+    if history.count > limit {
+        history.removeFirst(history.count - limit)
+    }
+}
+
+func adaptiveDelayWorsened(
+    currentMs: UInt16,
+    history: [UInt16],
+    minimumFloorMs: UInt16
+) -> Bool {
+    guard currentMs != .max, currentMs >= minimumFloorMs else { return false }
+    let known = history.filter { $0 != .max }
+    guard let baseline = known.min() else { return false }
+    let threshold = max(20, Int(baseline) / 2)
+    return Int(currentMs) >= Int(baseline) + threshold
 }
 
 /// Honor-to-honor spacing for viewer-requested recovery keyframes. At a deep

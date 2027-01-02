@@ -6,20 +6,24 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "apps/*/modules/*",
-    "tools/ui-regression"
+    "apps/*/modules/*"
   ],
   "scripts": {
     "dev:host:macos": "zsh tools/dev-host-macos.zsh",
     "check:react-runtime": "bun tools/check-react-runtime-versions.mjs",
     "check:ui-theme": "bun tools/generate-ui-theme.ts --check",
-    "typecheck": "bun run check:ui-theme && bun run check:react-runtime && tsc -b && bun run --cwd apps/viewer-expo typecheck && bun run --cwd apps/relay-cloudflare typecheck",
+    "typecheck": "bun run check:ui-theme && bun run check:react-runtime && tsc -b && bun run --cwd apps/viewer-expo typecheck && bun run --cwd apps/host-desktop typecheck && bun run --cwd apps/relay-cloudflare typecheck",
     "test": "vitest run",
     "test:contract": "vitest run -c vitest.contract.config.mts",
     "test:architecture": "bun tools/architecture-check/ts.ts",
     "benchmark:capture": "bun tools/capture-ab-report.ts",
     "unikit:generate": "cargo run -p control-contract --bin generate --locked && unikit codegen --config apps/viewer-expo/unikit.json",
     "unikit:check": "unikit codegen --config apps/viewer-expo/unikit.json --check",
+    "host:unikit:doctor": "bun tools/unikit-host.mjs doctor",
+    "host:unikit:dev": "bun tools/unikit-host.mjs dev",
+    "host:unikit:build": "bun tools/unikit-host.mjs build",
+    "host:unikit:run": "bun tools/unikit-host.mjs run",
+    "host:unikit:package": "bun tools/unikit-host.mjs package",
     "doctor": "bun tools/doctor.mjs",
     "build": "bun tools/build.mjs",
     "verify": "bun tools/verify.mjs",
@@ -28,14 +32,7 @@
     "setup:browser": "bunx playwright-core install chromium",
     "release:manifest": "bun tools/release-manifest.mjs",
     "release:preflight": "bun tools/release-preflight.mjs",
-    "test:gradle-policy": "bun tools/build.gradle-policy.mjs",
-    "nsh:host:check": "sh -c 'cd apps/host-nsh && nsh check'",
-    "nsh:host:core": "cargo build --manifest-path apps/host-desktop/core/Cargo.toml --locked --bin leftcar-hostd --bin leftcar-cli",
-    "nsh:host:build": "bun run nsh:host:core && sh -c 'cd apps/host-nsh && nsh build'",
-    "nsh:host:test": "sh -c 'cd apps/host-nsh && nsh test'",
-    "nsh:viewer:check": "sh -c 'cd apps/viewer-nsh && nsh check'",
-    "nsh:viewer:build": "sh -c 'cd apps/viewer-nsh && nsh build'",
-    "nsh:viewer:test": "sh -c 'cd apps/viewer-nsh && nsh test'"
+    "test:gradle-policy": "bun tools/build.gradle-policy.mjs"
   },
   "devDependencies": {
     "@tailwindcss/node": "4.3.3",

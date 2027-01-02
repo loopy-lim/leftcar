@@ -2,6 +2,7 @@
 //!
 //! No platform dependencies. No video bytes. See docs/03 §4.1.
 
+pub mod discovery;
 pub mod error;
 pub mod ids;
 pub mod km;
