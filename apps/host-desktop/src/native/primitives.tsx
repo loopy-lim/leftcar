@@ -1,6 +1,30 @@
-import type { ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { desktopMetrics, type DesktopPalette } from "./theme";
+
+// UniKit rounds text frames below the measured line; keep a small min-width slack so labels stay on one line.
+export function FitText({
+  slack = 2,
+  style,
+  children,
+  onLayout,
+  ...rest
+}: ComponentProps<typeof Text> & { slack?: number }) {
+  const [minWidth, setMinWidth] = useState<number | null>(null);
+  return (
+    <Text
+      {...rest}
+      style={[style, minWidth !== null ? { minWidth } : null]}
+      onLayout={(event) => {
+        onLayout?.(event);
+        const width = event.nativeEvent.layout.width;
+        if (minWidth === null || width > minWidth + 1) setMinWidth(width + slack);
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 export type GlyphKind =
@@ -82,7 +106,7 @@ export function BrandMark({ palette }: { palette: DesktopPalette }) {
         <View style={[styles.markBack, { borderColor: palette.muted }]} />
         <View style={[styles.markFront, { backgroundColor: palette.surface, borderColor: palette.muted }]} />
       </View>
-      <Text style={[styles.brandTitle, { color: palette.text }]}>Leftcar</Text>
+      <FitText style={[styles.brandTitle, { color: palette.text }]}>Leftcar</FitText>
     </View>
   );
 }
@@ -148,7 +172,7 @@ export function Badge({
           : palette.line;
   return (
     <View style={[styles.badge, { backgroundColor, borderColor }]}>
-      <Text style={[styles.badgeText, { color }]}>{label}</Text>
+      <FitText style={[styles.badgeText, { color }]}>{label}</FitText>
     </View>
   );
 }
@@ -209,9 +233,9 @@ export function ActionButton({
       <View style={styles.buttonContent}>
         {glyph ? <ActionGlyph kind={glyph} color={tone.fg} /> : null}
         {label ? (
-          <Text style={[styles.buttonText, compact && styles.buttonCompactText, { color: tone.fg }]}>
+          <FitText style={[styles.buttonText, compact && styles.buttonCompactText, { color: tone.fg }]}>
             {label}
-          </Text>
+          </FitText>
         ) : null}
       </View>
     </Pressable>

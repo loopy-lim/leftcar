@@ -16,7 +16,7 @@ import {
   type SavedComputerView,
   type ViewerStreamState,
 } from "./bridge";
-import { ActionButton, Badge, InlineNotice } from "./primitives";
+import { ActionButton, Badge, FitText, InlineNotice } from "./primitives";
 import { desktopMetrics, type DesktopPalette } from "./theme";
 
 export interface ActiveViewerSession {
@@ -202,9 +202,9 @@ function ViewerStreamToolbar({
             tone={stream.active && !stream.error ? "live" : "danger"}
             palette={palette}
           />
-          <Text style={[styles.metrics, { color: palette.muted }]}>
+          <FitText style={[styles.metrics, { color: palette.muted }]}>
             {`${stream.width}×${stream.height}${rttSuffix}`}
-          </Text>
+          </FitText>
         </View>
       </View>
       <View style={styles.controls}>
@@ -519,11 +519,11 @@ export function ViewerStreamView({
         </View>
         {stream.active && stream.framesRendered === 0 && !failure ? (
           <View pointerEvents="none" style={styles.waitingOverlay}>
-            <Text style={styles.waitingText}>
+            <FitText style={styles.waitingText}>
               {language === "ko"
                 ? "원격 화면의 첫 프레임을 기다리는 중…"
                 : "Waiting for the first remote display frame…"}
-            </Text>
+            </FitText>
           </View>
         ) : null}
       </View>

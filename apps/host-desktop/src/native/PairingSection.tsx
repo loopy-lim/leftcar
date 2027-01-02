@@ -11,7 +11,7 @@ import {
   type PairingOfferView,
   type QrMatrixView,
 } from "./bridge";
-import { ActionButton, Badge, Card, InlineNotice } from "./primitives";
+import { ActionButton, Badge, Card, FitText, InlineNotice } from "./primitives";
 import type { DesktopPalette } from "./theme";
 
 export interface ActivePairingOffer {
@@ -123,9 +123,9 @@ function ActiveOfferBody({
         ) : null}
         <View style={styles.offerDetails}>
           <View style={styles.codeRow}>
-            <Text style={[styles.codeDisplay, { color: palette.text }]} selectable>
+            <FitText style={[styles.codeDisplay, { color: palette.text }]} selectable>
               {formattedCode}
-            </Text>
+            </FitText>
             <Badge
               label={formatCountdown(remainingSecs)}
               tone={remainingSecs <= 30 ? "warning" : "neutral"}
@@ -253,11 +253,11 @@ function PairingOfferCard({
   return (
     <Card palette={palette}>
       <View style={styles.cardHeader}>
-        <Text style={[styles.sectionTitle, { color: palette.text }]}>
+        <FitText style={[styles.sectionTitle, { color: palette.text }]}>
           {language === "ko" ? "새 기기 연결" : "Pair a new device"}
-        </Text>
+        </FitText>
         {addressText ? (
-          <Text style={[styles.addressText, { color: palette.muted }]}>{addressText}</Text>
+          <FitText style={[styles.addressText, { color: palette.muted }]}>{addressText}</FitText>
         ) : null}
       </View>
       {offer && !expired ? (
@@ -310,9 +310,9 @@ function PendingApprovalsCard({
     <Card palette={palette} accent="warning">
       <View style={styles.warningHeader}>
         <View style={[styles.warningMarker, { backgroundColor: palette.warning }]} accessibilityElementsHidden />
-        <Text style={[styles.sectionTitle, { color: palette.text }]}>
+        <FitText style={[styles.sectionTitle, { color: palette.text }]}>
           {`${t.host.pairApprovalCardTitle} (${pendingPairings.length})`}
-        </Text>
+        </FitText>
       </View>
       <Text style={[styles.subhead, { color: palette.muted }]}>{t.host.pairApprovalCardHint}</Text>
       {pendingPairings.map((item) => {
@@ -390,9 +390,9 @@ function PairedDevicesCard({
   return (
     <Card palette={palette}>
       <View style={styles.cardHeader}>
-        <Text style={[styles.sectionTitle, { color: palette.text }]}>
+        <FitText style={[styles.sectionTitle, { color: palette.text }]}>
           {`${t.host.pairedDevicesSection} (${devices.length})`}
-        </Text>
+        </FitText>
         {devices.length > 0 ? (
           confirmRevokeAll ? (
             <View style={styles.actionRow}>
@@ -440,7 +440,7 @@ function PairedDevicesCard({
             <View key={device.device_id} style={[styles.rowItem, { borderTopColor: palette.line }]}>
               <View style={styles.rowCopy}>
                 <View style={styles.titleLine}>
-                  <Text style={[styles.rowTitle, { color: palette.text }]}>{device.name}</Text>
+                  <FitText style={[styles.rowTitle, { color: palette.text }]}>{device.name}</FitText>
                   {device.connected ? (
                     <Badge label={t.host.deviceLiveLabel} tone="live" palette={palette} />
                   ) : null}

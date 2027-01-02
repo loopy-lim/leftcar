@@ -8,7 +8,7 @@ import type {
   SavedComputerView,
   ViewerCatalogResult,
 } from "./bridge";
-import { ActionButton, Badge, Card, InlineNotice } from "./primitives";
+import { ActionButton, Badge, Card, FitText, InlineNotice } from "./primitives";
 import { desktopMetrics, type DesktopPalette } from "./theme";
 
 function computerId(computer: SavedComputerView): string {
@@ -473,7 +473,7 @@ function SavedComputerRow({
       <View style={styles.computerHeaderRow}>
         <View style={styles.computerCopy}>
           <View style={styles.titleLine}>
-            <Text style={[styles.computerName, { color: palette.text }]}>{computer.name}</Text>
+            <FitText style={[styles.computerName, { color: palette.text }]}>{computer.name}</FitText>
             {probe ? (
               <Badge
                 label={formatProbeBadge(probe, language)}

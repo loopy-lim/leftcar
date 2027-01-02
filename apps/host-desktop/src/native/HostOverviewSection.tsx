@@ -9,7 +9,7 @@ import type {
   HostSourceView,
   ShareQueueEntryView,
 } from "./bridge";
-import { ActionButton, Badge, Card, InlineNotice } from "./primitives";
+import { ActionButton, Badge, Card, FitText, InlineNotice } from "./primitives";
 import type { DesktopPalette } from "./theme";
 
 const QUALITY_PRESETS: Array<{ key: string; value: number | null; labelKo: string; labelEn: string }> = [
@@ -51,12 +51,12 @@ function SessionDiagnosticsPanel({
   return (
     <View style={[styles.diagBox, { backgroundColor: palette.subtle, borderColor: palette.line }]}>
       <View style={styles.diagMetaRow}>
-        <Text style={[styles.diagMeta, { color: palette.muted }]}>
+        <FitText style={[styles.diagMeta, { color: palette.muted }]}>
           {`${language === "ko" ? "전송" : "Transport"}: ${transportLabel}`}
-        </Text>
-        <Text style={[styles.diagMeta, { color: dropped > 0 ? palette.warning : palette.muted }]}>
+        </FitText>
+        <FitText style={[styles.diagMeta, { color: dropped > 0 ? palette.warning : palette.muted }]}>
           {`${language === "ko" ? "드롭" : "Dropped"}: ${dropped}`}
-        </Text>
+        </FitText>
       </View>
       <View style={styles.qualityRow}>
         <Text style={[styles.diagLabel, { color: palette.text }]}>
@@ -135,9 +135,9 @@ function SessionItemCard({
       </View>
 
       <View style={[styles.metricsBar, { borderTopColor: palette.line }]}>
-        <Text style={[styles.metricItem, { color: palette.text }]}>{`${Math.round(session.fps)} fps`}</Text>
-        <Text style={[styles.metricItem, { color: palette.text }]}>{`${Math.round(session.kbps)} kbps`}</Text>
-        <Text style={[styles.metricItem, { color: palette.muted }]}>{inputMetric}</Text>
+        <FitText style={[styles.metricItem, { color: palette.text }]}>{`${Math.round(session.fps)} fps`}</FitText>
+        <FitText style={[styles.metricItem, { color: palette.text }]}>{`${Math.round(session.kbps)} kbps`}</FitText>
+        <FitText style={[styles.metricItem, { color: palette.muted }]}>{inputMetric}</FitText>
       </View>
 
       <View style={styles.actionRow}>

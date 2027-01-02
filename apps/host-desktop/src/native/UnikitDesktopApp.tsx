@@ -30,7 +30,7 @@ import {
 } from "./bridge";
 import { HostOverviewSection } from "./HostOverviewSection";
 import { type ActivePairingOffer, PairingSection } from "./PairingSection";
-import { ActionButton, Badge, BrandMark, InlineNotice } from "./primitives";
+import { ActionButton, Badge, BrandMark, FitText, InlineNotice } from "./primitives";
 import { SettingsSection } from "./SettingsSection";
 import { desktopMetrics, desktopPalette, type DesktopPalette } from "./theme";
 import { ViewerHubSection } from "./ViewerHubSection";
@@ -88,14 +88,14 @@ function NavTabButton({
         },
       ]}
     >
-      <Text
+      <FitText
         style={[
           styles.navLabel,
           { color: selected ? palette.live : palette.text, fontWeight: selected ? "700" : "500" },
         ]}
       >
         {item.label}
-      </Text>
+      </FitText>
       {item.count ? <Badge label={String(item.count)} tone="live" palette={palette} /> : null}
     </Pressable>
   );
